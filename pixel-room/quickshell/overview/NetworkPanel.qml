@@ -620,22 +620,24 @@ CutePanel {
             MouseArea { id: fm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.click(); w.bt.discovering = !w.bt.discovering; } }
         }
     }
-    Item {                              // the right-click menu (and a catcher for clicks outside it)
-        id: menuLayer
+    Item {                              // the right-click menu (and a catcher for clicks outside it), dressed like my other
+        id: menuLayer                   // right-click menus (DeskMenu, CuteTrayMenu): cream card, pink outline, a mascot on top
         anchors.fill: parent
         z: 50
         visible: mf > 0
         property real mf: w.menuOpen ? 1 : 0
-        Behavior on mf { NumberAnimation { duration: w.menuOpen ? 160 : 100; easing.type: Easing.OutCubic } }
+        Behavior on mf { NumberAnimation { duration: w.menuOpen ? 170 : 110; easing.type: Easing.OutCubic } }
         MouseArea { anchors.fill: parent; enabled: w.menuOpen; acceptedButtons: Qt.LeftButton | Qt.RightButton; onPressed: w.shutMenu() }
         FocusScope {
             id: menuCard
-            width: 260; height: head.height + list.height + 20
-            x: Math.max(-12, Math.min(w.menuX + 4, menuLayer.width - width + 12))
-            y: Math.max(-12, Math.min(w.menuY + 4, menuLayer.height - height + 12))
+            width: 248; height: list.y + list.height + 30
+            readonly property bool flipX: w.menuX + width + 8 > menuLayer.width + 24
+            readonly property bool flipY: w.menuY + height + 8 > menuLayer.height + 24
+            x: Math.max(-16, flipX ? w.menuX - width : w.menuX)
+            y: Math.max(20, flipY ? w.menuY - height : w.menuY)
             opacity: menuLayer.mf
-            scale: 0.85 + 0.15 * menuLayer.mf
-            transformOrigin: Item.TopLeft
+            scale: 0.9 + 0.1 * menuLayer.mf
+            transformOrigin: flipX ? (flipY ? Item.BottomRight : Item.TopRight) : (flipY ? Item.BottomLeft : Item.TopLeft)
             Keys.onPressed: e => {
                 let k = Vim.key(e, false), n = w.menuRows.length;
                 if (k === Qt.Key_Escape) w.shutMenu();
@@ -645,35 +647,61 @@ CutePanel {
                 e.accepted = true;      // nothing reaches the panel while the menu is open
             }
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }      // clicks on the card stay on the card
-            PixBox { anchors.fill: parent; radius: 14; color: Cute.shade; line: w.hue }
+            PixBox { anchors.fill: parent; anchors.topMargin: 6; anchors.bottomMargin: -6; radius: 18; u: 4; color: Qt.alpha(Cute.drop, 0.6) }
+            PixBox { anchors.fill: parent; radius: 18; u: 4; color: Cute.base; line: Qt.alpha(Cute.accent, 0.45) }
+            Canvas {                    // a dotted orbit with two tiny planets along the bottom
+                x: 6; y: menuCard.height - 22; width: menuCard.width - 12; height: 16; renderStrategy: Canvas.Immediate
+                readonly property string key: [width, Cute.base, w.blue].join()
+                onKeyChanged: requestPaint()
+                onPaint: {
+                    let g = getContext("2d"), W = width;
+                    g.clearRect(0, 0, W, 16);
+                    g.fillStyle = String(Qt.tint(Cute.base, Qt.alpha(w.hue, 0.45)));
+                    for (let x = 12; x < W - 12; x += 8) g.fillRect(x, 10, 4, 2);
+                    for (let [x, c, ring] of [[44, String(Cute.peach), true], [W - 64, String(w.hue), false]]) {
+                        g.fillStyle = c; g.fillRect(x + 2, 2, 8, 12); g.fillRect(x, 4, 12, 8);
+                        g.fillStyle = "#fff6fa"; g.fillRect(x + 3, 4, 2, 2);
+                        if (ring) { g.fillStyle = String(Cute.butter); g.fillRect(x - 4, 8, 20, 2); }
+                    }
+                }
+            }
+            PixSprite {                 // the UFO on top, it bobs and smiles at what you point at
+                art: "ufo"; c: 2; body: w.blue ? Cute.pink : Cute.mint; accent: Cute.butter; alive: w.menuOpen
+                x: menuCard.width - width - 22; y: -height + 8 - (bob.on ? 3 : 0)
+                mood: w.menuHot >= 0 ? "happy" : "awake"
+                Timer { id: bob; property bool on: false; running: w.menuOpen; repeat: true; interval: w.menuHot >= 0 ? 260 : 1400; onTriggered: on = !on }
+            }
             Column {
                 id: head
-                x: 16; y: 12; width: parent.width - 32; spacing: 2
+                x: 14; y: 16; width: menuCard.width - 28; spacing: 2
                 Row {
                     spacing: 8
-                    PixIcon { anchors.verticalCenter: parent.verticalCenter; icon: w.menuBt ? "󰂯" : "󰖩"; size: 18; color: w.hue }
-                    Text { anchors.verticalCenter: parent.verticalCenter; width: head.width - 30; elide: Text.ElideRight; textFormat: Text.PlainText; text: w.menuTitle; color: Cute.text; font { family: Cute.font; pixelSize: 16 } }
+                    PixIcon { anchors.verticalCenter: parent.verticalCenter; icon: w.menuBt ? "󰂯" : "󰖩"; size: 16; color: Cute.accent }
+                    Text { anchors.verticalCenter: parent.verticalCenter; width: head.width - 70; elide: Text.ElideRight; textFormat: Text.PlainText; text: w.menuTitle; color: Cute.text; font { family: Cute.font; pixelSize: 15 } }
                 }
-                Text { width: parent.width; elide: Text.ElideRight; text: w.menuSub; color: Cute.subtext; font { family: Cute.font; pixelSize: 12 } }
-                Item { width: 1; height: 6 }
+                Text { width: parent.width; elide: Text.ElideRight; text: w.menuSub; color: Cute.butter; font { family: Cute.font; pixelSize: 12 } }
+                Item { width: 1; height: 4 }
+                Rectangle { width: parent.width; height: 2; color: Qt.alpha(Cute.wash, 0.08) }
+                Item { width: 1; height: 2 }
             }
             Column {
                 id: list
-                x: 8; y: head.y + head.height; width: parent.width - 16
+                x: 14; y: head.y + head.height; width: menuCard.width - 28
                 Repeater {
                     model: w.menuRows
                     Item {
                         id: row
                         required property var modelData
                         required property int index
-                        readonly property bool hot: w.menuHot === index
-                        width: list.width; height: 34
-                        PixBox { anchors.fill: parent; radius: 8; u: 3; color: row.modelData.bad ? Qt.alpha(Cute.accent, 0.3) : Qt.alpha(w.hue, 0.28); visible: row.hot }
-                        PixIcon { x: 10; anchors.verticalCenter: parent.verticalCenter; icon: row.modelData.i; size: 18; color: row.modelData.bad ? Cute.accent : row.hot ? Cute.text : w.hue }
-                        Text { x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 48; elide: Text.ElideRight; text: row.modelData.t
-                            color: row.modelData.bad ? Cute.accent : Cute.text; font { family: Cute.font; pixelSize: 14 } }
+                        readonly property bool on: w.menuHot === index
+                        width: list.width; height: 32
+                        PixBox { anchors.fill: parent; radius: 10; u: 3; color: row.on ? Cute.surface1 : "transparent" }
+                        Rectangle { visible: row.on; x: 4; y: 10; width: 4; height: 12; color: Cute.accent }
+                        PixIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; icon: row.modelData.i; size: 16; color: row.on || row.modelData.bad ? Cute.accent : Cute.subtext }
+                        Text { x: 42; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 48; elide: Text.ElideRight; text: row.modelData.t
+                            color: row.modelData.bad ? Cute.accent : Cute.text; font { family: Cute.font; pixelSize: 15 } }
                         MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onEntered: w.menuHot = row.index; onClicked: w.menuRun(row.index) }
+                            onEntered: w.menuHot = row.index; onExited: if (w.menuHot === row.index) w.menuHot = -1; onClicked: w.menuRun(row.index) }
                     }
                 }
             }
