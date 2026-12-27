@@ -30,7 +30,7 @@ say()  { printf '  %s\n' "$*"; }
 run()  { if (( DRY )); then printf '  [dry run] %s\n' "$*"; else "$@"; fi; }
 
 [ -d "$SRC" ] || { echo "can't find $SRC: run this from the pinxie folder"; exit 1; }
-command -v pacman >/dev/null || { echo "this installer is for Arch Linux (pacman)"; exit 1; }
+(( !PKGS )) || command -v pacman >/dev/null || { echo "no pacman here! install the packages yourself (see \"other distros\" in the README), then run: ./install.sh --no-packages"; exit 1; }
 (( EUID != 0 )) || { echo "run it as your normal user, not with sudo (it asks for your password when needed)"; exit 1; }
 
 pink "✿ pinxie installer$( (( DRY )) && echo ' (dry run: nothing will change)')"

@@ -55,7 +55,7 @@ when you're away and panics when the battery's low)
 
 ## you need
 
-arch, hyprland 0.57+ (the lua config one), quickshell 0.3.x, kitty, grim, slurp, wl-clipboard, jq,
+arch (or any distro, see "other distros" below), hyprland 0.57+ (the lua config one), quickshell 0.3.x, kitty, grim, slurp, wl-clipboard, jq,
 python-gobject, pipewire (+ rtkit), ffmpeg / qt multimedia
 
 optional: asusctl (keyboard colours), localsend (send stuff to your phone), spotify, obsidian (study
@@ -81,6 +81,13 @@ bin/*         -> ~/.local/bin/                share/*  -> ~/.local/share/
 cute/*        -> ~/.config/cute/              systemd/* -> ~/.config/systemd/user/
 kitty/*       -> ~/.config/kitty/
 ```
+
+### other distros
+
+the installer only installs packages on arch, but the rice itself works anywhere! install the packages
+yourself, then run `./install.sh --no-packages` and it does the rest. the big ones are **hyprland 0.57+**
+(the lua config one, a lot of distros still ship older) and **quickshell 0.3.x**. the full list is at the
+top of `install.sh`, names are a bit different per distro. someone already got it running on fedora :3
 
 then it's your turn:
 
