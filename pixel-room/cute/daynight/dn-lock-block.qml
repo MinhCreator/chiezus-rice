@@ -7,8 +7,9 @@ Item {
     visible: wanted && videoLockLoader.item !== null && videoLockLoader.item.isReady
              && dnLockMask.status === Image.Ready && dnLockLight.status === Image.Ready && dnLockBeam.status === Image.Ready
 
-    readonly property real lat: @LAT@
-    readonly property real lon: @LON@
+    // lat/lon: from ~/.config/cute/place.json at run time (see DayNight.qml); never baked in here
+    property real lat: 0
+    property real lon: -new Date().getTimezoneOffset() / 4
     readonly property var keys: @KEYS@
     readonly property real sa: width / Math.max(1, height)
     readonly property vector2d vidScale: sa < 16 / 9 ? Qt.vector2d(sa / (16 / 9), 1) : Qt.vector2d(1, (16 / 9) / sa)
