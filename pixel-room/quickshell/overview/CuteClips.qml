@@ -51,7 +51,11 @@ Pop {
     readonly property string tmp: Quickshell.env("XDG_RUNTIME_DIR") + "/cute-clips"
     readonly property string tool: Quickshell.env("HOME") + "/.local/bin/cute-clip"
     function run(...a) { Quickshell.execDetached([tool].concat(a)); }
-    Component.onDestruction: Quickshell.execDetached(["rm", "-rf", tmp])      // decoded pictures are only kept while this is open
+    Component.onDestruction: Quickshell.execDetached(["rm", "-rf", tmp])
+    property bool remembering: true         // clipboard history on? (cute-clip on | off, clip.json); off on a fresh install
+    FileView { path: Quickshell.shellPath("clip.json"); watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { p.remembering = JSON.parse(text()).on === true; } catch (e) { p.remembering = false; }
+        onLoadFailed: p.remembering = false }      // decoded pictures are only kept while this is open
 
     Process {
         id: lister
@@ -271,8 +275,12 @@ Pop {
             visible: p.tall > board.height; x: parent.width - 9; width: 6; height: Math.max(24, Math.round(board.height * board.height / p.tall / 4) * 4); y: 12 + Math.round((board.height - height) * board.contentY / Math.max(1, p.tall - board.height)); color: Cute.accent
         }
         Paper {
-            visible: p.loaded && p.hits.length === 0; anchors.centerIn: parent; width: 200; height: 70; color: Cute.butter
-            Text { anchors.centerIn: parent; text: p.all.length ? "nothing like that" : "nothing copied yet"; color: Cute.crust; font { family: p.theme.font; pixelSize: 15 } }
+            visible: p.loaded && p.hits.length === 0; anchors.centerIn: parent; width: p.remembering ? 200 : 300; height: p.remembering ? 70 : 96; color: Cute.butter
+            Column { anchors.centerIn: parent; spacing: 4
+                Text { anchors.horizontalCenter: parent.horizontalCenter; text: !p.remembering ? "clipboard history is off" : p.all.length ? "nothing like that" : "nothing copied yet"; color: Cute.crust; font { family: p.theme.font; pixelSize: 15 } }
+                Text { visible: !p.remembering; anchors.horizontalCenter: parent.horizontalCenter; text: "click to remember what u copy ♡"; color: Qt.alpha(Cute.crust, 0.7); font { family: p.theme.font; pixelSize: 12 } } }
+            MouseArea { anchors.fill: parent; enabled: !p.remembering; cursorShape: Qt.PointingHandCursor
+                onClicked: { Cute.sfx("on"); Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/cute-clip", "on"]); } }
         }
     }
     Item {

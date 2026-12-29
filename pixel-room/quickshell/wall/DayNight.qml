@@ -1,4 +1,4 @@
-// made by make.py, don't edit
+// the day/night light over the wallpaper (shader: ~/.config/cute/daynight/dn.frag). edited by hand; it used to be made by a script for serpantinum
 import QtQuick
 import Quickshell
 import Quickshell.Io as DnIo

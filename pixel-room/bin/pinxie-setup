@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# pinxie-setup: ur whole pinxie setup in one file, to back up, move to a new laptop, or share ur look.
+#   pinxie-setup save FILE           everything: look, bar, windows, sounds, naps, desk widgets, eq, where u live
+#   pinxie-setup share FILE          only the look, safe to send to friends (no name, picture, place or naps)
+#   pinxie-setup load FILE           put a saved or shared setup on (what it replaces is backed up first)
+#   pinxie-setup peek FILE           what's inside, changes nothing
+# Notes, the clipboard and passwords are never put in.
+set -euo pipefail
+H=$HOME
+say() { printf '%s\n' "$*"; }
+die() { printf '%s\n' "$*" >&2; exit 1; }
+skins() { grep -l '"Visualizer"' "$H"/.local/state/quickshell/by-shell/*/skins.json 2>/dev/null | head -1; }
+
+# name in the file | where it lives | in "share" too?
+LIST=(
+  "me.json|$H/.config/quickshell/overview/me.json|look"
+  "bar.json|$H/.config/quickshell/overview/bar.json|look"
+  "colours.json|$H/.config/cute/modes/custom.json|look"
+  "theme.json|$H/.config/cute/theme.json|look"
+  "windows.json|$H/.config/cute/windows.json|look"
+  "fonts.json|$H/.config/cute/fonts.json|look"
+  "keys.json|$H/.config/cute/keys.json|look"
+  "wall.json|$H/.config/quickshell/wall/wall.json|look"
+  "osd.json|$H/.config/quickshell/overview/osd.json|look"
+  "desk.json|SKINS|look"
+  "settings.json|$H/.config/cute/settings.json|all"
+  "eq.json|$H/.config/cute/eq.json|all"
+  "screens.json|$H/.config/cute/screens.json|all"
+  "place.json|$H/.config/cute/place.json|all"
+)
+where() { local p=$1; [ "$p" = SKINS ] && p=$(skins); printf '%s' "$p"; }
+
+pack() {   # pack FILE share|all
+    local out=$1 kind=$2 t n=0; t=$(mktemp -d); trap 'rm -rf "$t"' RETURN
+    mkdir -p "$t/pinxie-setup"
+    for e in "${LIST[@]}"; do
+        IFS='|' read -r name path scope <<<"$e"; path=$(where "$path")
+        [ "$kind" = share ] && [ "$scope" != look ] && continue
+        [ -n "$path" ] && [ -s "$path" ] || continue
+        cp "$path" "$t/pinxie-setup/$name"; n=$((n + 1))
+    done
+    if [ "$kind" = share ] && [ -f "$t/pinxie-setup/me.json" ]; then     # ur name stays home
+        jq 'del(.name)' "$t/pinxie-setup/me.json" > "$t/x" && mv "$t/x" "$t/pinxie-setup/me.json"
+    fi
+    printf '{"pinxie-setup": 1, "kind": "%s", "made": "%s"}\n' "$kind" "$(date +%F)" > "$t/pinxie-setup/about.json"
+    case $out in *.tar.gz|*.tgz) ;; *) out=$out.pinxie.tar.gz ;; esac
+    tar -C "$t" -czf "$out" pinxie-setup
+    [ "$kind" = all ] && chmod 600 "$out"           # it has where u live
+    say "saved $n things in $out"
+    [ "$kind" = all ] && say "it has where u live, so keep it to urself (use 'share' to send ur look to friends)"
+    return 0
+}
+
+open_it() {   # open_it FILE: unpack into a temp folder, print its path
+    local f=$1 t; [ -s "$f" ] || die "can't find $f"
+    t=$(mktemp -d)
+    tar -C "$t" -xzf "$f" --no-same-owner --no-same-permissions 2>/dev/null || { rm -rf "$t"; die "that isn't a pinxie setup file"; }
+    [ -s "$t/pinxie-setup/about.json" ] && jq -e '.["pinxie-setup"]' "$t/pinxie-setup/about.json" >/dev/null 2>&1 || { rm -rf "$t"; die "that isn't a pinxie setup file"; }
+    # only the plain files it should have, nothing else gets read
+    find "$t" -mindepth 1 ! -path "$t/pinxie-setup" ! -path "$t/pinxie-setup/*.json" -exec rm -rf {} + 2>/dev/null || true
+    find "$t/pinxie-setup" ! -type f ! -path "$t/pinxie-setup" -exec rm -rf {} + 2>/dev/null || true
+    printf '%s' "$t/pinxie-setup"
+}
+
+case ${1:-} in
+    save)  [ -n "${2:-}" ] || die "where to? pinxie-setup save ~/my-setup"; pack "$2" all ;;
+    share) [ -n "${2:-}" ] || die "where to? pinxie-setup share ~/my-look"; pack "$2" share ;;
+    peek)
+        d=$(open_it "${2:-}"); trap 'rm -rf "$(dirname "$d")"' EXIT
+        say "a $(jq -r .kind "$d/about.json") setup from $(jq -r .made "$d/about.json"):"
+        for f in "$d"/*.json; do b=$(basename "$f"); [ "$b" = about.json ] || say "  $b"; done ;;
+    load)
+        d=$(open_it "${2:-}"); trap 'rm -rf "$(dirname "$d")"' EXIT
+        bak=$H/.local/state/pinxie-backup/$(date +%Y%m%d-%H%M%S)-setup; n=0
+        for e in "${LIST[@]}"; do
+            IFS='|' read -r name path scope <<<"$e"
+            [ -s "$d/$name" ] || continue
+            jq -e . "$d/$name" >/dev/null 2>&1 || { say "skipped $name (it's broken)"; continue; }
+            path=$(where "$path"); [ -n "$path" ] || { say "skipped $name (the desk widgets haven't started yet)"; continue; }
+            if [ -e "$path" ]; then mkdir -p "$bak/$(dirname "${path#"$H"/}")"; cp -a "$path" "$bak/${path#"$H"/}"; fi
+            if [ "$name" = me.json ] && [ -s "$path" ]; then      # a shared look has no name: keep urs
+                jq -s '(.[1].name // null) as $n | .[0] + (if .[0].name == null and $n then {name: $n} else {} end)' "$d/$name" "$path" > "$d/x" && mv "$d/x" "$d/$name"
+            fi
+            mkdir -p "$(dirname "$path")"; cp "$d/$name" "$path"; n=$((n + 1))
+            [ "$name" = place.json ] && chmod 600 "$path"
+        done
+        # put it on: light/dark, colours, windows (the panels and desk read their files by themselves)
+        m=$(jq -r '.theme.mode // empty' "$H/.config/cute/theme.json" 2>/dev/null)
+        [ -n "$m" ] && command -v theme-toggle >/dev/null && theme-toggle "$m" >/dev/null 2>&1 || true
+        if [ -s "$H/.config/cute/modes/custom.json" ] && command -v cute-colors >/dev/null; then
+            mode=$(cute-colors status | jq -r .mode)
+            cur=$(jq -c --arg m "$mode" '.[$m] // {hue: 0, keys: {}}' "$H/.config/cute/modes/custom.json")
+            cute-colors apply "$cur" >/dev/null 2>&1 || true
+        fi
+        command -v hyprctl >/dev/null && hyprctl reload >/dev/null 2>&1 || true
+        say "put on $n things ♡ (what they replaced is in ${bak/#$H/\~})" ;;
+    *) sed -n '2,8p' "$0"; exit 2 ;;
+esac

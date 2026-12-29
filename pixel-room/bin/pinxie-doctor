@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# pinxie-doctor: checks that everything pinxie needs is here and working, and says how to fix what isn't.
+#   pinxie-doctor          a friendly checkup in the terminal
+#   pinxie-doctor --json   the same as JSON (the settings use it: super + , → me → checkup)
+#   pinxie-doctor --short  only the problems, for pasting into a bug report
+# It only looks, it never changes anything.
+
+MODE=text
+case ${1:-} in --json) MODE=json ;; --short) MODE=short ;; -h|--help) sed -n '2,6p' "$0"; exit 0 ;; esac
+
+ok=0 warn=0 bad=0
+ITEMS=()                                   # "kind|what|fix" for JSON
+pink() { [ $MODE = text ] && printf '\n\e[38;2;255;143;177m%s\e[0m\n' "$*"; }
+add() {                                    # add KIND WHAT [FIX]   kind: ok | warn | bad
+    local k=$1 w=$2 f=${3:-}
+    case $k in ok) ok=$((ok + 1)) ;; warn) warn=$((warn + 1)) ;; bad) bad=$((bad + 1)) ;; esac
+    ITEMS+=("$k|$w|$f")
+    case $MODE in
+        text) case $k in
+                ok)   printf '  \e[38;2;163;230;218m♡\e[0m %s\n' "$w" ;;
+                warn) printf '  \e[38;2;251;229;184m~\e[0m %s\n' "$w"; [ -n "$f" ] && printf '      \e[2m→ %s\e[0m\n' "$f" ;;
+                bad)  printf '  \e[38;2;255;138;153m✗\e[0m %s\n' "$w"; [ -n "$f" ] && printf '      \e[2m→ %s\e[0m\n' "$f" ;;
+              esac ;;
+        short) [ $k != ok ] && printf '%s %s\n' "$( [ $k = bad ] && echo '[x]' || echo '[~]')" "$w" ;;
+    esac
+    return 0                               # so "check && add ok || add warn" never adds both
+}
+have() { command -v "$1" >/dev/null 2>&1; }
+vge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" = "$2" ]; }   # vge HAVE NEED: version HAVE >= NEED
+hasfont() { fc-list : family 2>/dev/null | tr ',' '\n' | grep -qxi "$1"; }
+
+[ $MODE = text ] && printf '\e[38;2;255;143;177m✿ pinxie checkup\e[0m  (only looks, changes nothing)\n'
+
+pink "the basics"
+if have hyprctl; then
+    hv=$(hyprctl version 2>/dev/null | grep -oP 'Tag: v\K[0-9.]+' | head -1)
+    if [ -z "$hv" ]; then add warn "hyprland is here but not running, or its version is unknown" "run this from inside a hyprland session"
+    elif vge "$hv" 0.57; then add ok "hyprland $hv"
+    else add bad "hyprland $hv is too old (pinxie needs 0.57 or newer, for the lua config)" "update hyprland"; fi
+else add bad "hyprland isn't installed" "install hyprland 0.57 or newer"; fi
+if have qs; then
+    qv=$(qs --version 2>/dev/null | grep -oP 'Quickshell \K[0-9.]+' | head -1)
+    if [ -n "$qv" ] && vge "$qv" 0.3; then add ok "quickshell $qv"
+    else add bad "quickshell ${qv:-?} is too old (needs 0.3 or newer)" "update quickshell"; fi
+else add bad "quickshell isn't installed (it draws the whole desktop)" "install quickshell 0.3 or newer"; fi
+for c in jq python3 kitty grim slurp wl-copy playerctl brightnessctl wpctl magick ffmpeg notify-send nmcli; do
+    have "$c" || MISSING+=("$c")
+done
+if [ ${#MISSING[@]} -eq 0 ]; then add ok "all the little helper programs are here"
+else add bad "missing programs: ${MISSING[*]}" "install them (on arch: see the list at the top of install.sh)"; fi
+have cava && add ok "cava (the music dancers)" || add warn "cava isn't installed, so the dancers won't dance" "install cava"
+have cliphist && add ok "cliphist (clipboard)" || add warn "cliphist isn't installed, so the clipboard can't remember things" "install cliphist"
+
+pink "is it running?"
+if have qs; then
+    for s in overview meter wall; do
+        if pgrep -f "qs -c $s( |$)" >/dev/null || pgrep -f "qs -c $s -d" >/dev/null; then add ok "the $s shell is running"
+        elif [ $s = wall ] && [ "$(jq -r '.on // empty' ~/.config/cute/wall.json 2>/dev/null)" = false ]; then add ok "the wallpaper shell is off (u switched it off)"
+        else
+            err=$(qs log -c $s 2>/dev/null | grep -iE "error|ReferenceError|TypeError" | grep -v "QGradient\|GradientStop" | tail -1 | cut -c1-160)
+            add bad "the $s shell isn't running${err:+ (last error: $err)}" "run: qs -c $s   (in a terminal, it says what's wrong)"
+        fi
+    done
+fi
+
+pink "fonts"
+if hasfont "Pixelon" || hasfont "Pixelon UI"; then add ok "the pixel font"
+else
+    f=$(jq -r '.pixel // empty' ~/.config/cute/fonts.json 2>/dev/null)
+    if [ -n "$f" ] && hasfont "$f"; then add ok "ur chosen font ($f)"
+    else add warn "no pixel font yet, so letters look like a normal font" "pick a font in super + , → look → fonts"; fi
+fi
+hasfont "Maple Mono NF" && add ok "maple mono nf (the icons)" || add bad "maple mono nf isn't installed, so icons look like boxes" "install ttf-maplemono-nf (or run fc-cache -f and log in again)"
+hasfont "Fredoka" && add ok "fredoka (the soft letters)" || add warn "fredoka isn't installed, long texts use a plain font" "it's free on google fonts"
+
+pink "ur screen"
+if have hyprctl && hyprctl -j monitors >/dev/null 2>&1; then
+    while IFS='|' read -r name w h hz sc; do
+        lw=$(awk "BEGIN{printf \"%d\", $w/$sc}"); lh=$(awk "BEGIN{printf \"%d\", $h/$sc}")
+        r=$(awk "BEGIN{printf \"%.2f\", $w/$h}")
+        msg="$name: ${w}x${h} @ ${hz%%.*}hz, scale $sc (${lw}x${lh} to draw on)"
+        if [ "$r" = 1.60 ]; then add ok "$msg, the shape pinxie was made on"
+        else add ok "$msg, not 16:10 but the desk widgets work it out"; fi
+        top=$(hyprctl -j monitors | jq -r --arg n "$name" '.[] | select(.name==$n) | .availableModes[0] // empty')
+        [ -n "$top" ] && [ "${top#*@}" != "${hz%%.*}.00Hz" ] && [ "${top%@*}" = "${w}x${h}" ] && \
+            add warn "$name could run faster (${top#*@})" "super + , → screen & sound → screens"
+        (( lh < 700 )) && add warn "$name is small to draw on (${lw}x${lh}), some pop-ups may not fit" "try a smaller scale in super + , → screens"
+    done < <(hyprctl -j monitors | jq -r '.[] | "\(.name)|\(.width)|\(.height)|\(.refreshRate)|\(.scale)"')
+    n=$(hyprctl -j monitors | jq length)
+    (( n > 1 )) && add warn "$n screens: the bar and desk widgets sit on the first one only" "move the screen u want them on to be first in super + , → screens"
+fi
+
+pink "ur things"
+[ -s ~/.config/cute/place.json ] && add ok "u told pinxie where u live (sun + weather)" || add warn "pinxie doesn't know where u live, so the sun and weather guess from ur time zone" "super + , → desktop → wallpaper → where i live"
+if [ "$(jq -r '.on // false' ~/.config/quickshell/overview/clip.json 2>/dev/null)" = true ]; then add ok "clipboard history is on"
+else add warn "clipboard history is off (super c shows nothing)" "click the empty clipboard, or run: cute-clip on"; fi
+[ -s ~/.config/kitty/themes/cute.conf ] && add ok "kitty, gtk and qt are coloured" || add warn "kitty isn't pink yet" "run: cute-apptheme"
+ls ~/Pictures/Wallpapers/*.mp4 >/dev/null 2>&1 && add ok "the wallpapers are here" || add warn "no wallpapers in ~/Pictures/Wallpapers" "run ./install.sh again from the pinxie folder"
+VPY=~/.config/quickshell/.venv/bin/python
+if [ -x $VPY ] && $VPY -c "import pykakasi, cutlet, unidic_lite" 2>/dev/null; then add ok "lyrics romaji libraries"
+else add warn "the lyrics romaji libraries aren't working (lyrics still show, just no romaji)" "run ./install.sh again"; fi
+if have systemctl; then
+    for u in cute-romaji cute-showcase; do
+        st=$(systemctl --user is-active $u 2>/dev/null)
+        case $st in active) add ok "$u service" ;;
+            failed) add bad "$u service keeps crashing" "systemctl --user status $u   (it says why)" ;;
+            *) add warn "$u service isn't running ($st)" "systemctl --user enable --now $u" ;; esac
+    done
+fi
+
+pink "pinxie"
+repo=$(jq -r '.repo // empty' ~/.config/cute/pinxie.json 2>/dev/null)
+if [ -n "$repo" ] && [ -d "$repo/.git" ]; then
+    v=$(git -C "$repo" log -1 --format='%h, %cs' 2>/dev/null)
+    add ok "pinxie from $repo ($v)"
+    git -C "$repo" fetch -q 2>/dev/null && b=$(git -C "$repo" rev-list --count HEAD..@{u} 2>/dev/null) && (( b > 0 )) && \
+        add warn "$b updates waiting" "super + , → me → pinxie updates"
+else add ok "this is the original pinxie (no clone to update)"; fi
+
+case $MODE in
+    text) printf '\n'
+          if (( bad )); then printf '\e[38;2;255;138;153m%d things to fix\e[0m, %d tips, %d fine. fix the ✗ ones first <3\n' $bad $warn $ok
+          elif (( warn )); then printf '\e[38;2;163;230;218mall working!\e[0m %d fine, and %d small tips above ♡\n' $ok $warn
+          else printf '\e[38;2;163;230;218meverything is perfect!\e[0m all %d things fine ♡\n' $ok; fi
+          printf '\e[2mbug report? paste the output of: pinxie-doctor --short\e[0m\n' ;;
+    short) (( bad + warn )) || echo "all fine ♡ ($ok checks)" ;;
+    json) printf '%s\n' "${ITEMS[@]}" | jq -R 'split("|") | {kind: .[0], what: .[1], fix: .[2]}' | jq -s --argjson ok $ok --argjson warn $warn --argjson bad $bad '{ok: $ok, warn: $warn, bad: $bad, items: .}' ;;
+esac
+(( bad == 0 ))

@@ -6,6 +6,12 @@ import "Candy.js" as Candy
 
 // Colours for Burrow: my palette (~/.config/cute/colors.json), so light/dark carries over live.
 Singleton {
+    // the font picked in super + , → look → fonts (~/.config/cute/fonts.json); empty = the pixel fonts
+    property var fontPick: ({})
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/fonts.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { fontPick = JSON.parse(text()) || {}; } catch (e) { fontPick = {}; }
+        onLoadFailed: fontPick = {} }
+
     id: me
     property var c: ({ base: "#482a37", mantle: "#3f2531", crust: "#36202a", surface0: "#5c3647", surface1: "#6d4254", surface2: "#7f4f62", overlay0: "#bd7f93",
                        text: "#fff2f6", subtext0: "#f2c6d3", red: "#ff8fb1", pink: "#ffc8e6", mauve: "#dcbdff", peach: "#ffc39f", yellow: "#fbe5b8", teal: "#a3e6da", maroon: "#ff8a99" })
@@ -32,8 +38,8 @@ Singleton {
     readonly property bool isLight: c.light === true
     readonly property color wash: isLight ? c.red : c.text     // faint fills: a pink wash in light mode (a plum wash greys the pink)
     readonly property bool light: (0.2126 * base.r + 0.7152 * base.g + 0.0722 * base.b) > 0.5
-    readonly property string font: "Pixelon"
-    readonly property string ui: "Pixelon UI"
+    readonly property string font: fontPick.pixel || "Pixelon"
+    readonly property string ui: fontPick.pixel || "Pixelon UI"
     readonly property string icons: "Pixel Symbols"
     FileView {
         path: Quickshell.env("HOME") + "/.config/cute/colors.json"

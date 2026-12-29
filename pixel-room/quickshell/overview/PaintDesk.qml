@@ -252,7 +252,7 @@ PanelWindow {
                     TextInput {
                         id: input
                         width: Math.max(40, contentWidth + 10)
-                        color: d.paint; font { family: "Pixelon"; pixelSize: d.sizeOf("text") }
+                        color: d.paint; font { family: Cute.font; pixelSize: d.sizeOf("text") }
                         cursorDelegate: Rectangle { width: 3; color: d.paint; visible: input.activeFocus && d.beat % 2 === 0 }
                         Keys.onPressed: e => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { typing.done(true); e.accepted = true; } else if (e.key === Qt.Key_Escape) { typing.done(false); e.accepted = true; } }
                     }

@@ -23,7 +23,10 @@ log out, pick **hyprland (uwsm)**, and try these (super is the windows key):
 - **super m** music · **super n** wifi + bluetooth · **super v** volume · **super s** calendar
 - **super ,** settings: ur name, picture, colours, wallpaper, and where u live (for the real sun + weather)
 - **super tab** all ur workspaces · **super 1–9** go to one · **super q** close a window
-- **super shift s** screenshot · **super c** clipboard · **super l** lock
+- **super shift s** screenshot · **super c** clipboard (it starts off, click the board to turn it on) · **super l** lock
+- **super ctrl alt q** log out of hyprland, if u ever get stuck
+
+the first time u log in, a little welcome asks a few questions (name, colour, where u live, clipboard) so everything's set up for u <3
 
 stuck? see [if something's wrong](pixel-room/#if-somethings-wrong) ♡
 

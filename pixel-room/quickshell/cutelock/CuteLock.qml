@@ -9,7 +9,7 @@ Item {
     readonly property var input: pw.input
     readonly property var ui: screenRoot.lockUI
     readonly property bool typing: screenRoot.inputActive
-    readonly property real u: Math.max(width / 360, height / 225)         // one pixel of the art on this screen (4 on mine)
+    readonly property real u: Math.max(width / 400, height / 225)         // one pixel of the art on this screen: the video covers the screen, so the bigger fit wins (4 on a 1440x900 screen)
     readonly property int n: pw.input ? pw.input.text.length : 0
     readonly property date now: DateTime.now
     readonly property bool kirby: String(screenRoot.backgroundPath).indexOf("kirby-1-wallsflow-com") >= 0

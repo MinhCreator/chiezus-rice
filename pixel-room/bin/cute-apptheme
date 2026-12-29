@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Colours my apps (kitty, GTK, Qt, Zen, Firefox, fuzzel, fzf, neovim, vim, starship, wofi, fastfetch, cava) from
 ~/.config/cute/colors.json, the way Serpantinum used to: the palette becomes Material roles, then matugen fills
-each app's template (~/.local/share/cute-apptheme/apps/*, engine apptheme.py kept from Serpantinum).
+each app's template (~/.local/share/cute-apptheme/apps/*, engine apptheme.py kept from Serpantinum, not shipped with pinxie:
+its licence is AGPL). Without the engine (a fresh pinxie install) it colours kitty, GTK and Qt by itself (builtin() below).
    cute-apptheme [--force]      (run by cute-colors and theme-toggle after a change)"""
 import json, os, subprocess, sys
 H = os.path.expanduser("~"); D = H + "/.local/share/cute-apptheme"; ST = H + "/.local/state/cute"
@@ -32,6 +33,59 @@ os.makedirs(ST + "/matugen", exist_ok=True)
 json.dump(pal, open(ST + "/matugen/palette.json", "w"))
 json.dump({"theme": {"apps": APPS, "mode": mode}}, open(ST + "/apptheme-settings.json", "w"))
 env = dict(os.environ, QS_STATE_DIR=ST, QS_SETTINGS=ST + "/apptheme-settings.json", CUTE_APPTHEME_BUILTIN=D + "/apps")
+
+def builtin():
+    """No engine here (a fresh pinxie install): colour kitty, GTK and Qt straight from the palette, nothing else needed."""
+    dark = mode == "dark"
+    acc, fg, bg = c["red"], c["text"], c["crust"]
+    ink = c["crust"] if dark else c["surface0"]         # text on a pink button
+    done = []
+    # kitty: ~/.config/kitty/themes/cute.conf (kitty.conf includes it)
+    k = {"foreground": fg, "background": bg, "selection_foreground": ink, "selection_background": c["yellow"] if dark else c["surface2"],
+         "cursor": acc, "cursor_text_color": ink, "url_color": c["peach"] if dark else c["blue"],
+         "active_border_color": acc, "inactive_border_color": c["surface1"], "bell_border_color": acc,
+         "active_tab_foreground": ink, "active_tab_background": c["sapphire"], "inactive_tab_foreground": c["subtext0"],
+         "inactive_tab_background": c["surface0"], "tab_bar_background": bg}
+    cols = [c["surface1"], c["red"], c["green"], c["yellow"], c["blue"], c["pink"], c["teal"], c["subtext0"],
+            c["surface2"], c["maroon"], c["sapphire"], c["peach"], c["sapphire"], c["mauve"], c["teal"], c["text"]]
+    k.update({f"color{i}": v for i, v in enumerate(cols)})
+    os.makedirs(H + "/.config/kitty/themes", exist_ok=True)
+    open(H + "/.config/kitty/themes/cute.conf", "w").write("".join(f"{a:<24}{b}\n" for a, b in k.items()))
+    subprocess.run(["sh", "-c", "pkill -USR1 -x kitty; pkill -USR1 -x .kitty-wrapped; true"]); done.append("kitty")
+    # GTK 3 + 4: cute.css with the libadwaita colour names, pulled in from gtk.css between markers
+    g = {"accent_color": acc, "accent_bg_color": acc, "accent_fg_color": ink, "destructive_color": c["maroon"], "destructive_bg_color": c["maroon"],
+         "destructive_fg_color": ink, "error_color": c["maroon"], "error_bg_color": c["maroon"], "error_fg_color": ink,
+         "success_color": c["teal"], "success_bg_color": c["teal"], "success_fg_color": ink, "warning_color": c["peach"], "warning_bg_color": c["peach"],
+         "warning_fg_color": ink, "window_bg_color": bg, "window_fg_color": fg, "view_bg_color": c["mantle"], "view_fg_color": fg,
+         "headerbar_bg_color": c["surface0"], "headerbar_fg_color": fg, "headerbar_border_color": c["surface2"], "headerbar_backdrop_color": bg,
+         "sidebar_bg_color": c["mantle"], "sidebar_fg_color": fg, "sidebar_backdrop_color": bg, "card_bg_color": c["base"], "card_fg_color": fg,
+         "dialog_bg_color": c["base"], "dialog_fg_color": fg, "popover_bg_color": c["base"], "popover_fg_color": fg,
+         "theme_bg_color": bg, "theme_fg_color": fg, "theme_base_color": c["mantle"], "theme_text_color": fg,
+         "theme_selected_bg_color": acc, "theme_selected_fg_color": ink, "borders": c["surface2"]}
+    css = "".join(f"@define-color {a} {b};\n" for a, b in g.items())
+    for v in ("gtk-3.0", "gtk-4.0"):
+        d = H + "/.config/" + v; os.makedirs(d, exist_ok=True)
+        open(d + "/cute.css", "w").write(css)
+        main = d + "/gtk.css"; old = open(main).read() if os.path.exists(main) else ""
+        if ">>> cute theme >>>" not in old:
+            open(main, "w").write('/* >>> cute theme >>> */\n@import url("cute.css");\n/* <<< cute theme <<< */\n' + old)
+    done.append("gtk")
+    # Qt (qt6ct): a colour scheme, and qt6ct told to use it
+    roles = [fg, c["surface1"], c["surface2"], c["surface1"], c["base"], c["surface0"], fg, ink, fg, c["mantle"], bg, "#000000",
+             acc, ink, acc, c["peach"], c["surface0"], c["surface2"], c["surface2"], fg, c["subtext0"], acc]
+    off = [c["subtext1"]] + roles[1:6] + [c["subtext1"], ink, c["subtext1"]] + roles[9:12] + [c["surface2"]] + [c["subtext1"]] * 3 + roles[16:19] + [c["subtext1"]] * 3
+    q = H + "/.config/qt6ct"; os.makedirs(q + "/colors", exist_ok=True)
+    open(q + "/colors/cute.conf", "w").write("[ColorScheme]\nactive_colors=" + ", ".join(roles) + "\ninactive_colors=" + ", ".join(roles) + "\ndisabled_colors=" + ", ".join(off) + "\n")
+    conf = q + "/qt6ct.conf"; lines = open(conf).read().splitlines() if os.path.exists(conf) else []
+    lines = [l for l in lines if not l.startswith(("color_scheme_path=", "custom_palette="))]
+    if "[Appearance]" not in lines: lines = ["[Appearance]"] + lines
+    i = lines.index("[Appearance]") + 1
+    lines[i:i] = [f"color_scheme_path={q}/colors/cute.conf", "custom_palette=true"]
+    open(conf, "w").write("\n".join(lines) + "\n"); done.append("qt (needs QT_QPA_PLATFORMTHEME=qt6ct)")
+    print("apps coloured: " + ", ".join(done) + " (the full colourer for more apps isn't installed)")
+
+if not os.path.exists(D + "/apptheme.py"):
+    builtin(); sys.exit(0)
 cmd = [sys.executable, D + "/apptheme.py", "apply", "--enabled", ",".join(APPS), "--mode", mode] + (["--force"] if "--force" in sys.argv else [])
 r = subprocess.run(cmd, env=env, capture_output=True, text=True)
 out = r.stdout.strip()

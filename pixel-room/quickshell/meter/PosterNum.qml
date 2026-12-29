@@ -12,7 +12,7 @@ Item {
     property color tint2: Theme.mauve
     property real strength: 1.0
 
-    TextMetrics { id: m; text: pn.text; font.family: "Pixelon UI"; font.styleName: "Bold"; font.pixelSize: pn.size; font.letterSpacing: pn.text.indexOf(".") >= 0 ? 0 : -pn.size * 0.02 }
+    TextMetrics { id: m; text: pn.text; font.family: Theme.display; font.styleName: "Bold"; font.pixelSize: pn.size; font.letterSpacing: pn.text.indexOf(".") >= 0 ? 0 : -pn.size * 0.02 }
     readonly property real glyphH: m.tightBoundingRect.height
     implicitWidth: m.advanceWidth
     implicitHeight: glyphH * stretch

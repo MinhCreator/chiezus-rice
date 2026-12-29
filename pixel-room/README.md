@@ -99,8 +99,12 @@ notes, clipboard, calendar and screen time fill up on their own as you use it
 
 ## if something's wrong
 
+- **first, run `pinxie-doctor`:** it checks everything and says how to fix what isn't working. it only looks, it never changes anything
 - **the bar or panels don't show up:** run `qs -c overview` in a terminal, it says what's wrong. most of the time hyprland is older than 0.57 or quickshell older than 0.3
-- **something's stuck:** super ctrl alt r restarts the shell
+- **something's stuck:** super ctrl alt r restarts the shell. super ctrl alt q logs u out of hyprland
+- **the desk widgets or lock screen sit in the wrong spot:** i made pinxie on a 16:10 screen (1440x900). other screen shapes are worked out by themselves now, but if something still lands wrong pls open an issue with ur screen size
+- **the cursor is the plain one:** mine isn't in here, put any cursor theme's name in `CURSOR` at the top of `hypr/config/env.lua`
+- **kitty / apps aren't pink:** run `cute-apptheme`, it colours kitty, gtk and qt apps
 - **the letters look like a normal font:** that's the pixel font, it's not in here (see below). the soft letters are fredoka, it's free on google fonts
 - **icons look like boxes:** run `fc-cache -f` and log out and back in (maple mono nf has the icons, it comes with the installer)
 - **the dance floor doesn't dance to the music:** install `cava`
@@ -123,8 +127,8 @@ these aren't mine so i didn't upload them. it still works without them, it just 
 
 - **pixelon font**: the shells want "Pixelon UI", which is my edited pixelon. install pixelon and rename
   its family to "Pixelon UI" (fontforge works). without it you just get a normal font
-- **redloto2 cursor**: hyprland uses the default one instead. change `XCURSOR_THEME` in
-  `hypr/config/env.lua` to any cursor you have
+- **redloto2 cursor**: ur system's own cursor shows instead. put any cursor u have in `CURSOR` at the
+  top of `hypr/config/env.lua`
 
 included and free to share: maple mono nf (sil open font license, see `fonts/MapleMono-NF/LICENSE.txt`),
 plus all the sounds, pixel art and shaders, i made those for this rice

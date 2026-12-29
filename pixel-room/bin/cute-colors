@@ -5,6 +5,8 @@
   cute-colors apply '{"hue":30,"keys":{"red":"#ffa0c0"}}'   tint the whole rice (hue turn, degrees) and pick colours
   cute-colors reset                  back to the original colours of this mode (dark or light)
   cute-colors save NAME | load NAME | forget NAME           my own colour sets
+  cute-colors share [NAME] FILE      a colour set (or what u have now) as a file to send to friends
+  cute-colors take FILE              put on a shared colour file (it's kept as a set too)
 
 Always starts again from the original copy (modes/<mode>.orig/, made the first time), so nothing drifts and
 "reset" is exact. Changes my palette (~/.config/cute/theme.json + colors.json: kitty, gtk, qt, my panels...)
@@ -153,6 +155,27 @@ def main():
                 sys.exit("no such set")
             apply(m, x.get("hue", 0), x.get("keys", {}))
         print("ok")
+    elif a[0] == "share" and len(a) in (2, 3):     # a colour set as a little file to send to friends
+        name = a[1] if len(a) == 3 else "my colours"
+        out = a[-1]
+        x = st.get("sets", {}).get(name) if len(a) == 3 else cur
+        if not x:
+            sys.exit("no such set")
+        write(out, json.dumps({"pinxie-colours": 1, "name": name, "hue": x.get("hue", 0), "keys": x.get("keys", {})}, indent=2) + "\n")
+        print(out)
+    elif a[0] == "take" and len(a) == 2:            # a shared colour file: keep it as a set and put it on
+        try:
+            j = json.load(open(os.path.expanduser(a[1])))
+            assert j.get("pinxie-colours")
+        except Exception:
+            sys.exit("that isn't a pinxie colour file")
+        name = re.sub(r"[^\w \-]", "", str(j.get("name") or "shared"))[:18] or "shared"
+        hue = int(j.get("hue", 0)) % 360
+        keys = {k: v for k, v in (j.get("keys") or {}).items() if k in KEYS and re.fullmatch(r"#[0-9a-fA-F]{6}", str(v))}
+        st.setdefault("sets", {})[name] = {"mode": m, "hue": hue, "keys": keys}
+        write(STATE, json.dumps(st, indent=2) + "\n")
+        apply(m, hue, keys)
+        print(name)
     else:
         print(__doc__.strip())
         sys.exit(2)

@@ -4,6 +4,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "KeyNames.js" as KeyNames
 
 Pop {
     id: n
@@ -15,13 +16,13 @@ Pop {
     readonly property color wood: "#a8703f"
     // the drawers on the left are categories; each has tabs along the top of its page
     readonly property var pages: [
-        { id: "me", name: "me", art: "heart", say: "", tabs: [{ id: "profile", name: "profile", c: mePage }] },
-        { id: "look", name: "look", art: "flower", say: "colours and how windows look.", tabs: [{ id: "colours", name: "colours", c: coloursPage }, { id: "windows", name: "windows", c: windowsPage }] },
+        { id: "me", name: "me", art: "heart", say: "", tabs: [{ id: "profile", name: "profile", c: mePage }, { id: "help", name: "help & backup", c: helpPage }] },
+        { id: "look", name: "look", art: "flower", say: "colours and how windows look.", tabs: [{ id: "colours", name: "colours", c: coloursPage }, { id: "windows", name: "windows", c: windowsPage }, { id: "fonts", name: "fonts", c: fontsPage }] },
         { id: "bar", name: "top bar", art: "boo", say: "make the bar yours!", tabs: [{ id: "barstyle", name: "style", c: barStylePage }, { id: "layout", name: "layout", c: barLayoutPage }, { id: "barpieces", name: "pieces", c: barPiecesPage }] },
         { id: "desktop", name: "desktop", art: "window", say: "the wallpaper and what sits on it.", tabs: [{ id: "wallpaper", name: "wallpaper", c: wallPage }, { id: "pieces", name: "my pieces", c: piecesPage }] },
         { id: "pops", name: "pop-ups", art: "letter", say: "where should things pop up?", tabs: [{ id: "popups", name: "pop-ups", c: popsPage }] },
-        { id: "screensound", name: "screen & sound", art: "sun", say: "light, dark, cosy... and loud?", tabs: [{ id: "screen", name: "screen", c: screenPage }, { id: "sounds", name: "sounds", c: soundsPage }] },
-        { id: "input", name: "mouse & keys", art: "pac0", say: "how the touchpad and mouse feel.", tabs: [{ id: "mouse", name: "mouse & touchpad", c: inputPage }] },
+        { id: "screensound", name: "screen & sound", art: "sun", say: "light, dark, cosy... and loud?", tabs: [{ id: "screen", name: "screen", c: screenPage }, { id: "sounds", name: "sounds", c: soundsPage }, { id: "screens", name: "screens", c: screensPage }] },
+        { id: "input", name: "mouse & keys", art: "pac0", say: "how the touchpad and mouse feel.", tabs: [{ id: "mouse", name: "mouse & touchpad", c: inputPage }, { id: "keys", name: "keys", c: keysPage }] },
         { id: "naps", name: "naps", art: "moon", say: "when should we rest?", tabs: [{ id: "naps", name: "naps", c: napsPage }] }
     ]
     property int tab: 0
@@ -678,11 +679,29 @@ Pop {
                 Chip { text: "use these"; tint: "#a3e6da"; on: n.changed(); onHit: n.useColours() }
                 Chip { text: "back to my pink"; onHit: { n.hue = 0; n.picks = {}; Cute.sfx("off"); colour.command = ["cute-colors", "reset"]; colour.running = true; n.talk("back to the original!"); } }
                 Chip { text: "forget changes"; visible: n.changed(); onHit: { n.hue = n.col.hue || 0; n.picks = n.col.keys || {}; n.talk("as you were."); } }
+                Chip { text: "share mine..."; onHit: n.colourFile("share") }
+                Chip { text: "open a shared one..."; onHit: n.colourFile("take") }
+            }
+            // ready-made palettes (Presets.qml)
+            Text { y: 256; text: "ready-made"; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
+            Row {
+                y: 282; spacing: 8
+                Repeater { model: Presets.list
+                    Item { id: pre; required property var modelData
+                        readonly property bool on: Presets.isOn(modelData, Cute.isLight)
+                        width: prt.implicitWidth + 36; height: 32
+                        transform: Hop { press: prm.pressed; high: 3 }
+                        PixBox { anchors.fill: parent; radius: 7; u: 4; color: pre.on ? Cute.pink : prm.containsMouse ? n.well(0.16) : n.well(0.08); line: pre.on ? n.ink : "transparent" }
+                        Rectangle { x: 8; y: 9; width: 14; height: 14; color: Presets.accent(pre.modelData, Cute.isLight); border.color: n.ink; border.width: 1 }
+                        Text { id: prt; x: 28; anchors.verticalCenter: parent.verticalCenter; text: pre.modelData.name; color: n.ink; font { family: n.theme.font; pixelSize: 13 } }
+                        MouseArea { id: prm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: { if (pre.on) return; Presets.use(pre.modelData); n.hue = pre.modelData.hue; n.picks = {}; Cute.sfx("ok"); n.confetti(); n.talk("painting everything " + pre.modelData.name + "..."); } } } }
             }
             // my saved colour sets
-            Text { y: 256; text: "my colour sets"; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
+            Text { y: 326; text: "my colour sets"; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
             Flow {
-                y: 282; width: parent.width; spacing: 8
+                id: setsFlow
+                y: 352; width: parent.width; spacing: 8
                 Repeater {
                     model: Object.keys(n.col.sets || {})
                     Item {
@@ -720,7 +739,7 @@ Pop {
                     }
                 }
             }
-            Text { y: 350; width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 }
+            Text { y: setsFlow.y + setsFlow.height + 12; width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 }
                 text: (n.dark ? "these are your dark-mode colours" : "these are your light-mode colours") + ". right click a set to forget it. sets save what you've used, so press \"use these\" first." }
         }
     }
@@ -886,6 +905,10 @@ Pop {
                 Text { x: 28; y: 12; text: "workspaces"; color: n.ink; font { family: n.theme.font; pixelSize: 17 } }
                 Rectangle { y: 36; width: parent.width; height: 2; color: n.well(0.15) }
             }
+            Line { label: "how many"; hint: "just the ones in use, or always the same row so nothing jumps around"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [[0, "in use"], [5, "always 5"], [10, "always 10"]]
+                        Chip { required property var modelData; text: modelData[1]; on: (Cute.pref("barWsCount") || 0) === modelData[0]; onHit: { Cute.setPref("barWsCount", modelData[0]); Cute.sfx("tick"); } } } } }
             Line { label: "skin"; hint: "who runs along your workspaces"
                 Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
                     Repeater { model: [["pac", "pac-man", "pac0", Cute.accent], ["kitty", "kitty", "kit0", "#f6c08f"], ["bunny", "bunny", "bun0", "#fff6fa"]]
@@ -1418,6 +1441,240 @@ Pop {
                 PixSprite { visible: n.s.sfx !== false; x: parent.width / 2 + 70; y: 30 - n.beat % 3 * 6; art: "note"; c: 3; body: Cute.accent; accent: Cute.accent }
                 PixSprite { visible: n.s.sfx !== false; x: parent.width / 2 - 100; y: 60 - (n.beat + 1) % 3 * 6; art: "note"; c: 3; body: Cute.accent; accent: Cute.accent }
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- help & backup (me → help & backup)
+    property var doc: null                  // pinxie-doctor --json
+    Process { id: doctorRun; command: [Quickshell.env("HOME") + "/.local/bin/pinxie-doctor", "--json"]
+        stdout: StdioCollector { onStreamFinished: try { n.doc = JSON.parse(text); } catch (e) { n.doc = { ok: 0, warn: 0, bad: 1, items: [{ kind: "bad", what: "the checkup itself didn't run", fix: "run pinxie-doctor in a terminal" }] }; } } }
+    function checkup() { n.doc = null; doctorRun.running = false; doctorRun.running = true; }
+    Process { id: setupRun; property string say: ""
+        stdout: StdioCollector { onStreamFinished: { let t = text.trim().split("\n").pop(); if (t) n.talk(t); } }
+        stderr: StdioCollector { onStreamFinished: { let t = text.trim(); if (t) n.talk("hmm: " + t); } } }
+    function setup(how) {           // save / share: pick where, load: pick a file. zenity is the file picker
+        let pick = how === "load" ? "zenity --file-selection --title='a pinxie setup' --file-filter='pinxie setups | *.pinxie.tar.gz *.tar.gz'"
+                                  : "zenity --file-selection --save --confirm-overwrite --title='where to?' --filename=\"$HOME/" + (how === "share" ? "my-pinxie-look" : "my-pinxie-setup") + ".pinxie.tar.gz\"";
+        setupRun.command = ["bash", "-c", "f=$(" + pick + ") || exit 0; [ -n \"$f\" ] && ~/.local/bin/pinxie-setup " + how + " \"$f\""];
+        setupRun.running = false; setupRun.running = true;
+        n.talk(how === "load" ? "which one?" : "where should it go?");
+    }
+    function colourFile(how) {      // share my colours / put on a shared colour file
+        let cmd = how === "share"
+            ? "f=$(zenity --file-selection --save --confirm-overwrite --title='share ur colours' --filename=\"$HOME/my-pinxie-colours.json\") || exit 0; cute-colors share \"$f\" >/dev/null && echo \"saved! send it to a friend ♡\""
+            : "f=$(zenity --file-selection --title='a pinxie colour file' --file-filter='colour files | *.json') || exit 0; n=$(cute-colors take \"$f\") && echo \"putting on $n... ♡\"";
+        setupRun.command = ["bash", "-c", cmd]; setupRun.running = false; setupRun.running = true;
+    }
+    Component {
+        id: helpPage
+        Column {
+            width: parent ? parent.width : 0; spacing: 0
+            Component.onCompleted: if (!n.doc) n.checkup()
+            Line { label: "checkup"; hint: !n.doc ? "looking at everything..." : n.doc.bad ? n.doc.bad + " thing" + (n.doc.bad > 1 ? "s" : "") + " to fix, " + n.doc.ok + " fine" : n.doc.warn ? "everything works! " + n.doc.warn + " small tip" + (n.doc.warn > 1 ? "s" : "") : "everything works perfectly ♡ (" + n.doc.ok + " checks)"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Chip { text: "check again"; onHit: { n.checkup(); n.talk("having a look..."); } }
+                    Chip { text: "copy for a bug report"; onHit: { n.run("~/.local/bin/pinxie-doctor --short | wl-copy"); Cute.sfx("ok"); n.talk("copied! paste it in ur issue on github ♡"); } } } }
+            Repeater { model: n.doc ? n.doc.items.filter(i => i.kind !== "ok") : []
+                Item { required property var modelData; width: parent.width; height: dw.height + df.height + 14
+                    PixBox { y: 2; width: parent.width; height: parent.height - 4; radius: 7; u: 4; color: modelData.kind === "bad" ? Qt.alpha(Cute.warn, 0.3) : n.well(0.08) }
+                    Text { id: dw; x: 12; y: 6; width: parent.width - 24; wrapMode: Text.Wrap; text: (modelData.kind === "bad" ? "✗ " : "~ ") + modelData.what; color: n.ink; font { family: n.theme.font; pixelSize: 13 } }
+                    Text { id: df; x: 24; y: dw.y + dw.height + 2; width: parent.width - 36; wrapMode: Text.Wrap; text: modelData.fix ? "→ " + modelData.fix : ""; color: Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 12 } } } }
+            Item { width: 1; height: 8 }
+            Line { label: "the welcome"; hint: "the first-time questions: name, colour, where u live, clipboard, keys"
+                Chip { anchors.verticalCenter: parent.verticalCenter; text: "say hi again"; onHit: { n.close(); n.run("qs -c overview ipc call welcome open"); } } }
+            Line { label: "back up my setup"; hint: "everything in one file: look, bar, windows, sounds, naps, desk, where u live. for a new laptop or just in case"
+                Chip { anchors.verticalCenter: parent.verticalCenter; text: "save..."; onHit: n.setup("save") } }
+            Line { label: "share my look"; hint: "colours, bar, windows, desk widgets, fonts. no name, picture or place, so it's safe to send"
+                Chip { anchors.verticalCenter: parent.verticalCenter; text: "share..."; onHit: n.setup("share") } }
+            Line { label: "put on a setup"; hint: "a backup or a friend's look. what it replaces is backed up first"
+                Chip { anchors.verticalCenter: parent.verticalCenter; text: "open..."; onHit: n.setup("load") } }
+        }
+    }
+
+    // ---------------------------------------------------------------- fonts (look → fonts)
+    property var fontList: []
+    property var fontPick: ({})
+    property string fontFor: "pixel"        // which one is being picked: pixel (everything) or soft (long texts)
+    property string fontFind: ""
+    Process { id: fontsRun; command: ["bash", "-c", "fc-list : family | cut -d, -f1 | sort -u"]
+        stdout: StdioCollector { onStreamFinished: n.fontList = text.split("\n").map(x => x.trim()).filter(x => x && !/^\./.test(x)) } }
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/fonts.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { n.fontPick = JSON.parse(text()) || {}; } catch (e) { n.fontPick = {}; }
+        onLoadFailed: n.fontPick = {} }
+    function setFont(k, f) {
+        let p = Object.assign({}, n.fontPick); if (f) p[k] = f; else delete p[k];
+        n.run("mkdir -p ~/.config/cute && printf '%s\\n' " + JSON.stringify(JSON.stringify(p)).replace(/^"|"$/g, "'").replace(/\\"/g, '"') + " > ~/.config/cute/fonts.json");
+        n.fontPick = p; Cute.sfx("ok"); n.talk(f ? "ooh, " + f + "!" : "back to the pixel font ♡");
+    }
+    Component {
+        id: fontsPage
+        Column {
+            width: parent ? parent.width : 0; spacing: 8
+            Component.onCompleted: if (!n.fontList.length) fontsRun.running = true
+            Row { spacing: 6
+                Chip { text: "everything"; on: n.fontFor === "pixel"; onHit: n.fontFor = "pixel" }
+                Chip { text: "long texts (lyrics, letters)"; on: n.fontFor === "soft"; onHit: n.fontFor = "soft" } }
+            Text { width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 12 }
+                text: n.fontFor === "pixel" ? "pinxie was drawn for a tiny pixel font, so other fonts can look a bit big or squished in places. pixel fonts look best!" : "the soft font for lyrics, letters and notifications (when \"soft & round\" is picked on the me page)" }
+            Item { width: parent.width; height: 34
+                PixBox { anchors.fill: parent; radius: 7; u: 4; color: "#fff6fa"; line: ffind.activeFocus ? Cute.accent : Qt.alpha(n.ink, 0.25) }
+                Text { visible: !ffind.text && !ffind.activeFocus; x: 10; anchors.verticalCenter: parent.verticalCenter; text: "find a font..."; color: Qt.alpha(n.ink, 0.45); font { family: n.theme.font; pixelSize: 13 } }
+                TextInput { id: ffind; x: 10; width: parent.width - 20; anchors.verticalCenter: parent.verticalCenter; clip: true; color: n.ink; font { family: n.theme.font; pixelSize: 13 }
+                    onTextChanged: n.fontFind = text.toLowerCase(); onActiveFocusChanged: n.typing = activeFocus
+                    Keys.onEscapePressed: { text = ""; keys.forceActiveFocus(); } } }
+            Repeater {
+                model: [""].concat(n.fontList.filter(f => !n.fontFind || f.toLowerCase().indexOf(n.fontFind) >= 0).slice(0, 60))
+                Item { id: fr; required property string modelData
+                    readonly property bool on: (n.fontPick[n.fontFor] || "") === modelData
+                    width: parent.width; height: 40
+                    PixBox { anchors.fill: parent; radius: 7; u: 4; color: fr.on ? Cute.pink : frm.containsMouse ? n.well(0.14) : n.well(0.05); line: fr.on ? n.ink : "transparent" }
+                    Text { x: 12; anchors.verticalCenter: parent.verticalCenter; width: 220; elide: Text.ElideRight; text: fr.modelData || (n.fontFor === "pixel" ? "pixelon (pinxie's own)" : "fredoka (soft & round)"); color: Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 12 } }
+                    Text { x: 240; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 252; elide: Text.ElideRight; text: "hi!! the bunny bakes cookies 12:34 ♡"; color: n.ink
+                        font { family: fr.modelData || (n.fontFor === "pixel" ? "Pixelon UI" : "Fredoka"); pixelSize: 16 } }
+                    MouseArea { id: frm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (!fr.on) n.setFont(n.fontFor, fr.modelData) } } }
+            Text { visible: n.fontList.length > 60 && !n.fontFind; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 } text: "+ " + (n.fontList.length - 60) + " more, type to find them" }
+        }
+    }
+
+    // ---------------------------------------------------------------- screens (screen & sound → screens)
+    property var mons: []                   // hyprctl -j monitors
+    property var screenPick: ({})           // ~/.config/cute/screens.json: { "<description>": { mode, scale, place } }
+    Process { id: monsRun; command: ["hyprctl", "-j", "monitors"]
+        stdout: StdioCollector { onStreamFinished: try { n.mons = JSON.parse(text); } catch (e) { n.mons = []; } } }
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/screens.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { n.screenPick = JSON.parse(text()) || {}; } catch (e) { n.screenPick = {}; }
+        onLoadFailed: n.screenPick = {} }
+    function setScreen(m, change) {
+        let p = Object.assign({}, n.screenPick), k = m.description || m.name;
+        p[k] = Object.assign({}, p[k] || {}, change);
+        n.screenPick = p;
+        n.run("mkdir -p ~/.config/cute && cat > ~/.config/cute/screens.json <<'EOF'\n" + JSON.stringify(p, null, 2) + "\nEOF\nhyprctl eval 'dofile(os.getenv(\"HOME\") .. \"/.config/hypr/config/screens.lua\")' >/dev/null; sleep 1; true");
+        Cute.sfx("ok"); n.talk("trying it on... (it's saved for next time too)");
+        Qt.callLater(() => monsLater.restart());
+    }
+    Timer { id: monsLater; interval: 1500; onTriggered: { monsRun.running = false; monsRun.running = true; } }
+    Component {
+        id: screensPage
+        Column {
+            width: parent ? parent.width : 0; spacing: 10
+            Component.onCompleted: { monsRun.running = false; monsRun.running = true; }
+            Repeater { model: n.mons
+                Item { id: mc; required property var modelData; required property int index
+                    readonly property var rates: [...new Set(mc.modelData.availableModes.filter(x => x.startsWith(mc.modelData.width + "x" + mc.modelData.height + "@")).map(x => Math.round(parseFloat(x.split("@")[1]))))].sort((a, b) => b - a)
+                    readonly property var mine: n.screenPick[mc.modelData.description || mc.modelData.name] || {}
+                    width: parent.width; height: mcol.height + 20
+                    PixBox { anchors.fill: parent; radius: 9; u: 4; color: n.well(0.06) }
+                    Column { id: mcol; x: 12; y: 10; width: parent.width - 24; spacing: 0
+                        Text { text: (mc.index === 0 ? "♡ " : "") + mc.modelData.name + "  ·  " + mc.modelData.width + "x" + mc.modelData.height + " @ " + Math.round(mc.modelData.refreshRate) + "hz"; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
+                        Text { width: parent.width; elide: Text.ElideRight; text: (mc.modelData.make + " " + mc.modelData.model).trim() + (mc.index === 0 ? "  (the bar and desk widgets live here)" : ""); color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 } }
+                        Line { label: "smoothness"; hint: "how many times a second it draws"
+                            Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                                Repeater { model: mc.rates.slice(0, 4)
+                                    Chip { required property int modelData; text: modelData + "hz"; on: Math.round(mc.modelData.refreshRate) === modelData
+                                        onHit: n.setScreen(mc.modelData, { mode: mc.modelData.width + "x" + mc.modelData.height + "@" + modelData }) } } } }
+                        Line { label: "size"; hint: "bigger = everything larger"
+                            Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                                Repeater { model: [["auto", "auto"], ["1x", 1], ["1.25x", 1.25], ["1.5x", 1.5], ["2x", 2]]
+                                    Chip { required property var modelData; text: modelData[0]
+                                        on: modelData[1] === "auto" ? mc.mine.scale === "auto" : mc.mine.scale !== "auto" && Math.abs(mc.modelData.scale - modelData[1]) < 0.01
+                                        onHit: n.setScreen(mc.modelData, { scale: modelData[1] }) } } } }
+                        Line { visible: mc.index > 0; label: "where it sits"; hint: "next to ur first screen"
+                            Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                                Repeater { model: [["left", "auto-left"], ["right", "auto-right"], ["above", "auto-up"], ["below", "auto-down"]]
+                                    Chip { required property var modelData; text: modelData[0]; on: (mc.mine.place || "auto-right") === modelData[1]
+                                        onHit: n.setScreen(mc.modelData, { place: modelData[1] }) } } } }
+                    } } }
+            Text { width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 }
+                text: "changes show up right away and stay for next time. if a screen goes black, wait a few seconds or press super ctrl alt r." }
+        }
+    }
+
+    // ---------------------------------------------------------------- keys (mouse & keys → keys)
+    property var binds: []                  // what's bound now, as "SUPER+M" (hyprctl binds -j)
+    property var keyRemap: ({})             // ~/.config/cute/keys.json
+    property var bookRows: []               // [label, default "SUPER+M"] from the shortcut book
+    property string keyEdit: ""             // the default key of the row being changed
+    property var keyMods: ({ SUPER: true })
+    property string keyKey: ""
+    Process { id: bindsRun; command: ["hyprctl", "-j", "binds"]
+        stdout: StdioCollector { onStreamFinished: try { n.binds = JSON.parse(text).map(b => KeyNames.fromBind(b)); } catch (e) { n.binds = []; } } }
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/keys.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { n.keyRemap = JSON.parse(text()) || {}; } catch (e) { n.keyRemap = {}; }
+        onLoadFailed: n.keyRemap = {} }
+    FileView { path: Quickshell.shellPath("Cheatsheet.qml"); printErrors: false
+        onLoaded: { let rows = [], re = /\["([^"]+)", "([^"]+)"/g, m, t = text(), seen = {};
+            while ((m = re.exec(t))) { let c = KeyNames.fromBook(m[1]); if (c && !seen[c]) { seen[c] = 1; rows.push([m[2], c]); } }
+            n.bookRows = rows; } }
+    function keyNow(c) { return c in n.keyRemap ? n.keyRemap[c] : c; }          // a row's key today ("" = off)
+    function keyOwner(c) {          // which default key does combo c belong to now? ("" = free)
+        for (let r of n.bookRows) if (KeyNames.norm(n.keyNow(r[1])) === c && n.keyNow(r[1]) !== "") return r[1];
+        return n.binds.indexOf(c) >= 0 ? "?" : "";
+    }
+    function saveKeys(p) {
+        for (let k in p) if (p[k] !== "" && KeyNames.norm(p[k]) === k) delete p[k];      // back to its own key: no need to keep it
+        n.keyRemap = p;
+        n.run("mkdir -p ~/.config/cute && cat > ~/.config/cute/keys.json <<'EOF'\n" + JSON.stringify(p, null, 2) + "\nEOF\nhyprctl reload >/dev/null");
+        Qt.callLater(() => bindsLater.restart());
+    }
+    Timer { id: bindsLater; interval: 1200; onTriggered: { bindsRun.running = false; bindsRun.running = true; } }
+    function keyCombo() { return KeyNames.norm(KeyNames.MODS.filter(m => n.keyMods[m]).concat([n.keyKey]).join("+")); }
+    function keyLabel(c) { let r = n.bookRows.find(x => x[1] === c); return r ? r[0] : "something else"; }
+    Component {
+        id: keysPage
+        Column {
+            width: parent ? parent.width : 0; spacing: 4
+            Component.onCompleted: { bindsRun.running = false; bindsRun.running = true; n.keyEdit = ""; }
+            Text { width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 12 }
+                text: "click a key to change it. the shortcut book (super /) shows ur new keys too. " + (Object.keys(n.keyRemap).length ? Object.keys(n.keyRemap).length + " changed so far." : "") }
+            Chip { visible: Object.keys(n.keyRemap).length > 0; text: "all back to the usual keys"; onHit: { n.saveKeys({}); n.keyEdit = ""; Cute.sfx("off"); n.talk("every key is back where it was!"); } }
+            Item { width: 1; height: 4 }
+            Repeater { model: n.bookRows.filter(r => n.keyNow(r[1]) === "" || n.binds.indexOf(KeyNames.norm(n.keyNow(r[1]))) >= 0)      // only real desktop keys (not keys inside a pop-up)
+                Item { id: kr; required property var modelData
+                    readonly property string def: modelData[1]
+                    readonly property string now: n.keyNow(def)
+                    readonly property bool editing: n.keyEdit === def
+                    width: parent.width; height: editing ? 128 : 36
+                    PixBox { anchors.fill: parent; radius: 7; u: 4; color: kr.editing ? n.well(0.12) : krm.containsMouse ? n.well(0.08) : "transparent" }
+                    Text { x: 10; y: 9; width: parent.width - 220; elide: Text.ElideRight; text: kr.modelData[0]; color: n.ink; font { family: n.theme.font; pixelSize: 14 } }
+                    Row { anchors.right: parent.right; anchors.rightMargin: 10; y: 6; spacing: 6
+                        Text { visible: kr.now !== kr.def; y: 3; text: "changed"; color: Cute.isLight ? "#bc237c" : Cute.accent; font { family: n.theme.font; pixelSize: 11 } }
+                        PixBox { width: kcap.implicitWidth + 16; height: 24; radius: 6; u: 2; color: kr.now === "" ? n.well(0.1) : Cute.butter; line: "#3a1f2b"
+                            Text { id: kcap; anchors.centerIn: parent; text: kr.now === "" ? "off" : KeyNames.toBookKeys(kr.now); color: "#3a1f2b"; font { family: n.theme.font; pixelSize: 13 } } } }
+                    MouseArea { id: krm; width: parent.width; height: 36; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: { if (kr.editing) { n.keyEdit = ""; return; }
+                            let parts = KeyNames.norm(kr.now || kr.def).split("+"); let m = {}; parts.slice(0, -1).forEach(x => m[x] = true);
+                            n.keyMods = m; n.keyKey = ""; n.keyEdit = kr.def; Cute.sfx("tick"); kgrab.forceActiveFocus(); n.talk("press the new key!"); } }
+                    Item { visible: kr.editing; x: 10; y: 40; width: parent.width - 20; height: 84
+                        readonly property string combo: n.keyKey ? n.keyCombo() : ""
+                        readonly property string owner: combo ? n.keyOwner(combo) : ""
+                        readonly property bool clash: owner !== "" && owner !== kr.def
+                        Row { spacing: 6
+                            Repeater { model: ["SUPER", "SHIFT", "CTRL", "ALT"]
+                                Chip { required property string modelData; text: modelData.toLowerCase(); on: !!n.keyMods[modelData]
+                                    onHit: { let m = Object.assign({}, n.keyMods); m[modelData] = !m[modelData]; n.keyMods = m; kgrab.forceActiveFocus(); } } }
+                            Text { y: 7; text: "+"; color: n.ink; font { family: n.theme.font; pixelSize: 14 } }
+                            Item { width: 110; height: 30
+                                PixBox { anchors.fill: parent; radius: 7; u: 4; color: "#fff6fa"; line: kgrab.activeFocus ? Cute.accent : Qt.alpha(n.ink, 0.25) }
+                                Text { anchors.centerIn: parent; text: n.keyKey ? KeyNames.toBookKeys(n.keyKey) : kgrab.activeFocus ? "press a key" : "click, then press"; color: n.keyKey ? "#3a1f2b" : Qt.alpha("#3a1f2b", 0.45); font { family: n.theme.font; pixelSize: 13 } }
+                                MouseArea { anchors.fill: parent; onClicked: kgrab.forceActiveFocus() }
+                                Item { id: kgrab; focus: kr.editing
+                                    onActiveFocusChanged: n.typing = activeFocus
+                                    Keys.onPressed: e => { if (e.key === Qt.Key_Escape) { n.keyEdit = ""; keys.forceActiveFocus(); e.accepted = true; return; }
+                                        let k = KeyNames.fromQt(e.key, e.text); if (k) { n.keyKey = k; Cute.sfx("tick"); } e.accepted = true; } } } }
+                        Text { y: 38; width: parent.width; elide: Text.ElideRight; font { family: n.theme.font; pixelSize: 12 }
+                            color: parent.clash ? (Cute.isLight ? "#bc237c" : Cute.warn) : Qt.alpha(n.ink, 0.6)
+                            text: !parent.combo ? (KeyNames.norm(parent.combo || "x").startsWith("x") && !Object.keys(n.keyMods).some(m => n.keyMods[m]) ? "add at least one of super, shift, ctrl or alt" : "")
+                                : !Object.keys(n.keyMods).some(m => n.keyMods[m]) ? "add super, shift, ctrl or alt too, or it'd fire while u type"
+                                : parent.clash ? KeyNames.toBookKeys(parent.combo) + " already does: " + n.keyLabel(parent.owner) + ". swap them?" : KeyNames.toBookKeys(parent.combo) + " is free ♡" }
+                        Row { y: 56; spacing: 6
+                            Chip { visible: !!parent.parent.combo && Object.keys(n.keyMods).some(m => n.keyMods[m]); text: parent.parent.clash ? "swap them" : "use it"; tint: Cute.mint; on: true
+                                onHit: { let p = Object.assign({}, n.keyRemap), c = parent.parent.combo, o = parent.parent.owner;
+                                    if (parent.parent.clash) { if (o === "?") { n.talk("that key belongs to something not in the book, pick another one"); return; } p[o] = kr.now || kr.def; }
+                                    p[kr.def] = n.keyKey ? KeyNames.MODS.filter(m => n.keyMods[m]).concat([n.keyKey]).join("+") : c;
+                                    n.saveKeys(p); n.keyEdit = ""; keys.forceActiveFocus(); Cute.sfx("ok"); n.talk("done! try it ♡"); } }
+                            Chip { text: "switch it off"; onHit: { let p = Object.assign({}, n.keyRemap); p[kr.def] = ""; n.saveKeys(p); n.keyEdit = ""; keys.forceActiveFocus(); n.talk("off! nothing happens on that key now"); } }
+                            Chip { visible: kr.now !== kr.def; text: "the usual key"; onHit: { let p = Object.assign({}, n.keyRemap); delete p[kr.def]; n.saveKeys(p); n.keyEdit = ""; keys.forceActiveFocus(); n.talk("back to " + KeyNames.toBookKeys(kr.def)); } }
+                            Chip { text: "cancel"; onHit: { n.keyEdit = ""; keys.forceActiveFocus(); } } } } } }
         }
     }
 

@@ -51,6 +51,6 @@ case $1 in
     off) echo '{"on":false}' > "$flag"; echo "clipboard history is off" ;;
     status) grep -q true "$flag" 2>/dev/null && echo "my clipboard is on, $(C list 2>/dev/null | wc -l) things" || echo "clipboard history is off" ;;
     toggle)                                         # Super+C
-        qs -c overview ipc call clips toggle >/dev/null 2>&1 ;;
+        qs -c overview ipc call clips toggle >/dev/null || { echo "couldn't open the clipboard: is the shell running? (qs -c overview)" >&2; exit 1; } ;;
     *) sed -n '2,5s/^# *//p' "$0"; exit 2 ;;
 esac

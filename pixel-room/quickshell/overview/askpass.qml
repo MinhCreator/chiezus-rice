@@ -9,8 +9,14 @@ import Quickshell
 import Quickshell.Io
 
 ShellRoot {
+    // the font picked in super + , → look → fonts (~/.config/cute/fonts.json); empty = the pixel fonts
+    property var fontPick: ({})
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/fonts.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { fontPick = JSON.parse(text()) || {}; } catch (e) { fontPick = {}; }
+        onLoadFailed: fontPick = {} }
+
     id: root
-    readonly property string font: "Pixelon UI"
+    readonly property string font: fontPick.pixel || "Pixelon UI"
     readonly property string fifo: Quickshell.env("ASKPASS_FIFO") || ""
     readonly property string cmd: Quickshell.env("ASKPASS_CMD") || ""
     readonly property string sudo: Quickshell.env("ASKPASS_SUDO") || ""

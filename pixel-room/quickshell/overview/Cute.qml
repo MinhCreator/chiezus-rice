@@ -6,6 +6,12 @@ import "Candy.js" as Candy
 
 // Colours of my own panels (CutePanel, MusicPanel...): follows the Serpantinum palette live, so Super+T light/dark carries over.
 Singleton {
+    // the font picked in super + , → look → fonts (~/.config/cute/fonts.json); empty = the pixel fonts
+    property var fontPick: ({})
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/fonts.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { fontPick = JSON.parse(text()) || {}; } catch (e) { fontPick = {}; }
+        onLoadFailed: fontPick = {} }
+
     id: t
 
     property var c: ({
@@ -40,8 +46,9 @@ Singleton {
     readonly property color wash: isLight ? c.red : c.text     // faint fills: a pink wash in light mode (a plum wash greys the pink)
 
     readonly property color frog: Qt.tint(mint, Qt.alpha(butter, 0.45))
-    readonly property string font: "Pixelon"
-    readonly property string soft: me.softFont === "pixel" ? font : "Fredoka"        // long texts (lyrics, letters): soft or pixel, chosen in the workshop
+    readonly property string font: fontPick.pixel || "Pixelon"
+    readonly property string fontUi: fontPick.pixel || "Pixelon UI"
+    readonly property string soft: me.softFont === "pixel" ? font : fontPick.soft || "Fredoka"        // long texts (lyrics, letters): soft or pixel, chosen in the workshop
     // my own choices, from the settings workshop (Workshop.qml writes me.json)
     property var me: ({})
     readonly property var meDefaults: ({ name: "", softFont: "soft", barSong: true, barClock: "hover", barSeconds: true, barBattery: true, barGhosts: "hover", barSkin: "pac", barEqBars: 4, barLayout: "middle", barBell: false, barTray: false, barEdge: "mint", barEars: true, notesCorner: "bottom right", osdSpot: "bottom", wallEvery: 0 })

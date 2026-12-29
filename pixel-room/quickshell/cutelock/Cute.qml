@@ -5,6 +5,12 @@ import Quickshell.Io
 
 // Colours for the lock face: my palette (~/.config/cute/colors.json), so light/dark carries over.
 Singleton {
+    // the font picked in super + , → look → fonts (~/.config/cute/fonts.json); empty = the pixel fonts
+    property var fontPick: ({})
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/fonts.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { fontPick = JSON.parse(text()) || {}; } catch (e) { fontPick = {}; }
+        onLoadFailed: fontPick = {} }
+
     id: me
     property var c: ({ base: "#482a37", crust: "#36202a", surface0: "#5a3445", surface1: "#6b3f52", text: "#ffe6ef", subtext0: "#e8c3d2", red: "#ff7aa2", pink: "#ff9ec4", mauve: "#d7a6ff", peach: "#ffb38a", yellow: "#ffe08a" })
     readonly property color base: c.base
@@ -18,7 +24,7 @@ Singleton {
     readonly property color mauve: c.mauve
     readonly property color peach: c.peach
     readonly property color butter: c.yellow
-    readonly property string font: "Pixelon"
+    readonly property string font: fontPick.pixel || "Pixelon"
     FileView {
         path: Quickshell.env("HOME") + "/.config/cute/colors.json"
         printErrors: false

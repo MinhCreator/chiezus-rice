@@ -76,7 +76,11 @@ Scope {
     property int tick: 0
     Timer { running: bar.on; repeat: true; interval: 350; onTriggered: bar.tick = (bar.tick + 1) % 1200 }
     // only workspaces with windows, plus the one you're on (as text, so the dots aren't rebuilt when nothing changed)
-    readonly property string mineKey: Object.keys(rooms).map(Number).filter(k => rooms[k] > 0 && k !== here).concat([here]).sort((a, b) => a - b).join()
+    // which workspaces the bar shows (setting barWsCount): 0 = the ones in use (+ where you are), 5 or 10 = always that many, so they never jump around
+    readonly property int wsCount: Cute.pref("barWsCount") || 0
+    readonly property string mineKey: { let used = Object.keys(rooms).map(Number).filter(k => rooms[k] > 0 && k !== here).concat([here]);
+        if (wsCount) for (let i = 1; i <= wsCount; i++) if (!used.includes(i)) used.push(i);
+        return used.sort((a, b) => a - b).join(); }
     readonly property var mine: mineKey.split(",").map(Number)
     Process {
         id: look

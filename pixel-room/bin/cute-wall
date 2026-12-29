@@ -35,7 +35,8 @@ case ${1:-status} in
     random) setit "$(files | grep -vFx -- "$(now)" | shuf -n1)" ;;
     sky)
         case $2 in auto) e=null ;; day) e=50 ;; sunset) e=2 ;; night) e=-30 ;; *) echo "sky auto|day|sunset|night"; exit 2 ;; esac
-        j=$(jq -c ".elev=$e" "$sun") && [ -n "$j" ] && echo "$j" > "$sun" ;;
+        mkdir -p "$(dirname "$sun")"; [ -s "$sun" ] || echo '{}' > "$sun"      # first time: the file isn't there yet
+        j=$(jq -c ".elev=$e" "$sun") && [ -n "$j" ] && echo "$j" > "$sun" && echo "sky: $2" || { echo "couldn't change the sky ($sun)" >&2; exit 1; } ;;
     list)                               # path, small picture, is it the current one
         mkdir -p "$T"; c=$(now)
         while IFS= read -r f; do
@@ -48,10 +49,10 @@ case ${1:-status} in
         t=$T/$(printf '%s' "$2" | md5sum | cut -c1-16)-$(stat -Lc %Y "$2")-reel.jpg
         [ -s "$t" ] || { n=$T/.$$.jpg; nice ffmpeg -nostdin -y -v error -stream_loop 4 -ss 1 -t 3.2 -i "$2" -vf "fps=8,scale=640:360:force_original_aspect_ratio=increase,crop=640:360,tile=4x6" -frames:v 1 -q:v 4 "$n" 2>/dev/null && mv "$n" "$t"; rm -f "$n"; }
         [ -s "$t" ] && echo "$t" ;;
-    pick) qs -c overview ipc call walls toggle >/dev/null 2>&1 ;;
+    pick) qs -c overview ipc call walls toggle >/dev/null || { echo "couldn't open the picker: is the shell running? (qs -c overview)" >&2; exit 1; } ;;
     start) mine && start ;;
     on) echo '{"on":true}' > "$flag"; start ;;
-    off) echo '{"on":false}' > "$flag"; qs kill -c wall >/dev/null 2>&1 ;;
+    off) echo '{"on":false}' > "$flag"; qs kill -c wall >/dev/null 2>&1; true ;;      # already stopped is fine
     pause | play) qs -c wall ipc call wall "$1" ;;
     status) ;;
     *) sed -n 2,6p "$0" | cut -c3-; exit 2 ;;

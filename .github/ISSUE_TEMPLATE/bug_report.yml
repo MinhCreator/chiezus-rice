@@ -2,6 +2,12 @@ name: something broke 🐛
 description: tell me what went wrong so i can fix it <3
 labels: ["bug"]
 body:
+  - type: textarea
+    id: doctor
+    attributes:
+      label: the checkup
+      description: "run `pinxie-doctor --short` in a terminal and paste what it says (or super + , → me → help & backup → copy for a bug report)"
+      render: text
   - type: markdown
     attributes:
       value: |

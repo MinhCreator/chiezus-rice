@@ -2,6 +2,37 @@
 local mainMod = _G.mainMod or "SUPER"
 local terminal = _G.terminal or "kitty"
 
+-- keys u changed yourself (super + , → mouse & keys → keys) live in ~/.config/cute/keys.json, like
+-- {"SUPER+M": "SUPER+ALT+M", "SUPER+O": ""}: old key → new key ("" = switched off). every hl.bind below
+-- goes through this, so the lines here keep the default keys and nothing else has to change.
+local remap = {}
+do
+	local f = io.open(os.getenv("HOME") .. "/.config/cute/keys.json", "r")
+	if f then
+		for k, v in f:read("*a"):gmatch('"([^"]+)"%s*:%s*"([^"]*)"') do remap[k] = v end
+		f:close()
+	end
+end
+local function norm(s)            -- "SUPER + ctrl + R" → "SUPER+CTRL+R" (mods always in this order)
+	local mods, key = {}, ""
+	for raw in s:gmatch("[^+]+") do
+		local part = raw:gsub("^%s+", ""):gsub("%s+$", "")
+		local u = part:upper()
+		if u == "SUPER" or u == "SHIFT" or u == "CTRL" or u == "ALT" then mods[u] = true elseif part ~= "" then key = u end
+	end
+	local out = {}
+	for _, m in ipairs({ "SUPER", "SHIFT", "CTRL", "ALT" }) do if mods[m] then out[#out + 1] = m end end
+	out[#out + 1] = key
+	return table.concat(out, "+")
+end
+local realBind = hl.bind
+hl.bind = function(key, ...)
+	local to = remap[norm(key)]
+	if to == "" then return end
+	if to then key = to:gsub("%+", " + ") end
+	return realBind(key, ...)
+end
+
 -- How the keys are laid out (each modifier means one thing, everywhere):
 --   Super        = the desktop: windows, workspaces, panels
 --   + Shift      = carry: take the window along (move it, send it to a workspace)
@@ -70,6 +101,7 @@ hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("~/.local/bin/burrow"))  -- Burrow, m
 hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("qs -c overview ipc call mood toggle"))  -- how was today? → a new Emotion Logbook entry (also asks once each evening from 20:30)
 hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal))
 
+hl.bind(mainMod .. " + CTRL + ALT + Q", hl.dsp.exec_cmd("hyprctl dispatch exit"))  -- emergency: leave hyprland, back to the login screen (also: Super+B, power, log out)
 hl.bind(mainMod .. " + CTRL + ALT + R", hl.dsp.exec_cmd("~/.local/bin/cute-shell-restart"))  -- emergency: restart my shell (hard to press by accident; a key, because the panels are gone when it's needed)
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/cute-clip toggle"))
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("qs -c overview ipc call launcher toggle"))
@@ -188,3 +220,5 @@ hl.bind(mainMod .. " + ALT + mouse_up", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT
 hl.bind(mainMod .. " + ALT + mouse_down", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; qs -c overview ipc call osd sound volume"))
 hl.bind(mainMod .. " + CTRL + mouse_up", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/cute-light up"))
 hl.bind(mainMod .. " + CTRL + mouse_down", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/cute-light down"))
+
+hl.bind = realBind      -- back to the plain one for any file after this

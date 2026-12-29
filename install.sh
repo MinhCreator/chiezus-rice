@@ -135,16 +135,21 @@ else sed "s/\"chiezu\"/\"$USER\"/; s/only for chiezu/only for $USER/" "$SRC/quic
 
 # ---------- 4. lyrics romaji (Python libraries) ----------
 pink "4. lyrics romaji"
-if [ -x "$HOME/.config/quickshell/.venv/bin/python" ]; then say "already set up"
+# checks that the libraries really load (a half-done install used to count as "set up" and the lyrics service kept crashing)
+VPY="$HOME/.config/quickshell/.venv/bin/python"
+if [ -x "$VPY" ] && "$VPY" -c "import pykakasi, cutlet, unidic_lite" 2>/dev/null; then say "already set up"
 else
     run python -m venv "$HOME/.config/quickshell/.venv"
-    run "$HOME/.config/quickshell/.venv/bin/pip" install -q pykakasi cutlet unidic-lite
+    if run "$VPY" -m pip install -q pykakasi cutlet unidic-lite && { (( DRY )) || "$VPY" -c "import pykakasi, cutlet, unidic_lite"; }; then say "lyrics romaji ready"
+    else say "couldn't install the romaji libraries :( lyrics still work, just no romaji. try again later with ./install.sh"; ROMAJI_BAD=1; fi
 fi
 
 # ---------- 5. services ----------
 pink "5. services"
 run systemctl --user daemon-reload
-run systemctl --user enable --now cute-romaji.service
+if (( ${ROMAJI_BAD:-0} )); then say "skipping the romaji service (its libraries aren't there)"
+else run systemctl --user enable --now cute-romaji.service; fi
+run "$HOME/.local/bin/cute-apptheme" || say "couldn't colour the apps yet, run cute-apptheme later"     # kitty, GTK and Qt in pinxie's colours
 run systemctl --user enable --now cute-showcase.service
 if (( ASUS )); then run systemctl --user enable --now kbd-palette.service
 else say "not an ASUS laptop: skipping the keyboard colour service"; fi

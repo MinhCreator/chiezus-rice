@@ -76,6 +76,6 @@ Art {
     Text {
         id: tip; visible: hover.containsMouse && !!r.cur; x: 4; y: r.height - height - 2
         text: r.cur ? r.cur.title + " · " + r.words(r.cur.n) + (r.cur.time ? " " + r.cur.time : "") : ""
-        color: "#e9dbe2"; font { family: "Pixelon UI"; pixelSize: 13 }
+        color: "#e9dbe2"; font { family: Theme.font; pixelSize: 13 }
     }
 }

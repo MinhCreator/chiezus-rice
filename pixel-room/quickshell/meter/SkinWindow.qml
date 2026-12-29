@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "pixelui" // PIXEL
@@ -22,20 +23,45 @@ PanelWindow {
     color: "transparent"
     anchors { top: true; left: true }
     // things painted into the room (Art skins) always sit at their own spot in the picture; the rest go where they were dragged
-    readonly property bool painted: !!loader.item && loader.item.ax !== undefined && loader.item.aw !== undefined
-    margins { left: painted ? loader.item.ax * 4 : Math.round(win.dragX / 4) * 4; top: painted ? loader.item.ay * 4 : Math.round(win.dragY / 4) * 4 }      // stay on the wallpaper's pixel grid
-    implicitWidth: loader.item ? loader.item.implicitWidth : 10
-    implicitHeight: loader.item ? loader.item.implicitHeight : 10
+    readonly property bool art: !!loader.item && loader.item.ax !== undefined && loader.item.aw !== undefined
+    // they're painted into the pixel room wallpaper; on any other wallpaper they turn into free cards u can drag anywhere
+    // (that spot is kept apart, as fx/fy, so the room spots never move)
+    property string wallNow: ""
+    FileView { path: Quickshell.env("HOME") + "/.cache/cute/wallpaper/current_" + (win.screen ? win.screen.name : ""); watchChanges: true; printErrors: false
+        onFileChanged: reload(); onLoaded: win.wallNow = text().trim(); onLoadFailed: win.wallNow = "" }
+    readonly property bool inRoom: win.wallNow === "" || win.wallNow.indexOf("wallpaper-wallsflow-com") >= 0
+    readonly property bool painted: art && inRoom
+    readonly property bool freeArt: art && !inRoom
+    property real freeX: pos.fx ?? (art ? Math.round(ox + (loader.item.ax + 20) * u) : 0)
+    property real freeY: pos.fy ?? (art ? Math.round(oy + loader.item.ay * u) : 0)
+    // the wallpaper is 400 x 225 art pixels and covers the screen (cut at the sides on a 16:10 screen, at the top and bottom
+    // on a wider one); skins count art pixels from x = 20 of the picture (what a 16:10 screen shows), so work out where that lands
+    readonly property real sw: screen ? screen.width : 1440
+    readonly property real sh: screen ? screen.height : 900
+    readonly property real u: Math.max(sw / 400, sh / 225)          // one art pixel in screen px (4 on 1440 x 900)
+    readonly property real ox: (sw - 400 * u) / 2
+    readonly property real oy: (sh - 225 * u) / 2
+    margins { left: painted ? Math.round(ox + (loader.item.ax + 20) * u) : freeArt ? Math.round(win.freeX) : Math.round(win.dragX / 4) * 4
+              top: painted ? Math.round(oy + loader.item.ay * u) : freeArt ? Math.round(win.freeY) : Math.round(win.dragY / 4) * 4 }      // stay on the wallpaper's pixel grid
+    implicitWidth: loader.item ? (art ? Math.ceil(loader.item.aw * u) : loader.item.implicitWidth) : 10
+    implicitHeight: loader.item ? (art ? Math.ceil(loader.item.ah * u) : loader.item.implicitHeight) : 10
 
     // hide/show-all: fade out, then unmap the layer; fade back in when shown
     property real shown: Store.hidden ? 0 : 1
     Behavior on shown { NumberAnimation { duration: 260; easing.type: Easing.InOutQuad } }
-    visible: shown > 0.001
+    // a monitor turned off and on again: the screen list changes and the layer can be left on a screen that's gone,
+    // so step away for a moment and come back on the new one
+    property bool remap: false
+    Connections { target: Quickshell; function onScreensChanged() { win.remap = true; remapT.restart(); } }
+    Timer { id: remapT; interval: 400; onTriggered: win.remap = false }
+    visible: shown > 0.001 && !remap && Quickshell.screens.length > 0
 
     Loader {
         id: loader
         source: "skins/" + win.skin + ".qml"
         opacity: win.shown
+        scale: win.art ? win.u / 4 : 1          // painted skins are drawn at 4 px a pixel; grow or shrink them to this screen's grid
+        transformOrigin: Item.TopLeft
     }
 
     MouseArea {
@@ -52,18 +78,19 @@ PanelWindow {
                 return;
             }
             start = mapToGlobal(mouse.x, mouse.y);
-            origin = Qt.point(win.dragX, win.dragY);
+            origin = win.freeArt ? Qt.point(win.freeX, win.freeY) : Qt.point(win.dragX, win.dragY);
         }
         onPositionChanged: mouse => {
             if (Store.locked || !(pressedButtons & Qt.LeftButton)) return;
             let p = mapToGlobal(mouse.x, mouse.y);
             let sw = win.screen ? win.screen.width : 1440, sh = win.screen ? win.screen.height : 900;
-            win.dragX = Math.max(0, Math.min(sw - win.width, origin.x + p.x - start.x));
-            win.dragY = Math.max(0, Math.min(sh - win.height, origin.y + p.y - start.y));
+            let x = Math.max(0, Math.min(sw - win.width, origin.x + p.x - start.x)), y = Math.max(0, Math.min(sh - win.height, origin.y + p.y - start.y));
+            if (win.painted) return;                // painted into the room: stays on its spot
+            if (win.freeArt) { win.freeX = x; win.freeY = y; } else { win.dragX = x; win.dragY = y; }
         }
         onReleased: mouse => {
-            if (mouse.button === Qt.LeftButton && !Store.locked)
-                Store.update(win.skin, { x: Math.round(win.dragX), y: Math.round(win.dragY) });
+            if (mouse.button === Qt.LeftButton && !Store.locked && !win.painted)
+                Store.update(win.skin, win.freeArt ? { fx: Math.round(win.freeX), fy: Math.round(win.freeY) } : { x: Math.round(win.dragX), y: Math.round(win.dragY) });
         }
     }
 

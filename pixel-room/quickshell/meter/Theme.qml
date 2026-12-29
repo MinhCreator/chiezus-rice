@@ -6,6 +6,12 @@ import "Candy.js" as Candy
 
 // Follows the Serpantinum palette live (so SUPER+T light/dark carries over).
 Singleton {
+    // the font picked in super + , → look → fonts (~/.config/cute/fonts.json); empty = the pixel fonts
+    property var fontPick: ({})
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/fonts.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { fontPick = JSON.parse(text()) || {}; } catch (e) { fontPick = {}; }
+        onLoadFailed: fontPick = {} }
+
     id: t
 
     property var c: ({
@@ -30,9 +36,9 @@ Singleton {
     readonly property color warn: c.maroon
     readonly property color shade: c.shade ?? c.crust       // shadows; crust is the outline ink
 
-    readonly property string font: "Pixelon UI"       // cute prose
-    readonly property string display: "Pixelon UI"   // cool headings / big numbers
-    readonly property string pixel: "Pixelon"      // tiny labels & data
+    readonly property string font: fontPick.pixel || "Pixelon UI"       // cute prose
+    readonly property string display: fontPick.pixel || "Pixelon UI"   // cool headings / big numbers
+    readonly property string pixel: fontPick.pixel || "Pixelon"      // tiny labels & data
     readonly property real radius: 22
     readonly property real cardAlpha: 0.80
 
