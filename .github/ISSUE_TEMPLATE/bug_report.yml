@@ -1,0 +1,54 @@
+name: something broke 🐛
+description: tell me what went wrong so i can fix it <3
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        thank u for telling me!! one bug per issue pls, it's easier to fix them one by one ♡
+  - type: textarea
+    id: what
+    attributes:
+      label: what happened?
+      description: and what did u expect to happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: how do i make it happen too?
+      placeholder: |
+        1. press super + m
+        2. click the ...
+  - type: input
+    id: distro
+    attributes:
+      label: distro
+      placeholder: arch, fedora, ...
+    validations:
+      required: true
+  - type: input
+    id: hypr
+    attributes:
+      label: hyprland version
+      description: the first line of `hyprctl version`
+    validations:
+      required: true
+  - type: input
+    id: qs
+    attributes:
+      label: quickshell version
+      description: what `qs --version` says
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: the log
+      description: the last lines of `qs log -c overview` (or `-c burrow`, `-c cutelock`... for the part that broke). check it for anything private first!
+      render: text
+  - type: textarea
+    id: pics
+    attributes:
+      label: screenshot or video
+      description: drag it in here if u have one

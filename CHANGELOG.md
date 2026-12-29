@@ -4,6 +4,10 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 
 ## dec 29
 
+- **set where u live in settings** (super , → wallpaper → where i live) for the real sun + weather, no file editing
+- `./install.sh --restore` puts ur files from before the last install back
+- the readme has a "first 5 minutes" list of shortcuts and an "if something's wrong" section
+- a bug report form for github issues, and pinxie is MIT licensed now ♡
 - the dance floor in the music panel (super m) is a real visualizer now: the tiles light up with the music, no delay, and the crowd jumps on the bass
 - the equalizer button moved next to romaji on the lyrics sign, with a "lyrics" button to get back
 - the wifi right-click menu is a little piece of the night sky now, with stars and a mint outline (lilac for bluetooth)

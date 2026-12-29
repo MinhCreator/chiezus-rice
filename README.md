@@ -14,6 +14,19 @@ gh repo clone chiezuru/pinxie && cd pinxie
 
 **not on arch?** it works on other distros too!! install the packages urself (the full list is at the top of `install.sh`, names are a bit different per distro), then run `./install.sh --no-packages` and it does the rest. the big ones are **hyprland 0.57+** (the lua config one) and **quickshell 0.3.x**. more in [other distros](pixel-room/#other-distros) :3
 
+## first 5 minutes
+
+log out, pick **hyprland (uwsm)**, and try these (super is the windows key):
+
+- **super /** the book of all my shortcuts, start here!!
+- **super d** open apps · **super enter** terminal · **super e** files (burrow the mole)
+- **super m** music · **super n** wifi + bluetooth · **super v** volume · **super s** calendar
+- **super ,** settings: ur name, picture, colours, wallpaper, and where u live (for the real sun + weather)
+- **super tab** all ur workspaces · **super 1–9** go to one · **super q** close a window
+- **super shift s** screenshot · **super c** clipboard · **super l** lock
+
+stuck? see [if something's wrong](pixel-room/#if-somethings-wrong) ♡
+
 ## updating
 
 this is my daily drive, so i keep fixing and adding stuff ♡ to get the new things:
@@ -24,7 +37,7 @@ git pull
 ./install.sh   # or ./install.sh --no-packages if u're not on arch
 ```
 
-anything it replaces gets backed up to `~/.local/state/pinxie-backup/` first, so ur own tweaks aren't lost. ur notes, clipboard and calendar aren't in the repo, so they stay put. log out and back in after so everything reloads <3
+anything it replaces gets backed up to `~/.local/state/pinxie-backup/` first, so ur own tweaks aren't lost. ur notes, clipboard and calendar aren't in the repo, so they stay put. log out and back in after so everything reloads <3 didn't like an update? `./install.sh --restore` puts ur old files back
 
 what's new? see the [update log](CHANGELOG.md) ♡
 
@@ -49,3 +62,7 @@ what's in it:
 - **1:24** the mood check-in at night (super shift e)
 - **1:32** burrow, the mole's file manager (super e) with its right click menu
 - **1:44** focus mode (super z): the blinds come down and a bunny timer shows up in the bar
+
+## license
+
+my code, pixel art, sounds and shaders are [MIT](LICENSE), so go ahead and use them, just keep my name in there ♡ the wallpapers and fonts i list under "not in here" belong to the people who made them

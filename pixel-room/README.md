@@ -92,11 +92,22 @@ top of `install.sh`, names are a bit different per distro. someone already got i
 then it's your turn:
 
 - grab the wallpapers (below)
-- want the real sun + weather? make `~/.config/cute/place.json` with `{"lat": .., "lon": ..}`
+- want the real sun + weather? super , → wallpaper → where i live, type ur lat + lon (until then it guesses from ur timezone)
 - check `~/.config/hypr/config/monitors.lua` fits your screen
 - log out and pick hyprland (uwsm)
 
 notes, clipboard, calendar and screen time fill up on their own as you use it
+
+## if something's wrong
+
+- **the bar or panels don't show up:** run `qs -c overview` in a terminal, it says what's wrong. most of the time hyprland is older than 0.57 or quickshell older than 0.3
+- **something's stuck:** super ctrl alt r restarts the shell
+- **the letters look like a normal font:** that's the pixel font, it's not in here (see below). the soft letters are fredoka, it's free on google fonts
+- **icons look like boxes:** run `fc-cache -f` and log out and back in (maple mono nf has the icons, it comes with the installer)
+- **the dance floor doesn't dance to the music:** install `cava`
+- **the sun or weather is wrong:** set where u live in super , → wallpaper
+- **an update broke something:** `./install.sh --restore` puts ur files from before the last install back
+- **still broken?** [open an issue](https://github.com/chiezuru/pinxie/issues/new/choose), the form tells u what to send <3. logs are in `qs log -c overview`
 
 ## not in here (other people's art)
 

@@ -5,18 +5,20 @@
 #   ./install.sh --dry-run     only show what it would do (changes nothing)
 #   ./install.sh --no-packages skip installing packages
 #   ./install.sh --extras      also install the apps the rice themes (Spotify + spicetify, Zen, Obsidian, LocalSend)
+#   ./install.sh --restore     put back the files from the last backup (undo the last install or update)
 #
 # Any file it would replace is copied first to ~/.local/state/pinxie-backup/<date-time>/,
 # so you can always go back.
 set -euo pipefail
 
-DRY=0 PKGS=1 EXTRAS=0
+DRY=0 PKGS=1 EXTRAS=0 RESTORE=0
 for a in "$@"; do
     case $a in
         --dry-run) DRY=1 ;;
         --no-packages) PKGS=0 ;;
         --extras) EXTRAS=1 ;;
-        -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+        --restore) RESTORE=1 ;;
+        -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
         *) echo "unknown option: $a (try --help)"; exit 1 ;;
     esac
 done
@@ -28,6 +30,19 @@ COPIED=()                                   # every file put in place, so their 
 pink() { printf '\e[38;2;255;143;177m%s\e[0m\n' "$*"; }
 say()  { printf '  %s\n' "$*"; }
 run()  { if (( DRY )); then printf '  [dry run] %s\n' "$*"; else "$@"; fi; }
+
+# ---------- undo: put the last backup back ----------
+if (( RESTORE )); then
+    root="$HOME/.local/state/pinxie-backup"
+    last=$(find "$root" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | tail -1)
+    [ -n "$last" ] || { echo "no backups in $root yet, so there's nothing to put back"; exit 0; }
+    pink "✿ putting back the files from $(basename "$last")$( (( DRY )) && echo ' (dry run: nothing will change)')"
+    n=$(find "$last" \( -type f -o -type l \) | wc -l)
+    run cp -a "$last/." "$HOME/"
+    say "$n files put back where they were."
+    say "files pinxie added that you didn't have before are still there. log out and back in so everything reloads <3"
+    exit 0
+fi
 
 [ -d "$SRC" ] || { echo "can't find $SRC: run this from the pinxie folder"; exit 1; }
 (( !PKGS )) || command -v pacman >/dev/null || { echo "no pacman here! install the packages yourself (see \"other distros\" in the README), then run: ./install.sh --no-packages"; exit 1; }

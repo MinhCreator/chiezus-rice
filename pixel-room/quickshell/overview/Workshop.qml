@@ -32,6 +32,13 @@ Pop {
     property bool skinsHidden: false
     property bool barHides: false
     property string sky: "auto"
+    property bool placeSet: false       // ~/.config/cute/place.json has lat + lon (the numbers are never shown, so they can't end up in a screenshot)
+    function savePlace(lat, lon) {
+        let a = Number(String(lat).replace(",", ".")), o = Number(String(lon).replace(",", "."));
+        if (String(lat).trim() === "" || String(lon).trim() === "" || isNaN(a) || isNaN(o) || Math.abs(a) > 90 || Math.abs(o) > 180) { n.talk("hmm, that doesn't look like a place. lat is -90 to 90, lon is -180 to 180."); return false; }
+        n.run("f=~/.config/cute/place.json; mkdir -p ~/.config/cute && jq -n --argjson lat " + a + " --argjson lon " + o + " '{lat: $lat, lon: $lon}' > \"$f.tmp\" && mv \"$f.tmp\" \"$f\" && chmod 600 \"$f\"; command -v cute-weather >/dev/null && cute-weather >/dev/null 2>&1");
+        n.placeSet = true; Cute.sfx("ok"); n.talk("got it! the sun and the weather follow you now."); return true;
+    }
     property var pics: []               // profile pictures to choose from
     property bool choosingPic: false
     property int wallBump: 0
@@ -163,7 +170,7 @@ Pop {
     }
     Process {                           // desk skins, bar hiding, sky, profile pictures
         id: more
-        command: ["bash", "-c", "printf 'skins %s\\n' $(qs -c meter ipc call meter isHidden 2>/dev/null || echo false); printf 'hides %s\\n' $(qs -c overview ipc call bar status | jq -r .autohide); printf 'sky %s\\n' $(jq -r '.elev // \"auto\"' ~/.config/cute/daynight/daynight.json); find ~/Pictures/Profile -maxdepth 1 -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.gif' \\) | sort | head -12 | sed 's/^/pic /'"]
+        command: ["bash", "-c", "printf 'skins %s\\n' $(qs -c meter ipc call meter isHidden 2>/dev/null || echo false); printf 'hides %s\\n' $(qs -c overview ipc call bar status | jq -r .autohide); printf 'sky %s\\n' $(jq -r '.elev // \"auto\"' ~/.config/cute/daynight/daynight.json); printf 'place %s\\n' $(jq -e '.lat and .lon' ~/.config/cute/place.json >/dev/null 2>&1 && echo yes || echo no); find ~/Pictures/Profile -maxdepth 1 -type f \\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.gif' \\) | sort | head -12 | sed 's/^/pic /'"]
         stdout: StdioCollector { onStreamFinished: {
             let p = [];
             for (let l of text.split("\n")) {
@@ -172,6 +179,7 @@ Pop {
                 else if (k === "hides") n.barHides = v === "true";
                 else if (k === "sky") n.sky = v === "auto" ? "auto" : Number(v) >= 20 ? "day" : Number(v) >= -10 ? "sunset" : "night";
                 else if (k === "pic") p.push(v);
+                else if (k === "place") n.placeSet = v === "yes";
             }
             n.pics = p;
         } }
@@ -752,12 +760,35 @@ Pop {
                     Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
                         Repeater { model: ["auto", "day", "sunset", "night"]
                             Chip { required property string modelData; text: modelData; on: n.sky === modelData; onHit: { n.sky = modelData; n.run("cute-wall sky " + modelData); n.talk(modelData === "auto" ? "just like outside." : modelData + " forever!"); } } } } }
+                Line { label: "where i live"; hint: n.placeSet ? "for the real sun + weather · set ♡" : "for the real sun + weather · using your timezone for now"
+                    Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                        Repeater {
+                            id: placeIn
+                            model: ["lat", "lon"]
+                            Item {
+                                required property string modelData
+                                property alias text: pin.text
+                                width: 74; height: 30
+                                PixBox { anchors.fill: parent; radius: 7; u: 4; color: "#fff6fa"; line: pin.activeFocus ? Cute.accent : n.well(0.25) }
+                                TextInput { id: pin; anchors { fill: parent; leftMargin: 8; rightMargin: 6 } verticalAlignment: TextInput.AlignVCenter; clip: true; maximumLength: 11
+                                    validator: RegularExpressionValidator { regularExpression: /-?[0-9]{0,3}([.,][0-9]{0,6})?/ }
+                                    color: n.ink; selectionColor: Cute.pink; font { family: n.theme.font; pixelSize: 14 }
+                                    onActiveFocusChanged: n.typing = activeFocus
+                                    Keys.onPressed: e => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (n.savePlace(placeIn.itemAt(0).text, placeIn.itemAt(1).text)) { placeIn.itemAt(0).text = ""; placeIn.itemAt(1).text = ""; keys.forceActiveFocus(); } e.accepted = true; }
+                                        else if (e.key === Qt.Key_Escape) { keys.forceActiveFocus(); e.accepted = true; } } }
+                                Text { visible: !pin.text; anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter } text: parent.modelData; color: Qt.alpha(n.ink, 0.35); font { family: n.theme.font; pixelSize: 14 } }
+                            }
+                        }
+                        Chip { text: "save"; tint: "#a3e6da"; on: !!(placeIn.itemAt(0) && placeIn.itemAt(0).text && placeIn.itemAt(1) && placeIn.itemAt(1).text)
+                            onHit: if (n.savePlace(placeIn.itemAt(0).text, placeIn.itemAt(1).text)) { placeIn.itemAt(0).text = ""; placeIn.itemAt(1).text = ""; } }
+                        Chip { visible: n.placeSet; text: "forget"; onHit: { n.run("rm -f ~/.config/cute/place.json"); n.placeSet = false; Cute.sfx("off"); n.talk("forgotten! back to your timezone."); } }
+                    } }
                 Line { label: "desk skins"; hint: "the clock and meters on the desktop"
                     Toggle { anchors.verticalCenter: parent.verticalCenter; on: !n.skinsHidden
                         onFlipped: { n.skinsHidden = !n.skinsHidden; n.run("qs -c meter ipc call meter toggleAll"); n.talk(n.skinsHidden ? "tidied away." : "back on the desk!"); } } }
             }
-            Text { y: 320; width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 }
-                text: "the following eyes show up on their own with the neon-pop wallpaper, and the room light with the pixel room." }
+            Text { y: 358; width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 }
+                text: "find ur lat + lon on any map (right click a spot). the following eyes show up on their own with the neon-pop wallpaper, and the room light with the pixel room." }
         }
     }
 
