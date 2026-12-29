@@ -38,7 +38,7 @@ PanelWindow {
             let l; try { l = JSON.parse(text); } catch (e) { return; }
             d.watch(l);
             let b = {};
-            for (let c of l) if (c.mapped && !c.hidden && c.workspace)
+            for (let c of l) if (c.mapped && !c.hidden && c.workspace && !(c.xwayland && !c.title))   // untitled XWayland windows are app menus (Spotify, Steam): no water for them
                 b[String(c.address).replace(/^0x/, "")] = { x: c.at[0], y: c.at[1], w: c.size[0], h: c.size[1], ws: c.workspace.id, cls: c.class };
             d.boxes = b;
             let wait = d.opening, later = []; d.opening = [];

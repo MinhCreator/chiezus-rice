@@ -108,3 +108,14 @@ hl.animation({ leaf = "specialWorkspaceIn", enabled = true, speed = 4, bezier = 
 hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 4, bezier = "smooth", style = "slide bottom" })
 
 -- (hyprimate, the liquid window plugin, was removed 2026-12-16: its close drip landed mid-window; see animations above)
+
+-- XWayland apps (Spotify, Steam, ...) draw their menus as tiny untitled windows of their own:
+-- let those just appear and vanish instead of popping in and dripping out like real windows.
+-- (my DripLayer skips them too)
+hl.window_rule({
+	name = "menus-no-drip",
+	match = { xwayland = true, title = "^$" },
+	no_anim = true,
+	no_blur = true,     -- the menu window is bigger than the menu: without this its see-through edge shows as a blurry box
+	no_shadow = true,
+})
