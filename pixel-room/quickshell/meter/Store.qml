@@ -13,10 +13,10 @@ Singleton {
         Calendar: { enabled: false, x: 48, y: 282 },
         Meters: { enabled: true, x: 572, y: 732 },
         Network: { enabled: true, x: 360, y: 624 },
-        Media: { enabled: false, x: 752, y: 716 },
+        Media: { enabled: false, x: 744, y: 444 },
         Visualizer: { enabled: true, x: 548, y: 616 },
         Homework: { enabled: true, x: 248, y: 160 },
-        Quests: { enabled: false, x: 200, y: 388 }
+        Quests: { enabled: false, x: 256, y: 248 }
     })
 
     property var skins: JSON.parse(JSON.stringify(st.defaults))

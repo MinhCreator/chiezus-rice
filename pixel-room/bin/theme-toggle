@@ -118,6 +118,9 @@ except (OSError, ValueError):
 op = 1.0 if target == "light" else 0.9      # light windows solid, so the dark wallpaper doesn't grey them
 subprocess.run(["hyprctl", "eval", f"hl.config({{ decoration = {{ active_opacity = {op}, inactive_opacity = {op} }} }})"],
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+# my own see-through choice from the workshop (look → windows) wins in dark mode
+subprocess.run(["hyprctl", "eval", "dofile(os.getenv('HOME') .. '/.config/hypr/config/mine.lua')"],
+               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 subprocess.run(["pkill", "-USR1", "kitty"])
 subprocess.Popen(["notify-send", "-a", "Theme", "Theme",
                   "Pastel (light) 🌸" if target == "light" else "Rhodochrosite (dark) 🌙"],

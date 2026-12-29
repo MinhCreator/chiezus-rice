@@ -91,7 +91,6 @@ top of `install.sh`, names are a bit different per distro. someone already got i
 
 then it's your turn:
 
-- grab the wallpapers (below)
 - want the real sun + weather? super , → wallpaper → where i live, type ur lat + lon (until then it guesses from ur timezone)
 - check `~/.config/hypr/config/monitors.lua` fits your screen
 - log out and pick hyprland (uwsm)
@@ -109,14 +108,19 @@ notes, clipboard, calendar and screen time fill up on their own as you use it
 - **an update broke something:** `./install.sh --restore` puts ur files from before the last install back
 - **still broken?** [open an issue](https://github.com/chiezuru/pinxie/issues/new/choose), the form tells u what to send <3. logs are in `qs log -c overview`
 
+## wallpapers
+
+they come with pinxie and the installer puts them in `~/Pictures/Wallpapers/` for u. they're not mine, all credit goes to the artists ♡
+
+- the pixel room with the girl at her desk (`wallpaper-wallsflow-com.mp4`, from wallsflow)
+- the kirby room for the lock screen (`kirby-1-wallsflow-com.mp4`, art by pixel jeff, from wallsflow)
+
+the day/night light masks are traced from them so they're in here too
+
 ## not in here (other people's art)
 
 these aren't mine so i didn't upload them. it still works without them, it just looks way better with them :3
 
-- **wallpapers**, put them in `~/Pictures/Wallpapers/`:
-  - the pixel room with the girl at her desk (`wallpaper-wallsflow-com.mp4`, from wallsflow)
-  - the kirby room for the lock screen (`kirby-1-wallsflow-com.mp4`, art by pixel jeff, from wallsflow)
-  - the day/night light masks are traced from the art, so they're not in here either
 - **pixelon font**: the shells want "Pixelon UI", which is my edited pixelon. install pixelon and rename
   its family to "Pixelon UI" (fontforge works). without it you just get a normal font
 - **redloto2 cursor**: hyprland uses the default one instead. change `XCURSOR_THEME` in

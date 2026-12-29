@@ -8,21 +8,24 @@ import Quickshell.Io
 Pop {
     id: n
     title: "my workshop"
-    cardWidth: 860; ears: "#d8d0e0"
+    cardWidth: 1000; ears: "#d8d0e0"
     readonly property color ink: "#3a1f2b"
     readonly property color paper: Cute.isLight ? "#fff6fa" : "#fbefd8"      // light: pink-white paper (cream went beige)
     function well(a) { return Cute.isLight ? Qt.alpha("#d06aa8", a * 1.6) : Qt.alpha(n.ink, a); }      // little card fills: pink in light, not plum-on-cream beige
     readonly property color wood: "#a8703f"
+    // the drawers on the left are categories; each has tabs along the top of its page
     readonly property var pages: [
-        { id: "me", name: "me", art: "heart", say: "" },
-        { id: "colours", name: "colours", art: "flower", say: "pick a tint, then use it!" },
-        { id: "bar", name: "bar & pop-ups", art: "letter", say: "where should things pop up?" },
-        { id: "wallpaper", name: "wallpaper", art: "window", say: "a new view?" },
-        { id: "pieces", name: "my pieces", art: "pac0", say: "hold one to switch it." },
-        { id: "screen", name: "screen", art: "sun", say: "light, dark, and cosy." },
-        { id: "sounds", name: "sounds", art: "note", say: "tap tap! too loud?" },
-        { id: "naps", name: "naps", art: "moon", say: "when should we rest?" }
+        { id: "me", name: "me", art: "heart", say: "", tabs: [{ id: "profile", name: "profile", c: mePage }] },
+        { id: "look", name: "look", art: "flower", say: "colours and how windows look.", tabs: [{ id: "colours", name: "colours", c: coloursPage }, { id: "windows", name: "windows", c: windowsPage }] },
+        { id: "bar", name: "top bar", art: "boo", say: "make the bar yours!", tabs: [{ id: "layout", name: "layout", c: barLayoutPage }, { id: "barpieces", name: "pieces", c: barPiecesPage }, { id: "barstyle", name: "style", c: barStylePage }] },
+        { id: "desktop", name: "desktop", art: "window", say: "the wallpaper and what sits on it.", tabs: [{ id: "wallpaper", name: "wallpaper", c: wallPage }, { id: "pieces", name: "my pieces", c: piecesPage }] },
+        { id: "pops", name: "pop-ups", art: "letter", say: "where should things pop up?", tabs: [{ id: "popups", name: "pop-ups", c: popsPage }] },
+        { id: "screensound", name: "screen & sound", art: "sun", say: "light, dark, cosy... and loud?", tabs: [{ id: "screen", name: "screen", c: screenPage }, { id: "sounds", name: "sounds", c: soundsPage }] },
+        { id: "input", name: "mouse & keys", art: "pac0", say: "how the touchpad and mouse feel.", tabs: [{ id: "mouse", name: "mouse & touchpad", c: inputPage }] },
+        { id: "naps", name: "naps", art: "moon", say: "when should we rest?", tabs: [{ id: "naps", name: "naps", c: napsPage }] }
     ]
+    property int tab: 0
+    readonly property var tabs: pages[page].tabs
     property int page: 0
     readonly property string myName: Cute.pref("name") || n.me.name || n.me.user || "you"
     property var col: ({})              // cute-colors status
@@ -30,6 +33,13 @@ Pop {
     property var picks: ({})
     property string editing: "red"
     property bool skinsHidden: false
+    property var desk: ({})             // which desk widgets are on (the meter shell's skins.json)
+    property bool deskLocked: true
+    property string deskFile: ""        // the meter shell keeps it in its own state folder: find it
+    Process { running: n.open && !n.deskFile; command: ["bash", "-c", "grep -l '\"Visualizer\"' ~/.local/state/quickshell/by-shell/*/skins.json 2>/dev/null | head -1"]
+        stdout: StdioCollector { onStreamFinished: n.deskFile = text.trim() } }
+    FileView { path: n.deskFile; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { let j = JSON.parse(text()), d = {}; for (let k in j.skins) d[k] = j.skins[k].enabled; n.desk = d; n.deskLocked = j.locked !== false; } catch (e) {} }
     property bool barHides: false
     property string sky: "auto"
     property bool placeSet: false       // ~/.config/cute/place.json has lat + lon (the numbers are never shown, so they can't end up in a screenshot)
@@ -57,7 +67,9 @@ Pop {
     Timer { running: n.open; repeat: true; interval: 450; onTriggered: n.beat++ }
 
     function show(p) {
-        let i = pages.findIndex(x => x.id === p); if (i >= 0) page = i;
+        let i = pages.findIndex(x => x.id === p);
+        if (i >= 0) { page = i; tab = 0; }
+        else for (let j = 0; j < pages.length; j++) { let t = pages[j].tabs.findIndex(x => x.id === p); if (t >= 0) { page = j; tab = t; break; } }
         open = true; keys.forceActiveFocus(); said = ""; refresh();
     }
     property int nextPage: 0
@@ -66,12 +78,17 @@ Pop {
     function go(i) {
         i = (i + pages.length) % pages.length;
         if (i === page && !swap.running) return;
-        nextPage = i; said = ""; hop.go(); Cute.sfx("tick"); swap.restart();
+        nextPage = i; nextTab = 0; said = ""; hop.go(); Cute.sfx("tick"); swap.restart();
+    }
+    property int nextTab: 0
+    function goTab(i) {
+        if (i < 0 || i >= tabs.length || (i === tab && !swap.running)) return;
+        nextPage = page; nextTab = i; said = ""; Cute.sfx("tick"); swap.restart();
     }
     SequentialAnimation {
         id: swap
         ParallelAnimation { NumberAnimation { target: n; property: "swapY"; to: 26; duration: 110; easing.type: Easing.InQuad } NumberAnimation { target: n; property: "swapA"; to: 0; duration: 110 } }
-        ScriptAction { script: { n.page = n.nextPage; n.swapY = -30; } }
+        ScriptAction { script: { if (n.page !== n.nextPage) n.tab = 0; n.page = n.nextPage; n.tab = Math.min(n.nextTab, n.pages[n.page].tabs.length - 1); n.swapY = -30; } }
         ParallelAnimation { NumberAnimation { target: n; property: "swapY"; to: 0; duration: 260; easing.type: Easing.OutBack; easing.overshoot: 2.2 } NumberAnimation { target: n; property: "swapA"; to: 1; duration: 140 } }
     }
     // --- the mouse keeps busy: hops, taps with the wrench, looks around, yawns
@@ -251,7 +268,7 @@ Pop {
 
     Item {
         id: scene
-        width: parent.width; height: 500
+        width: parent.width; height: 580
         Item {
             id: keys
             focus: n.open
@@ -260,6 +277,8 @@ Pop {
                 else if (Vim.key(e, n.typing) === Qt.Key_Up || Vim.key(e, n.typing) === Qt.Key_Backtab || (Vim.key(e, n.typing) === Qt.Key_Tab && e.modifiers & Qt.ShiftModifier)) n.go(n.page - 1);
                 else if (Vim.key(e, n.typing) === Qt.Key_Down || Vim.key(e, n.typing) === Qt.Key_Tab) n.go(n.page + 1);
                 else if (/^[1-8]$/.test(e.text) && !n.typing) n.go(Number(e.text) - 1);
+                else if (Vim.key(e, n.typing) === Qt.Key_Right && !n.typing) n.goTab(n.tab + 1);
+                else if (Vim.key(e, n.typing) === Qt.Key_Left && !n.typing) n.goTab(n.tab - 1);
                 else return;
                 e.accepted = true;
             }
@@ -282,13 +301,13 @@ Pop {
                 Text { x: 10; y: 10; width: parent.width - 20; wrapMode: Text.Wrap; color: n.ink; font { family: n.theme.font; pixelSize: 13 }
                     text: parent.full.slice(0, parent.shown) }
             }
-            Rectangle { x: 14; y: 150; width: 80; height: 6; color: Qt.rgba(0.1, 0, 0.05, 0.35) }
+            Rectangle { x: mouseGuy.x + (mouseGuy.width - width) / 2; y: 150; width: 80; height: 6; color: Qt.rgba(0.1, 0, 0.05, 0.35) }
             PixSprite {
                 id: mouseGuy
                 art: "mousemech"; c: 4; body: "#d8d0e0"; accent: Cute.pink; alive: n.open
                 mood: n.act === "yawn" ? "sleepy" : n.act === "tap" || swap.running ? "happy" : "awake"
                 look: n.act === "look" ? (n.beat % 2 ? -1 : 1) : n.pointX < 0 ? 0 : n.pointX > 250 ? 1 : n.pointX < 20 ? -1 : 0
-                x: 14; y: 154 - height
+                x: Math.round((mech.width - width - 20) / 2 / 4) * 4; y: 154 - height       // centred, leaving room for the wrench on its right
                 transform: Hop { id: hop; press: mm.pressed; high: 10 }
                 MouseArea { id: mm; anchors.fill: parent; onClicked: { Cute.click(); n.talk(["squeak!", "need a hand?", "all tightened up.", "I like it here.", "you're doing great."][n.beat % 5]); } }
             }
@@ -302,9 +321,19 @@ Pop {
                 model: 3
                 Text { required property int index; visible: n.act === "yawn"; x: mouseGuy.x + 60 + index * 10; y: mouseGuy.y - index * 12 - (n.tick % 6); text: "z"; color: Cute.subtext; opacity: 1 - index * 0.25; font { family: n.theme.font; pixelSize: 12 + index * 3 } }
             }
-            // drawers
+            // drawers: a scrolly list (more pages than fit)
+            Flickable {
+                id: drawers
+                x: 4; y: 166; width: 222; height: 386
+                contentHeight: drawerCol.height; clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                // keep the open page in view
+                function show(i) { let top = i * 38, bot = top + 34; if (top < contentY) contentY = top; else if (bot > contentY + height) contentY = bot - height; }
+                Connections { target: n; function onPageChanged() { drawers.show(n.page); } }
+                Behavior on contentY { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             Column {
-                x: 6; y: 166; spacing: 4
+                id: drawerCol
+                spacing: 4
                 Repeater {
                     model: n.pages
                     Item {
@@ -312,10 +341,10 @@ Pop {
                         required property var modelData
                         required property int index
                         readonly property bool on: index === n.page
-                        width: 200; height: 34
+                        width: 214; height: 34
                         transform: Hop { press: dm.pressed; high: 4 }
                         PixBox { x: dr.on ? 16 : dm.containsMouse ? 6 : 0; Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                            width: 184; height: 34; radius: 6; u: 4
+                            width: 198; height: 34; radius: 6; u: 4
                             color: dr.on ? Cute.pink : Cute.isLight ? Cute.candy("#9d72ec", dm.containsMouse ? 0.42 : 0.26) : dm.containsMouse ? Qt.tint(Cute.base, Qt.alpha(n.wood, 0.7)) : Qt.tint(Cute.base, Qt.alpha(n.wood, 0.5))
                             line: dr.on ? "#fff6fa" : "transparent"
                             PixSprite { x: 10; anchors.verticalCenter: parent.verticalCenter; art: dr.modelData.art; c: 2; body: dr.on ? n.ink : Cute.butter; accent: dr.on ? n.ink : Cute.pink }
@@ -324,6 +353,19 @@ Pop {
                         }
                         MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: n.go(dr.index) }
                     }
+                }
+            }
+            }
+            // little arrows: there's more up / down
+            Repeater {
+                model: [[true, drawers.contentY > 2], [false, drawers.contentY < drawers.contentHeight - drawers.height - 2]]
+                Item {
+                    required property var modelData
+                    visible: modelData[1]
+                    x: drawers.x + 91; y: modelData[0] ? drawers.y - 12 : drawers.y + drawers.height + 2; width: 16; height: 8
+                    Rectangle { x: modelData[0] ? 6 : 0; y: modelData[0] ? 0 : 0; width: modelData[0] ? 4 : 16; height: 4; color: Cute.butter; opacity: 0.8 }
+                    Rectangle { x: modelData[0] ? 0 : 6; y: 4; width: modelData[0] ? 16 : 4; height: 4; color: Cute.butter; opacity: 0.8 }
+                    MouseArea { anchors { fill: parent; margins: -6 } cursorShape: Qt.PointingHandCursor; onClicked: drawers.contentY = modelData[0] ? 0 : drawers.contentHeight - drawers.height }
                 }
             }
         }
@@ -352,14 +394,32 @@ Pop {
         // ---- the clipboard with the page on it
         Item {
             id: board
-            x: 244; y: 8; width: scene.width - 244; height: 478
+            x: 244; y: 8; width: scene.width - 244; height: 558
             PixBox { anchors.fill: parent; radius: 10; u: 4; color: n.paper; line: Cute.isLight ? "#e48bb8" : Qt.darker(n.paper, 1.6) }
             PixBox { anchors.horizontalCenter: parent.horizontalCenter; y: -8; width: 90; height: 20; radius: 6; u: 4; color: Cute.subtext }
             Text { x: 22; y: 22 + Math.round(n.swapY / 2) * 2; opacity: n.swapA; text: n.pages[n.page].name; color: n.ink; font { family: n.theme.font; pixelSize: 21 } }
             Rectangle { x: 22; y: 54; width: parent.width - 44; height: 4; color: n.well(0.15) }
-            Loader {
+            Row {                                       // the tabs of this category (only when there's more than one)
+                visible: n.tabs.length > 1
+                anchors { right: parent.right; rightMargin: 22 } y: 18; spacing: 4
+                Repeater { model: n.tabs
+                    Item { id: tb; required property var modelData; required property int index; readonly property bool on: index === n.tab
+                        width: tbt.implicitWidth + 24; height: 34
+                        transform: Hop { press: tbm.pressed; high: 3 }
+                        PixBox { anchors.fill: parent; radius: 7; u: 3; color: tb.on ? Cute.pink : tbm.containsMouse ? n.well(0.25) : n.well(0.12); line: tb.on ? n.ink : "transparent" }
+                        Text { id: tbt; anchors.centerIn: parent; text: tb.modelData.name; color: n.ink; font { family: n.theme.font; pixelSize: 14 } }
+                        MouseArea { id: tbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: n.goTab(tb.index) } } }
+            }
+            Flickable {                                 // every page scrolls when it's taller than the board
+                id: pageScroll
                 x: 22; y: 70 + Math.round(n.swapY / 2) * 2; opacity: n.swapA; width: parent.width - 44; height: parent.height - 88
-                sourceComponent: [mePage, coloursPage, barPage, wallPage, piecesPage, screenPage, soundsPage, napsPage][n.page]
+                clip: true; boundsBehavior: Flickable.StopAtBounds
+                // measured a moment after the page changes size (measuring inside the binding loops)
+                readonly property real want: pageLoad.item ? pageLoad.item.childrenRect.height + 16 : 0
+                onWantChanged: Qt.callLater(() => pageScroll.contentHeight = Math.max(pageScroll.height, pageScroll.want))
+                onHeightChanged: Qt.callLater(() => pageScroll.contentHeight = Math.max(pageScroll.height, pageScroll.want))
+                Connections { target: n; function onTabChanged() { pageScroll.contentY = 0; } function onPageChanged() { pageScroll.contentY = 0; } }
+                Loader { id: pageLoad; width: pageScroll.width; height: pageScroll.height; sourceComponent: n.tabs[n.tab] ? n.tabs[n.tab].c : null }
             }
         }
     }
@@ -391,9 +451,13 @@ Pop {
         property alias label: lt.text
         property alias hint: lh.text
         default property alias side: rr.data
-        width: parent ? parent.width : 0; height: 42
-        Text { id: lt; y: lh.text ? 4 : 13; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
-        Text { id: lh; y: 24; color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 } }
+        id: ln
+        // the words get whatever room the buttons leave, and wrap instead of running under them
+        readonly property real room: Math.max(120, width - rr.width - 20)
+        width: parent ? parent.width : 0
+        height: Math.max(46, rr.childrenRect.height + 12, (lh.text ? lh.y + lh.height : lt.y + lt.height) + 8)
+        Text { id: lt; width: ln.room; wrapMode: Text.Wrap; y: lh.text ? 5 : Math.max(5, (ln.height - height) / 2); color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
+        Text { id: lh; width: ln.room; wrapMode: Text.Wrap; y: lt.y + lt.height + 3; lineHeight: 1.1; color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 } }
         Item { id: rr; anchors.right: parent.right; width: childrenRect.width; height: parent.height }
     }
     component Blocks: Item {            // 20 pixel blocks you click or drag (0..100)
@@ -481,16 +545,18 @@ Pop {
                 }
             }
             Grid {
+                id: stats
+                width: parent.width
                 y: n.choosingPic ? 290 : 166; columns: 2; columnSpacing: 12; rowSpacing: 8
                 Repeater {
                     model: [["brain", n.me.cpu, "bolt"], ["memory", n.me.mem, "chest"], ["space left", n.me.disk, "bin"], ["battery", n.me.bat ? n.me.bat + "%" : "", "heart"]]
                     Item {
                         required property var modelData
-                        width: 260; height: 46
+                        width: Math.floor((stats.width - 12) / 2); height: 46
                         PixBox { anchors.fill: parent; radius: 8; u: 4; color: n.well(0.07) }
                         PixSprite { x: 10; anchors.verticalCenter: parent.verticalCenter; art: parent.modelData[2]; c: 2; body: Cute.accent; accent: Cute.accent }
                         Text { x: 44; y: 5; text: parent.modelData[0]; color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 } }
-                        Text { x: 44; y: 22; width: 214; elide: Text.ElideRight; text: parent.modelData[1] || "..."; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
+                        Text { x: 44; y: 22; width: parent.width - 54; elide: Text.ElideRight; text: parent.modelData[1] || "..."; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
                     }
                 }
             }
@@ -660,48 +726,285 @@ Pop {
     }
 
     Component {
-        id: barPage
+        id: barLayoutPage
+        Item {
+            width: parent ? parent.width : 0; height: 410
+            Item {
+                id: barSpots
+                width: parent.width; height: 410
+                readonly property var spots: Object.assign({ ws: "middle", sky: "middle", song: "middle", bell: "middle", tray: "middle", bat: "middle" }, Cute.pref("barPlace") || {})
+                readonly property var parts: [["ws", ({ pac: "pac-man", kitty: "kitty", bunny: "bunny" })[Cute.pref("barSkin") || "pac"] ?? "pac-man", ({ pac: "pac0", kitty: "kit0", bunny: "bun0" })[Cute.pref("barSkin") || "pac"] ?? "pac0"], ["sky", "weather", "cloud"], ["song", "song", "note"], ["bat", "battery", "bolt"], ["bell", "bell", "letter"], ["tray", "tray", "panel"]]
+                // the order of pieces (inside a box they sit in this order)
+                readonly property var order: { let o = (Cute.pref("barOrder") || []).filter(k => parts.some(p => p[0] === k)); for (let p of parts) if (!o.includes(p[0])) o.push(p[0]); return o; }
+                readonly property var names: ({ left: "left", middle: "middle", right: "right", off: "not on the bar" })
+                // move piece k to box v; `before` = the piece it goes in front of ("" = at the end of the box)
+                function put(k, v, before) {
+                    before = before || "";
+                    if (before === k) return;
+                    let ord = order.filter(x => x !== k);
+                    if (before) ord.splice(ord.indexOf(before), 0, k); else ord.push(k);
+                    let same = spots[k] === v;
+                    if (JSON.stringify(ord) !== JSON.stringify(order)) Cute.setPref("barOrder", ord);
+                    if (!same) { let o = Object.assign({}, spots); o[k] = v; Cute.setPref("barPlace", o); }
+                    Cute.sfx("tick");
+                    if (same) { n.talk("shuffled!"); return; }
+                    let nm = parts.find(p => p[0] === k)[1];
+                    n.talk(v === "off" ? nm + " is off the bar." : nm + " goes " + v + "!");
+                    if ((k === "bell" || k === "tray") && v !== "off" && !Cute.pref(k === "bell" ? "barBell" : "barTray")) Cute.setPref(k === "bell" ? "barBell" : "barTray", true);   // moved onto the bar = wanted
+                }
+                property string dragging: ""
+
+
+                Text { width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 13 }
+                    text: "drag the pieces where you want them on the bar, and into any order (or click one to move it along)." }
+                // the bar, as three boxes
+                Row {
+                    y: 30; spacing: 8
+                    Repeater { model: [["left", Cute.accent], ["middle", Cute.mint], ["right", Cute.mauve]]
+                        BarSpot { required property var modelData; host: barSpots; shop: n; spot: modelData[0]; tint: modelData[1]; width: (barSpots.width - 16) / 3; height: 196 } }
+                }
+                BarSpot { y: 236; host: barSpots; shop: n; spot: "off"; tint: Cute.butter; width: parent.width; height: 76 }
+                Row {
+                    y: 328; spacing: 6
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "quick picks"; color: n.ink; font { family: n.theme.font; pixelSize: 14 } }
+                    Repeater { model: [
+                            ["all middle", { ws: "middle", sky: "middle", song: "middle", bell: "middle", tray: "middle", bat: "middle" }],
+                            ["left + right", { ws: "left", sky: "right", song: "right", bell: "right", tray: "right", bat: "right" }],
+                            ["spread out", { ws: "left", sky: "middle", song: "right", bell: "right", tray: "right", bat: "right" }]]
+                        Chip { required property var modelData; text: modelData[0]; on: JSON.stringify(modelData[1]) === JSON.stringify(barSpots.spots) && barSpots.order.join() === "ws,sky,song,bat,bell,tray"
+                            onHit: { Cute.setPref("barPlace", modelData[1]); Cute.setPref("barOrder", ["ws", "sky", "song", "bat", "bell", "tray"]); Cute.sfx("tick"); n.talk("ta-da!"); } } }
+                }
+                Text { y: 368; width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 }
+                    text: "drop a piece on another one to put it in front. the cat ears follow the weather. an empty box just disappears from the bar. how each piece behaves is in the pieces tab." }
+            }
+        }
+    }
+
+    Component {
+        id: barPiecesPage
+        Column {
+            width: parent ? parent.width : 0; spacing: 0
+            Item {                              // a heading
+                width: parent.width; height: 40
+                PixSprite { y: 14; art: "pac0"; c: 2; body: Cute.mauve; accent: Cute.accent }
+                Text { x: 28; y: 12; text: "workspaces"; color: n.ink; font { family: n.theme.font; pixelSize: 17 } }
+                Rectangle { y: 36; width: parent.width; height: 2; color: n.well(0.15) }
+            }
+            Line { label: "skin"; hint: "who runs along your workspaces"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["pac", "pac-man", "pac0", Cute.accent], ["kitty", "kitty", "kit0", "#f6c08f"], ["bunny", "bunny", "bun0", "#fff6fa"]]
+                        Item { id: sk; required property var modelData; readonly property bool on: (Cute.pref("barSkin") || "pac") === modelData[0]
+                            width: 96; height: 32; anchors.verticalCenter: parent.verticalCenter
+                            transform: Hop { press: skm.pressed; high: 3 }
+                            PixBox { anchors.fill: parent; radius: 7; u: 2; color: sk.on ? Cute.pink : skm.containsMouse ? Qt.alpha("#fff6fa", 0.8) : Qt.alpha("#fff6fa", 0.45); line: sk.on ? n.ink : "transparent" }
+                            PixSprite { x: 8; anchors.verticalCenter: parent.verticalCenter; art: sk.modelData[2]; c: 2; body: sk.modelData[3]; accent: sk.modelData[0] === "pac" ? Cute.accent : Cute.pink }
+                            Text { x: 34; anchors.verticalCenter: parent.verticalCenter; text: sk.modelData[1]; color: n.ink; font { family: n.theme.font; pixelSize: 13 } }
+                            MouseArea { id: skm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: { Cute.setPref("barSkin", sk.modelData[0]); Cute.sfx("tick"); n.talk({ pac: "waka waka!", kitty: "nom nom fishies.", bunny: "hop hop!" }[sk.modelData[0]]); } } } } } }
+            Line { label: ({ pac: "ghosts", kitty: "yarn balls", bunny: "mushrooms" })[Cute.pref("barSkin") || "pac"] ?? "ghosts"; hint: "your hidden workspaces (Alt + Z / A / X)"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["hover", "on hover"], ["always", "always"], ["off", "off"]]
+                        Chip { required property var modelData; text: modelData[1]; on: Cute.pref("barGhosts") === modelData[0]; onHit: { Cute.setPref("barGhosts", modelData[0]); Cute.sfx("tick"); } } } } }
+            Item {                              // a heading
+                width: parent.width; height: 40
+                PixSprite { y: 14; art: "cloud"; c: 2; body: Cute.mauve; accent: Cute.accent }
+                Text { x: 28; y: 12; text: "weather & clock"; color: n.ink; font { family: n.theme.font; pixelSize: 17 } }
+                Rectangle { y: 36; width: parent.width; height: 2; color: n.well(0.15) }
+            }
+            Line { label: "weather or clock"; hint: Cute.pref("barClock") === "always" ? "always the clock" : "the weather, the clock when you point at it"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Chip { text: "weather"; on: Cute.pref("barClock") !== "always"; onHit: Cute.setPref("barClock", "hover") }
+                    Chip { text: "clock"; on: Cute.pref("barClock") === "always"; onHit: Cute.setPref("barClock", "always") }
+                    Chip { text: "+ seconds"; on: !!Cute.pref("barSeconds"); onHit: Cute.setPref("barSeconds", !Cute.pref("barSeconds")) } } }
+            Line { label: "weather looks"; hint: "what the weather shows"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["pic", "picture"], ["both", "picture + °"], ["temp", "just °"]]
+                        Chip { required property var modelData; text: modelData[1]; on: (Cute.pref("barSkyStyle") || "pic") === modelData[0]; onHit: { Cute.setPref("barSkyStyle", modelData[0]); Cute.sfx("tick"); } } } } }
+            Item {                              // a heading
+                width: parent.width; height: 40
+                PixSprite { y: 14; art: "note"; c: 2; body: Cute.mauve; accent: Cute.accent }
+                Text { x: 28; y: 12; text: "song"; color: n.ink; font { family: n.theme.font; pixelSize: 17 } }
+                Rectangle { y: 36; width: parent.width; height: 2; color: n.well(0.15) }
+            }
+            Line { label: "when"; hint: "on hover, always, or never"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [[true, "on hover"], ["always", "always"], [false, "off"]]
+                        Chip { required property var modelData; text: modelData[1]; on: Cute.pref("barSong") === modelData[0]; onHit: { Cute.setPref("barSong", modelData[0]); Cute.sfx("tick"); } } } } }
+            Line { label: "shows"; hint: "pick any; pointing at it shows the name + buttons too"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["barSongCover", "cover", false], ["barSongViz", "dancer", true], ["barSongTitle", "title", false], ["barSongButtons", "buttons", false]]
+                        Chip { required property var modelData; text: modelData[1]; on: !!(Cute.pref(modelData[0]) ?? modelData[2])
+                            onHit: { Cute.setPref(modelData[0], !on); Cute.sfx("tick"); } } } } }
+            Line { label: "dancer length"; hint: "how long the little music dancer is"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [[4, "short"], [8, "medium"], [12, "long"], [18, "extra long"]]
+                        Chip { required property var modelData; text: modelData[1]; on: (Cute.pref("barEqBars") || 4) === modelData[0]; onHit: { Cute.setPref("barEqBars", modelData[0]); Cute.sfx("tick"); } } } } }
+            Line { label: "dancer style"; hint: "how the music dances"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["bars", "bars"], ["hearts", "hearts"], ["dots", "dots"]]
+                        Chip { required property var modelData; text: modelData[1]; on: (Cute.pref("barEqStyle") || "bars") === modelData[0]; onHit: { Cute.setPref("barEqStyle", modelData[0]); Cute.sfx("tick"); } } } } }
+            Item {                              // a heading
+                width: parent.width; height: 40
+                PixSprite { y: 14; art: "bolt"; c: 2; body: Cute.mauve; accent: Cute.accent }
+                Text { x: 28; y: 12; text: "the rest"; color: n.ink; font { family: n.theme.font; pixelSize: 17 } }
+                Rectangle { y: 36; width: parent.width; height: 2; color: n.well(0.15) }
+            }
+            Line { label: "battery"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [[true, "when low"], ["always", "always"], [false, "off"]]
+                        Chip { required property var modelData; text: modelData[1]; on: Cute.pref("barBattery") === modelData[0]; onHit: { Cute.setPref("barBattery", modelData[0]); Cute.sfx("tick"); } } } } }
+            Line { label: "battery looks"; hint: ""
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["blocks", "blocks"], ["heart", "heart"], ["number", "number"]]
+                        Chip { required property var modelData; text: modelData[1]; on: (Cute.pref("barBatStyle") || "blocks") === modelData[0]; onHit: { Cute.setPref("barBatStyle", modelData[0]); Cute.sfx("tick"); } } } } }
+            Line { label: "bell + tray"; hint: "notifications and app icons, on hover"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Chip { text: "bell"; on: !!Cute.pref("barBell"); onHit: Cute.setPref("barBell", !Cute.pref("barBell")) }
+                    Chip { text: "tray"; on: !!Cute.pref("barTray"); onHit: Cute.setPref("barTray", !Cute.pref("barTray")) } } }
+                
+        }
+    }
+
+    Component {
+        id: barStylePage
+        Column {
+            width: parent ? parent.width : 0; spacing: 0
+            Item {                              // a heading
+                width: parent.width; height: 40
+                PixSprite { y: 14; art: "heart"; c: 2; body: Cute.mauve; accent: Cute.accent }
+                Text { x: 28; y: 12; text: "the bar"; color: n.ink; font { family: n.theme.font; pixelSize: 17 } }
+                Rectangle { y: 36; width: parent.width; height: 2; color: n.well(0.15) }
+            }
+            Line { label: "the bar"; hint: n.barHides ? "hides, peeks out when the mouse touches the top" : "always there"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Chip { text: "always"; on: !n.barHides; onHit: if (n.barHides) { n.barHides = false; n.run("qs -c overview ipc call bar autohide"); n.talk("here to stay."); } }
+                    Chip { text: "peeks out"; on: n.barHides; onHit: if (!n.barHides) { n.barHides = true; n.run("qs -c overview ipc call bar autohide"); n.talk("peekaboo!"); } } } }
+            Line { label: "outline"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["mint", Cute.mint], ["pink", Cute.accent], ["butter", Cute.butter], ["lilac", Cute.mauve], ["peach", Cute.peach]]
+                        Item { id: sw; required property var modelData; readonly property bool on: Cute.pref("barEdge") === modelData[0]
+                            width: 26; height: 26; anchors.verticalCenter: parent.verticalCenter
+                            transform: Hop { press: swm.pressed; high: 3 }
+                            PixBox { anchors.fill: parent; radius: 6; u: 2; color: sw.modelData[1]; line: sw.on ? n.ink : "transparent" }
+                            MouseArea { id: swm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.setPref("barEdge", sw.modelData[0]); Cute.sfx("tick"); } } } }
+                    Chip { text: "none"; on: Cute.pref("barEdge") === "none"; onHit: Cute.setPref("barEdge", "none") } } }
+            Line { label: "ears"; hint: "on top of the weather"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["cat", "cat"], ["bunny", "bunny"], ["bear", "bear"], ["none", "none"]]
+                        Chip { required property var modelData; text: modelData[1]
+                            on: modelData[0] === "none" ? !Cute.pref("barEars") : (!!Cute.pref("barEars") && (Cute.pref("barEarStyle") || "cat") === modelData[0])
+                            onHit: { if (modelData[0] === "none") Cute.setPref("barEars", false); else { Cute.setPref("barEars", true); Cute.setPref("barEarStyle", modelData[0]); } Cute.sfx("tick"); n.talk(modelData[0] === "none" ? "ears away." : "mrrp!"); } } } } }
+        }
+    }
+
+    // ---- look → windows, mouse & keys: saved in ~/.config/cute/windows.json, applied by ~/.config/hypr/config/mine.lua
+    property var wins: ({})
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/windows.json"; watchChanges: true; printErrors: false; onFileChanged: reload(); onLoaded: try { n.wins = JSON.parse(text()); } catch (e) { n.wins = {}; } }
+    readonly property var winDefaults: ({ gapsIn: 4, gapsOut: 6, rounding: 0, border: 0, opacity: 0.9, blur: true, anim: "bouncy", dimSpecial: 0.3, naturalScroll: true, tapToClick: true, whileTyping: true, sensitivity: 0, accel: "flat" })
+    function win(k) { return wins[k] ?? winDefaults[k]; }
+    function setWin(o, say) {
+        let w = Object.assign({}, wins, o); wins = w;
+        let f = Quickshell.env("HOME") + "/.config/cute/windows.json";
+        n.run("printf '%s\\n' '" + JSON.stringify(w) + "' > " + f + ".tmp && mv " + f + ".tmp " + f + " && hyprctl eval \"dofile(os.getenv('HOME') .. '/.config/hypr/config/mine.lua')\" >/dev/null");
+        Cute.sfx("tick"); if (say) n.talk(say);
+    }
+
+    Component {
+        id: windowsPage
+        Column {
+            width: parent ? parent.width : 0; spacing: 0
+            Line { label: "space between windows"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["none", 0, 0], ["small", 2, 4], ["cozy", 4, 6], ["roomy", 8, 14]]
+                        Chip { required property var modelData; text: modelData[0]; on: n.win("gapsIn") === modelData[1] && n.win("gapsOut") === modelData[2]
+                            onHit: n.setWin({ gapsIn: modelData[1], gapsOut: modelData[2] }, modelData[0] + " it is!") } } } }
+            Line { label: "corners"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["square", 0], ["soft", 6], ["round", 12]]
+                        Chip { required property var modelData; text: modelData[0]; on: n.win("rounding") === modelData[1]; onHit: n.setWin({ rounding: modelData[1] }, modelData[0] + " corners.") } } } }
+            Line { label: "outline"; hint: "a line around each window"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["none", 0], ["thin", 2], ["thick", 4]]
+                        Chip { required property var modelData; text: modelData[0]; on: n.win("border") === modelData[1]; onHit: n.setWin({ border: modelData[1] }) } } } }
+            Line { label: "see-through"; hint: "dark mode only, light mode stays solid"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["solid", 1.0], ["a little", 0.9], ["glassy", 0.8]]
+                        Chip { required property var modelData; text: modelData[0]; on: Math.abs(n.win("opacity") - modelData[1]) < 0.01; onHit: n.setWin({ opacity: modelData[1] }) } } } }
+            Line { label: "blur behind"; hint: "see-through windows blur what's under them"
+                Toggle { anchors.verticalCenter: parent.verticalCenter; on: n.win("blur"); onFlipped: n.setWin({ blur: !n.win("blur") }) } }
+            Line { label: "animations"; hint: "how windows pop in and out"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["bouncy", "boing!"], ["quick", "zoom zoom."], ["calm", "nice and slow."], ["off", "no wiggles."]]
+                        Chip { required property var modelData; text: modelData[0]; on: n.win("anim") === modelData[0]; onHit: n.setWin({ anim: modelData[0] }, modelData[1]) } } } }
+            Line { label: "dim behind hidden workspaces"; hint: "Alt + Z / A / X"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["none", 0], ["soft", 0.3], ["strong", 0.55]]
+                        Chip { required property var modelData; text: modelData[0]; on: Math.abs(n.win("dimSpecial") - modelData[1]) < 0.01; onHit: n.setWin({ dimSpecial: modelData[1] }) } } } }
+            Item { width: 1; height: 12 }
+            Chip { text: "back to how pinxie came"; onHit: n.setWin({ gapsIn: 4, gapsOut: 6, rounding: 0, border: 0, opacity: 0.9, blur: true, anim: "bouncy", dimSpecial: 0.3 }, "all back to normal!") }
+        }
+    }
+
+    Component {
+        id: inputPage
+        Column {
+            width: parent ? parent.width : 0; spacing: 0
+            Line { label: "touchpad scrolling"; hint: n.win("naturalScroll") ? "like a phone: push the page" : "like a mouse wheel"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Chip { text: "phone"; on: n.win("naturalScroll"); onHit: n.setWin({ naturalScroll: true }) }
+                    Chip { text: "wheel"; on: !n.win("naturalScroll"); onHit: n.setWin({ naturalScroll: false }) } } }
+            Line { label: "tap to click"; hint: "a light tap on the touchpad clicks"
+                Toggle { anchors.verticalCenter: parent.verticalCenter; on: n.win("tapToClick"); onFlipped: n.setWin({ tapToClick: !n.win("tapToClick") }) } }
+            Line { label: "touchpad while typing"; hint: n.win("whileTyping") ? "keeps working" : "ignored while you type"
+                Toggle { anchors.verticalCenter: parent.verticalCenter; on: n.win("whileTyping"); onFlipped: n.setWin({ whileTyping: !n.win("whileTyping") }) } }
+            Line { label: "pointer speed"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["slow", -0.4], ["normal", 0], ["fast", 0.4]]
+                        Chip { required property var modelData; text: modelData[0]; on: Math.abs(n.win("sensitivity") - modelData[1]) < 0.01; onHit: n.setWin({ sensitivity: modelData[1] }) } } } }
+            Line { label: "speed up when you move fast"; hint: n.win("accel") === "flat" ? "off: same speed always (good for games)" : "on: quick flicks go further"
+                Toggle { anchors.verticalCenter: parent.verticalCenter; on: n.win("accel") === "adaptive"; onFlipped: n.setWin({ accel: n.win("accel") === "adaptive" ? "flat" : "adaptive" }) } }
+            Line { label: "keyboard shortcuts"; hint: "the book with every shortcut (Super + /)"
+                Chip { anchors.verticalCenter: parent.verticalCenter; text: "open the book"; onHit: { n.close(); n.run("qs -c overview ipc call keys toggle"); } } }
+        }
+    }
+
+
+
+    Component {
+        id: popsPage
         Item {
             Column {
                 width: parent.width; spacing: 0
-                Line { label: "song on the bar"; hint: "the playing song, top left"
-                    Toggle { anchors.verticalCenter: parent.verticalCenter; on: Cute.pref("barSong"); onFlipped: { Cute.setPref("barSong", !Cute.pref("barSong")); n.talk(Cute.pref("barSong") ? "la la la!" : "shh, no song."); } } }
-                Line { label: "middle of the bar"; hint: Cute.pref("barClock") === "always" ? "always the clock" : "weather; the clock when you point at it"
-                    Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
-                        Chip { text: "weather"; on: Cute.pref("barClock") !== "always"; onHit: Cute.setPref("barClock", "hover") }
-                        Chip { text: "clock"; on: Cute.pref("barClock") === "always"; onHit: Cute.setPref("barClock", "always") } } }
-                Line { label: "seconds on the clock"; hint: Cute.pref("barSeconds") ? "12:34:56" : "12:34"
-                    Toggle { anchors.verticalCenter: parent.verticalCenter; on: Cute.pref("barSeconds"); onFlipped: Cute.setPref("barSeconds", !Cute.pref("barSeconds")) } }
-                Line { label: "battery on the bar"
-                    Toggle { anchors.verticalCenter: parent.verticalCenter; on: Cute.pref("barBattery"); onFlipped: Cute.setPref("barBattery", !Cute.pref("barBattery")) } }
-                Line { label: "hide the bar"; hint: "it peeks out when the mouse touches the top (Super+Alt+B)"
-                    Toggle { anchors.verticalCenter: parent.verticalCenter; on: n.barHides
-                        onFlipped: { n.barHides = !n.barHides; n.run("qs -c overview ipc call bar autohide"); n.talk(n.barHides ? "peekaboo!" : "here to stay."); } } }
                 Line { label: "notification sound"; hint: "a little bloop with each letter"
                     Toggle { anchors.verticalCenter: parent.verticalCenter; on: n.s.ding !== false; onFlipped: n.bridge(["notify", String(n.s.ding === false)], n.s.ding === false ? "bloop!" : "quiet letters.") } }
             }
             // where things pop up: two tiny screens
             Row {
-                y: 268; spacing: 22
+                y: 62; spacing: 48; anchors.horizontalCenter: parent.horizontalCenter
                 Column {
                     spacing: 6
                     Text { text: "letters pop up"; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
                     Item {
-                        width: 190; height: 110
+                        width: 300; height: 184
                         PixBox { anchors.fill: parent; radius: 8; u: 4; color: n.well(0.12); line: n.ink }
                         Rectangle { x: 8; y: 8; width: parent.width - 16; height: 8; color: Qt.alpha(n.ink, 0.3) }
                         Repeater {
-                            model: [["top left", 10, 22], ["top right", 130, 22], ["bottom left", 10, 72], ["bottom right", 130, 72]]
+                            model: [["top left", 12, 26], ["top right", 172, 26], ["bottom left", 12, 116], ["bottom right", 172, 116]]
                             Item {
                                 id: cn
                                 required property var modelData
                                 readonly property bool on: Cute.pref("notesCorner") === modelData[0]
-                                x: modelData[1]; y: modelData[2]; width: 50; height: 28
+                                x: modelData[1]; y: modelData[2]; width: 116; height: 56
                                 transform: Hop { press: cnm.pressed; high: 3 }
                                 PixBox { anchors.fill: parent; radius: 5; u: 2; color: cn.on ? Cute.butter : cnm.containsMouse ? Qt.alpha("#fff6fa", 0.8) : Qt.alpha("#fff6fa", 0.35) }
-                                PixSprite { anchors.centerIn: parent; visible: cn.on; art: "letter"; c: 1; body: Cute.pink; accent: Cute.accent }
+                                PixSprite { anchors.horizontalCenter: parent.horizontalCenter; y: 8; visible: cn.on || cnm.containsMouse; opacity: cn.on ? 1 : 0.5; art: "letter"; c: 2; body: Cute.pink; accent: Cute.accent }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 5; text: cn.modelData[0]; color: Qt.alpha(n.ink, cn.on ? 1 : 0.6); font { family: n.theme.font; pixelSize: 11 } }
                                 MouseArea { id: cnm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: { Cute.setPref("notesCorner", cn.modelData[0]); Cute.sfx("tick"); n.talk("letters go " + cn.modelData[0] + " now."); } }
+                                    onClicked: {
+                                        Cute.setPref("notesCorner", cn.modelData[0]); Cute.sfx("tick"); n.talk("letters go " + cn.modelData[0] + " now. here's one!");
+                                        // a test letter right away, so you see where it lands
+                                        n.run("sleep 0.4; notify-send -a pinxie -t 3500 --transient --hint=boolean:x-pinxie-test:true 'hi from the ' 'letters land here now <3'".replace("'hi from the '", "'hi from the " + cn.modelData[0] + "!'"));
+                                    } }
                             }
                         }
                     }
@@ -710,19 +1013,20 @@ Pop {
                     spacing: 6
                     Text { text: "volume pop-up"; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
                     Item {
-                        width: 190; height: 110
+                        width: 300; height: 184
                         PixBox { anchors.fill: parent; radius: 8; u: 4; color: n.well(0.12); line: n.ink }
                         Rectangle { x: 8; y: 8; width: parent.width - 16; height: 8; color: Qt.alpha(n.ink, 0.3) }
                         Repeater {
-                            model: [["top", 22], ["middle", 48], ["bottom", 76]]
+                            model: [["top", 26], ["middle", 76], ["bottom", 126]]
                             Item {
                                 id: os
                                 required property var modelData
                                 readonly property bool on: Cute.pref("osdSpot") === modelData[0]
-                                x: 55; y: modelData[1]; width: 80; height: 20
+                                x: 70; y: modelData[1]; width: 160; height: 40
                                 transform: Hop { press: osm.pressed; high: 3 }
                                 PixBox { anchors.fill: parent; radius: 5; u: 2; color: os.on ? Cute.mauve : osm.containsMouse ? Qt.alpha("#fff6fa", 0.8) : Qt.alpha("#fff6fa", 0.35) }
-                                Row { visible: os.on; anchors.centerIn: parent; spacing: 2; Repeater { model: 6; Rectangle { width: 6; height: 8; color: n.ink } } }
+                                Row { visible: os.on; anchors.centerIn: parent; spacing: 3; Repeater { model: 8; Rectangle { width: 10; height: 12; color: n.ink } } }
+                                Text { visible: !os.on; anchors.centerIn: parent; text: os.modelData[0]; color: Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 11 } }
                                 MouseArea { id: osm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: { Cute.setPref("osdSpot", os.modelData[0]); Cute.sfx("tick"); n.run("qs -c overview ipc call osd sound volume"); n.talk("like this?"); } }
                             }
@@ -795,19 +1099,82 @@ Pop {
     Component {
         id: piecesPage
         Item {
+            id: pcs
+            // ---- on the desk: the little widgets on the wallpaper (the "meter" shell)
+            Column {
+                id: desk
+                width: parent.width; spacing: 8
+                Row { spacing: 10
+                    PixSprite { anchors.verticalCenter: parent.verticalCenter; art: "pushpin"; c: 2; body: Cute.accent; accent: Cute.accent }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "on the desk"; color: n.ink; font { family: n.theme.font; pixelSize: 17 } } }
+                Text { width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 }
+                    text: "little widgets that live on ur wallpaper. click one to show or hide it." }
+                Grid {
+                    id: deskGrid
+                    columns: 2; columnSpacing: 10; rowSpacing: 10
+                    Repeater {
+                        model: [
+                            { k: "Clock", name: "wall calendar", art: "pushpin", what: "today, and the month as little dashes" },
+                            { k: "Homework", name: "homework note", art: "pencil", what: "what's due soon, from burrow" },
+                            { k: "Quests", name: "quest tablet", art: "flower", what: "today's study quests" },
+                            { k: "Meters", name: "laptop screen", art: "bolt", what: "how hot and busy the laptop is" },
+                            { k: "Network", name: "router", art: "antenna", what: "internet speed, blinks with traffic" },
+                            { k: "Visualizer", name: "speaker", art: "note", what: "lights up with the music" },
+                            { k: "Media", name: "now playing", art: "heart", what: "the song plays on the desk computer" }
+                        ]
+                        Item {
+                            id: dk
+                            required property var modelData
+                            readonly property bool on: !!n.desk[modelData.k]
+                            width: Math.floor((desk.width - 10) / 2); height: 58
+                            transform: Hop { press: dkm.pressed; high: 3 }
+                            PixBox { anchors.fill: parent; radius: 8; u: 4; color: dk.on ? Qt.alpha(Cute.pink, 0.28) : dkm.containsMouse ? n.well(0.12) : n.well(0.06); line: dkm.containsMouse ? n.ink : "transparent" }
+                            PixSprite { x: 12; anchors.verticalCenter: parent.verticalCenter; art: dk.modelData.art; c: 2; body: dk.on ? Cute.accent : Qt.alpha(n.ink, 0.35); accent: dk.on ? Cute.accent : Qt.alpha(n.ink, 0.35) }
+                            Text { x: 44; y: 9; text: dk.modelData.name; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
+                            Text { x: 44; y: 31; width: parent.width - 110; elide: Text.ElideRight; text: dk.modelData.what; color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 } }
+                            PixBox { anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter } width: 48; height: 24; radius: 6; u: 2
+                                color: dk.on ? "#5fbf8f" : Qt.alpha(n.ink, 0.15)
+                                Text { anchors.centerIn: parent; text: dk.on ? "on" : "off"; color: dk.on ? "#fff6fa" : Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 12 } } }
+                            MouseArea { id: dkm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    n.desk = Object.assign({}, n.desk, { [dk.modelData.k]: !dk.on });
+                                    n.run("qs -c meter ipc call meter toggle " + dk.modelData.k);
+                                    Cute.sfx(dk.on ? "off" : "on");
+                                    n.talk(!dk.on ? dk.modelData.name + " is back!" : dk.modelData.name + " put away.");
+                                } }
+                        }
+                    }
+                }
+                Flow { width: parent.width; spacing: 8
+                    Chip { text: n.skinsHidden ? "show the desk" : "hide the whole desk"; on: n.skinsHidden
+                        onHit: { n.skinsHidden = !n.skinsHidden; n.run("qs -c meter ipc call meter toggleAll"); n.talk(n.skinsHidden ? "tidied away." : "back on the desk!"); } }
+                    Chip { text: n.deskLocked ? "move them around" : "done moving"; on: !n.deskLocked; tint: Cute.butter
+                        onHit: { n.deskLocked = !n.deskLocked; n.run("qs -c meter ipc call meter " + (n.deskLocked ? "lock" : "unlock")); n.talk(n.deskLocked ? "all stuck in place." : "drag them wherever u like! click done when ur happy."); } }
+                    Chip { text: "put them back"; onHit: { n.run("qs -c meter ipc call meter reset"); n.talk("everything back where it started."); } }
+                }
+                Item { width: 1; height: 10 }
+                Row { spacing: 10
+                    PixSprite { anchors.verticalCenter: parent.verticalCenter; art: "mousemech"; c: 1; body: "#d8d0e0"; accent: Cute.pink }
+                    Text { anchors.verticalCenter: parent.verticalCenter; text: "pinxie's own parts"; color: n.ink; font { family: n.theme.font; pixelSize: 17 } } }
+                Text { width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 }
+                    text: "the bigger pieces that make pinxie work. hold a jar for a second to put it to sleep (the lever goes up), hold again to wake it. a sleeping part just stops showing up." }
+            }
+            Item {
+                id: jars
+                y: desk.height + 16; width: parent.width; height: 2 * 206 + 10
             readonly property var list: [
-                { f: "bar", cmd: "cute-bar", name: "my bar", art: "pac0", what: "Pac-Man along the top" },
-                { f: "osd", cmd: "cute-osd", name: "volume pop-ups", art: "topbunny", what: "ears when you press keys" },
-                { f: "notes", cmd: "cute-notes", name: "my letters", art: "letter", what: "notifications, bottom right" },
-                { f: "clip", cmd: "cute-clip", name: "corkboard", art: "pushpin", what: "clipboard history" },
+                { f: "bar", cmd: "cute-bar", name: "my bar", art: "pac0", what: "the top bar with the workspaces, weather and song" },
+                { f: "osd", cmd: "cute-osd", name: "volume pop-ups", art: "topbunny", what: "volume, brightness and the do-not-disturb bell" },
+                { f: "notes", cmd: "cute-notes", name: "my letters", art: "letter", what: "ur notifications, as little letters" },
+                { f: "clip", cmd: "cute-clip", name: "corkboard", art: "pushpin", what: "everything u copied (Super + C)" },
                 { f: "gate", cmd: "cute-polkit", name: "the dragon", art: "dragon", what: "asks for passwords" },
-                { f: "wall", cmd: "cute-wall", name: "my wallpaper", art: "moon", what: "the pixel room + sky" }
+                { f: "wall", cmd: "cute-wall", name: "my wallpaper", art: "moon", what: "the moving wallpaper, its sky follows the sun" }
             ]
             Repeater {                  // two shelves
                 model: 2
                 Item {
                     required property int index
-                    y: 150 + index * 186; width: parent.width; height: 14
+                    y: 150 + index * 206; width: parent.width; height: 14
                     Rectangle { width: parent.width; height: 10; color: Qt.darker(n.wood, 1.05) }
                     Rectangle { y: 10; width: parent.width; height: 4; color: Qt.darker(n.wood, 1.5) }
                     Rectangle { x: 30; y: 14; width: 8; height: 16; color: Qt.darker(n.wood, 1.5) }
@@ -815,15 +1182,15 @@ Pop {
                 }
             }
             Repeater {
-                model: parent.list
+                model: jars.list
                 Item {
                     id: pc
                     required property var modelData
                     required property int index
                     readonly property bool on: n.flags[modelData.f] !== false
                     property real held: 0
-                    x: (index % 3) * Math.floor((parent.width - 4) / 3); y: Math.floor(index / 3) * 186
-                    width: 180; height: 186
+                    x: (index % 3) * Math.floor((parent.width - 4) / 3) + Math.floor((Math.floor((parent.width - 4) / 3) - 180) / 2); y: Math.floor(index / 3) * 206
+                    width: 180; height: 206
                     // the jar with the little piece inside, a bulb on top
                     Item {
                         id: jar
@@ -861,11 +1228,12 @@ Pop {
                             Text { x: 8; anchors.verticalCenter: parent.verticalCenter; text: pc.modelData.name; color: n.ink; font { family: n.theme.font; pixelSize: 13 } }
                             Rectangle { anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } width: 8; height: 8; color: pc.on ? "#5fbf8f" : Qt.alpha(n.ink, 0.3) } }
                     }
+                    Text { x: 10; y: 192; width: 166; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: pc.modelData.what; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 11 } }
                     NumberAnimation { id: grow; target: pc; property: "held"; from: 0; to: 1; duration: 750
                         onFinished: {
                             let want = pc.on ? "off" : "on";
                             Cute.sfx(want); n.flags = Object.assign({}, n.flags, { [pc.modelData.f]: !pc.on }); pc.held = 0;
-                            n.talk(pc.modelData.f === "gate" || pc.modelData.f === "notes" || pc.modelData.f === "wall" ? "switching! I'll blink for a moment..." : want === "on" ? "yours again!" : "okay, the old one for now.");
+                            n.talk(pc.modelData.f === "gate" || pc.modelData.f === "notes" || pc.modelData.f === "wall" ? "switching! I'll blink for a moment..." : want === "on" ? "awake again!" : "okay, sleeping now.");
                             n.run(pc.modelData.cmd + " " + want);
                         } }
                     MouseArea { id: pm; x: 14; y: 20; width: 156; height: 172; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -873,6 +1241,7 @@ Pop {
                         onPressed: grow.restart()
                         onReleased: if (grow.running) { grow.stop(); pc.held = 0; n.talk("hold it a little longer!"); } }
                 }
+            }
             }
         }
     }
@@ -948,7 +1317,8 @@ Pop {
         Item {
             readonly property var kinds: [["dim", "dim", "a little sleepy"], ["lock", "lock", "the Kirby title"], ["dpms", "screen off", "lights out"], ["suspend", "sleep", "the whole computer naps"]]
             Row {                       // four clocks on the wall, one for each step
-                spacing: 14
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 24
                 Repeater {
                     model: parent.parent.kinds
                     Item {
@@ -1002,7 +1372,7 @@ Pop {
             // the bed, with a sheep fast asleep under the blanket
             Canvas {
                 id: bed
-                x: 116; y: 206; width: 340; height: 140
+                x: Math.round((parent.width - width) / 2); y: 206; width: 340; height: 140
                 readonly property string key: [n.beat % 2, Cute.pink].join()
                 onKeyChanged: requestPaint()
                 onPaint: {
@@ -1026,9 +1396,9 @@ Pop {
             }
             Repeater {                  // zzz from the sheep
                 model: 3
-                Text { required property int index; x: 220 - index * 8; y: 236 - index * 14 - (n.tick % 6); text: "z"; color: Qt.alpha(n.ink, 0.55 - index * 0.13); font { family: n.theme.font; pixelSize: 13 + index * 4 } }
+                Text { required property int index; x: bed.x + 104 - index * 8; y: 236 - index * 14 - (n.tick % 6); text: "z"; color: Qt.alpha(n.ink, 0.55 - index * 0.13); font { family: n.theme.font; pixelSize: 13 + index * 4 } }
             }
-            Text { y: 360; width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 }
+            Text { y: 360; width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter; color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 }
                 text: "music playing and focus mode keep everything awake. on battery it still sleeps after 15 min." }
         }
     }

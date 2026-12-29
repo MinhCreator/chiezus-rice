@@ -56,13 +56,12 @@ Art {
     Process {
         id: proc
         running: root.active
-        command: [Quickshell.env("HOME") + "/.local/bin/cute-vis", "--bars", String(root.count), "--framerate", "20", "--sensitivity", "150"]     // my own (pw-record + numpy)
+        // cava, like the music panel and the top bar (its settings: ../cava-speaker.conf, the bar count filled in here)
+        command: ["sh", "-c", "f=${XDG_RUNTIME_DIR:-/tmp}/cava-speaker-" + root.count + ".conf; sed 's/^bars = BARS/bars = " + root.count + "/' \"$1\" > \"$f\" && exec cava -p \"$f\"", "sh", Qt.resolvedUrl("../cava-speaker.conf").toString().replace("file://", "")]
         stdout: SplitParser {
             onRead: line => {
-                try {
-                    let v = JSON.parse(line);
-                    if (Array.isArray(v) && v.length === root.count) root.levels = v;
-                } catch (e) {}
+                let v = line.split(";").filter(x => x !== "").map(x => Math.min(1, Number(x) / 100 * 1.5));     // a little louder, like the old helper
+                if (v.length === root.count) root.levels = v;
             }
         }
     }

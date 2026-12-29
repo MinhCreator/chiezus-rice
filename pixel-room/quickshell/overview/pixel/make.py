@@ -591,6 +591,82 @@ aabbbbbaa
 a..bbb..a
 ....y....
 ...yzy..."""),
+# bar skins (CuteBar.qml, setting barSkin): who runs along the workspaces, what they eat, what the hidden workspaces look like
+"kit0": full("""
+.o.....o.
+oao...oao
+obbooobbo
+obbbbbbbo
+obmbbbmbo
+okbbbbbko
+obbbmbbbo
+.obbbbbo.
+..ooooo.."""),
+"kit1": full("""
+.o.....o.
+oao...oao
+obbooobbo
+obbbbbbbo
+obmbbbmbo
+okbbbbbko
+obbmambbo
+.obbmbbo.
+..ooooo.."""),
+"fish": full("""
+..oooo.oo
+.obbbbobo
+obmbbbbbo
+.obbbbobo
+..oooo.oo"""),
+"yarn": full("""
+..ooooo..
+.obbdbbo.
+obdbbbdbo
+obbdbdbbo
+obdbbbdbo
+obbdbdbbo
+.obbbdbo.
+..ooooo.o
+........o"""),
+"bun0": full("""
+.oo...oo.
+.oao.oao.
+.oao.oao.
+.obbbbbo.
+obbbbbbbo
+obmbbbmbo
+okbbmbbko
+.obbbbbo.
+..oo.oo.."""),
+"bun1": full("""
+.oo...oo.
+.oao.oao.
+.oao.oao.
+.obbbbbo.
+obbbbbbbo
+obmbbbmbo
+okbbabbko
+.obbbbbo.
+.ooo.ooo."""),
+"carrot": full("""
+.b.b.
+b.b.b
+.obo.
+oaaao
+oaaao
+.oao.
+.oao.
+..o.."""),
+"shroom": full("""
+..ooooo..
+.obbhbbo.
+obhbbbhbo
+obbbbbbbo
+ooooooooo
+..ohhho..
+..omhmo..
+..ohhho..
+..ooooo.."""),
 "boo": full("""
 ..bbbbb..
 .bbbbbbb.

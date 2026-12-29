@@ -4,6 +4,19 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 
 ## dec 29
 
+- **a new top bar**: three little windows (left, middle, right) with pixel outlines and cat ears. the song, weather and battery slide out when u hover, all the way up to the top edge
+- **build ur own bar** in super , → top bar: drag pieces between left / middle / right / off, reorder them, and pick looks for everything (pac-man / kitty / bunny workspaces, cat / bunny / bear ears, weather picture or °, bars / hearts / dots dancer, blocks / heart / number battery, song with cover, title or buttons)
+- workspaces that want u (a chat pinged) hop pink with a "!"
+- **settings got tidier**: categories on the left, tabs on top, every page scrolls
+- **new settings pages**: look → windows (gaps, corners, outlines, see-through, blur, animations) and mouse & keys (scroll direction, tap to click, pointer speed). they apply right away and stay after a restart
+- desktop → my pieces explains every piece and lets u turn each desk widget on/off, move them, or put them back
+- the letter + volume pickers in pop-ups are bigger, and picking a corner sends a test letter there
+- a little bell pops up (with a swing and sparkles or z's) when do-not-disturb goes on or off
+- **now playing lives on the desk computer**: a tiny player bent to the screen, with the cover, a dancing bar and the song sliding by
+- quests are a pink paper note on the wall now, under the homework note, and both notes get the room's light
+- the desk speaker uses cava now, like the music panel and the bar (the old cute-vis helper is gone)
+- the speakers in the music panel bump on the beat, and the beat isn't late anymore
+- **the wallpapers come with pinxie now** (the pixel room + the kirby lock screen, credits in the readme), so the room just works after installing
 - changing light/dark mode doesn't close and reopen spotify + zapzap anymore
 - **set where u live in settings** (super , → wallpaper → where i live) for the real sun + weather, no file editing
 - `./install.sh --restore` puts ur files from before the last install back

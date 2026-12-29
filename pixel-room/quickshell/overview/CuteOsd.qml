@@ -11,7 +11,7 @@ import Quickshell.Services.Pipewire
 Scope {
     id: o
     property bool on: true
-    property string kind: ""                // volume | mic | light | caps | showcase
+    property string kind: ""                // volume | mic | light | caps | showcase | quiet
     property bool showing: false            // showcase mode went on (cute-showcase)
     property bool open: false
     property bool alive: false
@@ -37,6 +37,8 @@ Scope {
     onMuteChanged: if (ready) show("volume")
     onGainChanged: if (ready) show("mic")
     onHushChanged: if (ready) show("mic")
+    // do-not-disturb went on or off (from the bar, the system panel, focus mode...): a little bell pops up
+    Connections { target: Cute; function onDndChanged() { if (o.ready) o.show("quiet"); } }
 
     function show(k) {
         if (!on || Panels.current === "volume" && (k === "volume" || k === "mic") || Panels.current === "system" && k === "volume") return;      // the panel shows it already
@@ -76,13 +78,13 @@ Scope {
 
             Item {
                 id: card
-                readonly property bool bar: o.kind !== "caps" && o.kind !== "showcase"
+                readonly property bool bar: o.kind !== "caps" && o.kind !== "showcase" && o.kind !== "quiet"
                 readonly property string words: o.kind === "showcase" ? (o.showing ? "showcase mode on! ✿" : "showcase mode off") : o.caps ? "CAPS LOCK ON" : "caps lock off"
                 readonly property bool off: o.kind === "volume" ? o.mute : o.kind === "mic" ? o.hush : false
                 readonly property int value: o.kind === "volume" ? o.vol : o.kind === "mic" ? o.gain : o.light
                 readonly property color tint: off ? Cute.overlay0 : ({ volume: Cute.accent, mic: Cute.mint, light: Cute.butter })[o.kind] ?? Cute.mauve
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: row.width + 40; height: 54
+                width: o.kind === "quiet" ? 54 : row.width + 40; height: 54
                 property real f: 0
                 Component.onCompleted: f = Qt.binding(() => o.open ? 1 : 0)
                 Behavior on f { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
@@ -93,27 +95,65 @@ Scope {
                     model: 2
                     PixSprite {
                         required property int index
-                        art: ({ volume: "topbunny", mic: "topcat", light: "topfrog", caps: "topghost" })[o.kind] ?? "topbunny"
-                        c: 3; body: ({ volume: Cute.pink, mic: Cute.butter, light: Cute.frog, caps: Cute.mauve })[o.kind] ?? Cute.pink; accent: Cute.accent
-                        visible: o.kind !== "caps" || index === 0
+                        art: ({ volume: "topbunny", mic: "topcat", light: "topfrog", caps: "topghost", quiet: "topcat" })[o.kind] ?? "topbunny"
+                        c: 3; body: ({ volume: Cute.pink, mic: Cute.butter, light: Cute.frog, caps: Cute.mauve, quiet: Cute.dnd ? Cute.mauve : Cute.butter })[o.kind] ?? Cute.pink; accent: Cute.accent
+                        visible: o.kind !== "quiet" && (o.kind !== "caps" || index === 0)
                         x: o.kind === "caps" ? 24 : index ? card.width - 26 - width : 26
                         y: 4 - height
                         transform: Scale { origin.x: width / 2; xScale: index ? -1 : 1 }
                     }
                 }
                 PixBox { anchors.fill: parent; anchors.topMargin: 5; anchors.bottomMargin: -5; radius: 22; u: 4; color: Qt.alpha(Cute.drop, 0.7) }
-                PixBox { anchors.fill: parent; radius: 22; u: 4; color: Cute.base }
+                PixBox { anchors.fill: parent; radius: 22; u: 4; color: Cute.base; line: o.kind === "quiet" ? card.ring : "transparent" }
+                readonly property color ring: Cute.dnd ? Cute.mauve : Cute.butter
+                // the bell pops in with a bounce
+                transform: Scale { origin.x: card.width / 2; origin.y: card.height / 2; xScale: card.pop; yScale: card.pop }
+                property real pop: 1
+                SequentialAnimation { id: popIn
+                    NumberAnimation { target: card; property: "pop"; from: 0.4; to: 1.18; duration: 160; easing.type: Easing.OutQuad }
+                    NumberAnimation { target: card; property: "pop"; to: 0.94; duration: 110; easing.type: Easing.InOutQuad }
+                    NumberAnimation { target: card; property: "pop"; to: 1; duration: 120; easing.type: Easing.OutQuad } }
+                function quietGo() { if (o.kind !== "quiet") return; popIn.restart(); ding.restart(); flyOut.restart(); }
+                Connections { target: o; function onKindChanged() { card.quietGo(); } function onOpenChanged() { if (o.open) card.quietGo(); } }
+                Connections { target: Cute; function onDndChanged() { Qt.callLater(card.quietGo); } }
+                // ring ring: the bell swings, smaller each time
+                SequentialAnimation { id: ding
+                    PauseAnimation { duration: 90 }
+                    NumberAnimation { target: bellIcon; property: "swing"; to: 24; duration: 90; easing.type: Easing.OutQuad }
+                    NumberAnimation { target: bellIcon; property: "swing"; to: -20; duration: 150; easing.type: Easing.InOutQuad }
+                    NumberAnimation { target: bellIcon; property: "swing"; to: 14; duration: 140; easing.type: Easing.InOutQuad }
+                    NumberAnimation { target: bellIcon; property: "swing"; to: -8; duration: 130; easing.type: Easing.InOutQuad }
+                    NumberAnimation { target: bellIcon; property: "swing"; to: 0; duration: 120; easing.type: Easing.OutQuad } }
+                // little things fly out: sparkles when letters come back, z's when it goes quiet
+                property real fly: 1
+                NumberAnimation { id: flyOut; target: card; property: "fly"; from: 0; to: 1; duration: 1100; easing.type: Easing.OutCubic }
+                Repeater {
+                    model: o.kind === "quiet" ? 3 : 0
+                    Item {
+                        required property int index
+                        readonly property real t: Math.max(0, Math.min(1, card.fly * 1.4 - index * 0.2))
+                        readonly property real dx: Cute.dnd ? 10 + index * 7 : [-26, 0, 26][index]
+                        x: card.width / 2 + dx * t - 6; y: card.height / 2 - 8 - t * (Cute.dnd ? 34 + index * 6 : 38 - Math.abs(index - 1) * 10)
+                        opacity: t > 0 && t < 1 ? Math.min(1, (1 - t) * 2.5) : 0
+                        z: -1
+                        Text { visible: Cute.dnd; text: "z"; color: Cute.mauve; font { family: Cute.font; pixelSize: 15 + index * 4 } }
+                        PixSprite { visible: !Cute.dnd; art: index === 1 ? "heart" : "sparkle"; c: 3; body: index === 1 ? Cute.pink : Cute.butter; accent: index === 1 ? Cute.accent : Cute.butter }
+                    }
+                }
                 Row {
                     id: row
                     anchors.centerIn: parent
                     spacing: 12
                     PixIcon {
-                        visible: o.kind === "volume" || o.kind === "mic"
+                        visible: o.kind === "volume" || o.kind === "mic" || o.kind === "quiet"
                         anchors.verticalCenter: parent.verticalCenter
-                        icon: o.kind === "mic" ? (card.off ? "󰍭" : "󰍬") : card.off || o.vol === 0 ? "󰝟" : "󰕾"
-                        size: 26; color: card.off ? Cute.overlay0 : Cute.text
+                        id: bellIcon
+                        property real swing: 0
+                        transform: Rotation { origin.x: bellIcon.width / 2; origin.y: 2; angle: o.kind === "quiet" ? bellIcon.swing : 0 }
+                        icon: o.kind === "quiet" ? (Cute.dnd ? "󰂛" : "󰂚") : o.kind === "mic" ? (card.off ? "󰍭" : "󰍬") : card.off || o.vol === 0 ? "󰝟" : "󰕾"
+                        size: 26; color: o.kind === "quiet" ? (Cute.dnd ? Cute.mauve : Cute.butter) : card.off ? Cute.overlay0 : Cute.text
                     }
-                    PixSprite { visible: !(o.kind === "volume" || o.kind === "mic"); anchors.verticalCenter: parent.verticalCenter; art: o.kind === "light" ? "sun" : o.kind === "showcase" ? "star" : "shift"; c: o.kind === "light" ? 2 : 3; accent: o.kind === "light" || o.kind === "showcase" && o.showing ? Cute.butter : o.caps ? Cute.accent : Cute.overlay0 }
+                    PixSprite { visible: !(o.kind === "volume" || o.kind === "mic" || o.kind === "quiet"); anchors.verticalCenter: parent.verticalCenter; art: o.kind === "light" ? "sun" : o.kind === "showcase" ? "star" : "shift"; c: o.kind === "light" ? 2 : 3; accent: o.kind === "light" || o.kind === "showcase" && o.showing ? Cute.butter : o.caps ? Cute.accent : Cute.overlay0 }
                     Item {
                         visible: card.bar
                         width: 20 * 10 - 2; height: 24; anchors.verticalCenter: parent.verticalCenter
@@ -129,6 +169,7 @@ Scope {
                         }
                     }
                     Text {
+                        visible: o.kind !== "quiet"                 // do-not-disturb: just the bell
                         anchors.verticalCenter: parent.verticalCenter
                         TextMetrics { id: wide; font { family: Cute.font; pixelSize: 18 } text: card.words }
                         width: card.bar ? 44 : wide.advanceWidth; horizontalAlignment: card.bar ? Text.AlignRight : Text.AlignLeft

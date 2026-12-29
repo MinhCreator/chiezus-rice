@@ -64,6 +64,7 @@ Scope {
             property var lv: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
             property bool live: false           // cava is talking
             property real bassAvg: 0
+            property real prevBass: 0
             property double lastHit: 0
             Process {
                 id: viz
@@ -73,11 +74,12 @@ Scope {
                 stdout: SplitParser {
                     onRead: line => {
                         let a = line.split(";"); if (a.length < 10) return;
-                        let v = []; for (let i = 0; i < 10; i++) v.push(Math.min(1, (Number(a[i]) || 0) / 100));
-                        w.lv = v; w.live = true;
-                        let bass = (v[0] + v[1]) / 2, now = Date.now();          // a beat: the bass jumps above its recent average
-                        if (bass > 0.35 && bass > w.bassAvg * 1.3 && now - w.lastHit > 200) { w.beat++; w.lastHit = now; }
-                        w.bassAvg = w.bassAvg * 0.92 + bass * 0.08;
+                        let raw = [], v = []; for (let i = 0; i < 10; i++) { raw.push(Math.min(1, (Number(a[i]) || 0) / 100)); v.push(Math.max(raw[i], w.lv[i] * 0.86)); }
+                        w.lv = v; w.live = true;                                    // shown levels: jump up at once, fall gently
+                        // a beat: the raw bass JUMPS (not "is high"), so it fires on the hit itself instead of after it
+                        let bass = (raw[0] + raw[1]) / 2, now = Date.now(), jump = bass - w.prevBass;
+                        if (jump > 0.1 && bass > 0.25 && bass > w.bassAvg * 1.1 && now - w.lastHit > 180) { w.beat++; w.lastHit = now; }
+                        w.prevBass = bass; w.bassAvg = w.bassAvg * 0.94 + bass * 0.06;
                     }
                 }
             }
@@ -108,11 +110,25 @@ Scope {
                         onPaint: { let g = getContext("2d"); g.clearRect(0, 0, 32, 32); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { if (Math.hypot(x - 3.5, y - 3.5) > 4) continue; g.fillStyle = (x + y + t) % 3 === 0 ? "#ffffff" : (x + y) % 2 ? "#cdb9f2" : "#8f7fb0"; g.fillRect(x * 4, y * 4, 4, 4); } }
                     }
                 },
-                Item {                                  // speaker, its cones push with the beat
-                    x: 30; y: 120; width: 64; height: 132
-                    PixBox { anchors.fill: parent; radius: 10; u: 4; color: Cute.shade; line: Qt.alpha(w.tint, 0.5) }
-                    Repeater { model: [[32, 40, 20], [32, 96, 26]]
-                        Rectangle { required property var modelData; readonly property int r: modelData[2] + (root.playing && w.beat % 2 ? 4 : 0); x: modelData[0] - r / 2; y: modelData[1] - r / 2; width: r; height: r; radius: 2; color: Cute.surface1; Rectangle { anchors.centerIn: parent; width: 8; height: 8; color: Cute.surface0 } } }
+                Item {                                  // speaker: the big cone thumps on every beat, the small one fizzes with the highs
+                    id: spk
+                    x: 30; y: 120 + Math.round(kick * 2) * 2; width: 64; height: 132
+                    property real kick: 0
+                    Connections { target: w; function onBeatChanged() { if (root.playing) { thump.stop(); spk.kick = 1; thump.start(); } } }
+                    NumberAnimation { id: thump; target: spk; property: "kick"; to: 0; duration: 220; easing.type: Easing.OutQuad }
+                    readonly property real lows: w.live ? (w.lv[0] + w.lv[1]) / 2 : 0
+                    readonly property real highs: w.live ? (w.lv[6] + w.lv[7] + w.lv[8] + w.lv[9]) / 4 : 0
+                    PixBox { anchors.fill: parent; radius: 10; u: 4; color: Cute.shade; line: Qt.alpha(w.tint, 0.5 + spk.kick * 0.5) }
+                    Repeater { model: [[32, 40, 20, 0], [32, 96, 26, 1]]
+                        Rectangle {
+                            required property var modelData
+                            readonly property real push: !root.playing ? 0 : modelData[3] ? Math.max(spk.kick, spk.lows * 0.6) * 8 : (w.live ? spk.highs * 6 : spk.kick * 4)
+                            readonly property int r: modelData[2] + Math.round(push / 2) * 2
+                            x: modelData[0] - r / 2; y: modelData[1] - r / 2; width: r; height: r; radius: 2
+                            color: Qt.tint(Cute.surface1, Qt.alpha(w.tint, push / 16))
+                            Rectangle { anchors.centerIn: parent; width: 8 + Math.round(parent.push / 4) * 2; height: width; color: Cute.surface0 }
+                            Rectangle { visible: parent.modelData[3] && spk.kick > 0.4; anchors.centerIn: parent; width: parent.r + 8; height: width; color: "transparent"; border { width: 2; color: Qt.alpha(w.tint, spk.kick * 0.7) } }
+                        } }
                 },
                 PixBox { x: 98; y: 62; width: 280; height: 210; radius: 14; u: 6; color: Cute.isLight ? "#ffb3cf" : "#ff9fbd"; line: Cute.isLight ? Cute.crust : "#3a1f2b" },        // turntable deck
                 Item { x: 344; y: 80                                                                   // tone arm

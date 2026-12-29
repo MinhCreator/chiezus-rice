@@ -50,7 +50,27 @@ Scope {
     property var rooms: ({})                // id -> number of windows
     property var secret: ({})               // special workspace -> number of windows
     property string secretOpen: ""
-    property var shout: ({})                // windows that want attention
+    property var shout: ({})                // workspace name ("3", "special:z") -> true while a window there wants attention
+    Process {                               // an app asked for attention: find its workspace
+        id: who
+        property string addr: ""
+        command: ["hyprctl", "-j", "clients"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let cs; try { cs = JSON.parse(text); } catch (e) { return; }
+                let c = cs.find(x => x.address === "0x" + who.addr || x.address === who.addr); if (!c) return;
+                let n = String(c.workspace.name);
+                if (n === String(bar.here) || n === "special:" + bar.secretOpen) return;      // you're already looking at it
+                let o = Object.assign({}, bar.shout); o[n] = true; bar.shout = o;
+            }
+        }
+    }
+    function calm(n) { if (bar.shout[n]) { let o = Object.assign({}, bar.shout); delete o[n]; bar.shout = o; } }
+    onHereChanged: calm(String(here))
+    onSecretOpenChanged: if (secretOpen) calm("special:" + secretOpen)
+    // a slow tick for the little idle animations (ghosts float, weather moves); only while the bar shows
+    property int tick: 0
+    Timer { running: bar.on; repeat: true; interval: 350; onTriggered: bar.tick = (bar.tick + 1) % 1200 }
     // only workspaces with windows, plus the one you're on (as text, so the dots aren't rebuilt when nothing changed)
     readonly property string mineKey: Object.keys(rooms).map(Number).filter(k => rooms[k] > 0 && k !== here).concat([here]).sort((a, b) => a - b).join()
     readonly property var mine: mineKey.split(",").map(Number)
@@ -89,6 +109,8 @@ Scope {
         enabled: bar.on
         function onRawEvent(e) {
             if (e.name === "workspacev2") { let n = Number(e.data.split(",")[1]); if (n > 0) bar.here = n; }     // at once, the rest a moment later
+            if (e.name === "urgent") { who.addr = e.data; if (!who.running) who.running = true; }
+            if (e.name === "closewindow" && Object.keys(bar.shout).length) bar.shout = ({});     // simplest: a window left, start fresh
             if (e.name === "activespecial") bar.secretOpen = e.data.split(",")[0].replace("special:", "");
             if (/^(workspacev2|openwindow|closewindow|movewindowv2|activespecial|focusedmon|createworkspacev2|destroyworkspacev2|configreloaded)$/.test(e.name)) soon.restart();
         }
@@ -127,15 +149,79 @@ Scope {
     property bool song: false               // stays for a minute after pausing
     onPlayingChanged: if (playing) { song = true; hush.stop(); } else hush.restart()
     Timer { id: hush; interval: 60000; onTriggered: bar.song = false }
+    // the tiny equalizer by the song: cava, 4 bars, 30 times a second, only while music plays and the song shows
+    // something happened (a new song, the bell toggled): the window opens up for a few seconds
+    property bool flash: flashT.running
+    Timer { id: flashT; interval: 4000 }
+    readonly property string track: player ? player.trackTitle || "" : ""
+    onTrackChanged: if (track && playing) flashT.restart()
+    onRingChanged: if (ring) flashT.restart()
+    // bar skins (setting barSkin): who runs along the workspaces, what they eat, what hidden workspaces look like
+    readonly property var skin: ({
+        pac:   { run: ["pac0", "pac1"], food: "", hide: "boo", body: Cute.accent, accent: Cute.accent },
+        kitty: { run: ["kit0", "kit1"], food: "fish", foodBody: "#9fc4ff", hide: "yarn", body: "#f6c08f", accent: Cute.pink },
+        bunny: { run: ["bun0", "bun1"], food: "carrot", foodBody: Cute.mint, foodAccent: "#ffb38a", hide: "shroom", body: "#fff6fa", accent: Cute.pink }
+    })[Cute.pref("barSkin")] ?? ({ run: ["pac0", "pac1"], food: "", hide: "boo", body: Cute.accent, accent: Cute.accent })
+    readonly property int eqBars: Math.max(2, Math.min(24, Cute.pref("barEqBars") || 4))      // how many little bars (setting barEqBars)
+    property var eq: []
+    property bool eqLive: false
+    Process {
+        id: eqv
+        running: bar.on && bar.playing && bar.song && !!bar.player && Cute.pref("barSong")
+        // cava-bar.conf with its "bars" set to the chosen number (a copy in the runtime folder)
+        command: ["sh", "-c", "c=${XDG_RUNTIME_DIR:-/tmp}/cava-bar-$1.conf; sed \"s/^bars = .*/bars = $1/\" \"$2\" > \"$c\" && exec cava -p \"$c\"", "sh", String(bar.eqBars), Quickshell.env("HOME") + "/.config/quickshell/overview/cava-bar.conf"]
+        onCommandChanged: if (running) { running = false; Qt.callLater(() => eqv.running = Qt.binding(() => bar.on && bar.playing && bar.song && !!bar.player && Cute.pref("barSong"))); }     // new number: start again
+        onRunningChanged: if (!running) { bar.eqLive = false; bar.eq = []; }
+        stdout: SplitParser { onRead: line => { let a = line.split(";"); if (a.length < bar.eqBars) return; let v = []; for (let i = 0; i < bar.eqBars; i++) v.push(Math.min(1, (Number(a[i]) || 0) / 100)); bar.eq = v; bar.eqLive = true; } }
+    }
 
     // a group of things on the bar
     component Pill: PixBox {
         default property alias kids: r.data
         property alias gap: r.spacing
         property real pad: 8
-        width: r.width + pad * 2; height: 33; radius: 15; u: 3
+        // a little pixel window like the panels: stepped corners, an outline, a shine on top, a hard shadow under
+        id: pl
+        width: Math.max(0, r.width + pad * 2 - lead); height: 32; radius: 8; u: 2
         color: Cute.isLight ? Qt.alpha(Cute.mantle, 0.97) : Qt.alpha(Cute.base, 0.95)      // light: clearly pink, not white
-        Row { id: r; x: parent.pad; height: parent.height; spacing: 6 }
+        property color edge: Cute.mauve         // each window has its own candy outline
+        property bool ears: false               // the window wears cat ears, like the panels
+        property bool plain: false              // no outline
+        property string earStyle: Cute.pref("barEarStyle") || "cat"
+        property real earL: 5
+        property real earR: width - 15
+        line: plain ? "transparent" : Cute.isLight ? Qt.alpha(Qt.darker(edge, 1.2), 0.5) : Qt.alpha(edge, 0.4)      // soft: a hint of candy, the wallpaper stays the star
+        PixBox { z: -1; y: 3; width: pl.width; height: pl.height; radius: pl.radius; u: pl.u; color: Cute.isLight ? Qt.alpha(Cute.accent, 0.28) : Qt.alpha(Cute.crust, 0.75) }
+        Rectangle { x: 9; y: 3; width: pl.width - 18; height: 2; color: Qt.alpha("#ffffff", Cute.isLight ? 0.7 : 0.1) }
+        property real lead: 0                   // the parts bring their own gap in front; take the first one back
+        Row { id: r; x: parent.pad - parent.lead; height: parent.height; spacing: 6 }
+        readonly property bool empty: r.width < 1
+        // the whole box counts as "under the mouse" (padding too), and it waits a moment before closing, so it doesn't flicker
+        // "under the mouse": the bar window works it out (so it reaches the very top edge), it waits a moment before closing
+        property bool hot: false
+        onHotChanged: if (hot) bye.stop(); else bye.restart()
+        Timer { id: bye; interval: 350 }
+        readonly property bool hovered: hot || bye.running
+        Repeater {
+            model: pl.ears ? [pl.earL, pl.earR] : []
+            Item {                              // a little pixel ear (setting barEarStyle): cat = stepped triangle, bunny = tall and narrow, bear = round
+                required property int modelData
+                x: modelData; y: -7; width: 10; height: 10
+                // cat
+                Rectangle { visible: pl.earStyle === "cat"; x: 4; y: 0; width: 2; height: 2; color: pl.line }
+                Rectangle { visible: pl.earStyle === "cat"; x: 2; y: 2; width: 6; height: 3; color: pl.line }
+                Rectangle { visible: pl.earStyle === "cat"; x: 0; y: 5; width: 10; height: 5; color: pl.line }
+                Rectangle { visible: pl.earStyle === "cat"; x: 4; y: 4; width: 2; height: 4; color: Cute.pink }
+                // bunny
+                Rectangle { visible: pl.earStyle === "bunny"; x: 3; y: 0; width: 4; height: 10; color: pl.line }
+                Rectangle { visible: pl.earStyle === "bunny"; x: 2; y: 2; width: 6; height: 8; color: pl.line }
+                Rectangle { visible: pl.earStyle === "bunny"; x: 4; y: 2; width: 2; height: 6; color: Cute.pink }
+                // bear
+                Rectangle { visible: pl.earStyle === "bear"; x: 2; y: 2; width: 6; height: 8; color: pl.line }
+                Rectangle { visible: pl.earStyle === "bear"; x: 0; y: 4; width: 10; height: 6; color: pl.line }
+                Rectangle { visible: pl.earStyle === "bear"; x: 3; y: 5; width: 4; height: 3; color: Cute.pink }
+            }
+        }
     }
     component Words: Text { color: Cute.text; textFormat: Text.PlainText; font { family: Cute.font; pixelSize: 15 } }
 
@@ -179,207 +265,338 @@ Scope {
         PanelWindow {
             id: win
             required property var modelData
+            // where each part of the bar lives: left / middle / right (setting: barPlace)
+            readonly property var where: Object.assign({ ws: "middle", sky: "middle", song: "middle", bell: "middle", tray: "middle", bat: "middle" }, Cute.pref("barPlace") || {})
+            // the order of the pieces (setting: barOrder); each window has 6 spots in a row, a piece takes the spot of its place in the order
+            readonly property var order: { let all = ["ws", "sky", "song", "bat", "bell", "tray"]; let o = (Cute.pref("barOrder") || []).filter(k => all.includes(k)); for (let k of all) if (!o.includes(k)) o.push(k); return o; }
+            function spots(side) { return side === "left" ? [hL_ws, hL_sky, hL_song, hL_bell, hL_tray, hL_bat] : side === "right" ? [hR_ws, hR_sky, hR_song, hR_bell, hR_tray, hR_bat] : [hM_ws, hM_sky, hM_song, hM_bell, hM_tray, hM_bat]; }
+            function slot(k) { let s = where[k]; if (s === "off") return null; return spots(s)[order.indexOf(k)]; }
+            // which box is the mouse over? only left-right matters, so the very top edge of the screen counts too
+            function hovAt(p) { if (!near.hovered || !p) return false; let x = near.point.position.x; return x >= p.x - 4 && x <= p.x + p.width + 4; }
+            function opened(k) { let s = where[k]; let h = s === "left" ? pL.hovered : s === "right" ? pR.hovered : pM.hovered; return h || ((k === "song" || k === "bell") && bar.flash) || (k === "song" && bar.peek === "music"); }
+            // the clock shows while the mouse is anywhere over the weather's box (up to the very top edge of the screen)
+            function hotAt(k) { let s = where[k]; return s === "left" ? pL.hot : s === "right" ? pR.hot : pM.hot; }      // the mouse is over the box this piece lives in (to the very top edge)
+            readonly property bool over: hotAt("sky") || mm.containsMouse || bar.peek === "clock" || Cute.pref("barClock") === "always"
+            readonly property color edge: ({ mint: Cute.mint, pink: Cute.accent, butter: Cute.butter, lilac: Cute.mauve, peach: Cute.peach })[Cute.pref("barEdge")] ?? Cute.mint
+            readonly property bool plain: Cute.pref("barEdge") === "none"
             readonly property bool up: !bar.autohide || near.hovered || bar.ring || menu.item !== null || linger.running
             screen: modelData
             WlrLayershell.namespace: "cute-bar"
             WlrLayershell.layer: WlrLayer.Top
-            exclusiveZone: bar.autohide ? 0 : 37
+            exclusiveZone: bar.autohide ? 0 : 40
             color: "transparent"
             anchors { top: true; left: true; right: true }
-            implicitHeight: 37
+            implicitHeight: 42          // 3px of headroom on top for the weather window's cat ears
             // only the pills catch the mouse (and the top edge while hidden), so the focus bunny stays clickable
             mask: Region {
-                Region { x: 0; y: 0; width: bar.autohide ? win.width : 0; height: win.up ? 37 : 2 }
-                Region { x: left.x; y: 0; width: left.width; height: win.up ? 37 : 0 }
-                Region { x: mid.x; y: 0; width: mid.width; height: win.up ? 37 : 0 }
-                Region { x: right.x; y: 0; width: right.width; height: win.up ? 37 : 0 }
-                Region { x: pet.x; y: 0; width: pet.width; height: win.up ? 37 : 0 }
+                Region { x: 0; y: 0; width: bar.autohide ? win.width : 0; height: win.up ? 42 : 2 }
+                Region { x: pL.x; y: 0; width: pL.empty ? 0 : pL.width; height: win.up ? 42 : 0 }
+                Region { x: pM.x; y: 0; width: pM.empty ? 0 : pM.width; height: win.up ? 42 : 0 }
+                Region { x: pR.x; y: 0; width: pR.empty ? 0 : pR.width; height: win.up ? 42 : 0 }
             }
-            HoverHandler { id: near; onHoveredChanged: if (!hovered) linger.restart() }     // on the window itself: the bar moves away, the top edge doesn't
+            HoverHandler { id: near; onHoveredChanged: if (!hovered) linger.restart() }
             Timer { id: linger; interval: 900 }
             LazyLoader { id: menu; property var entry: null; property real at: 0; active: entry !== null; CuteTrayMenu { entry: menu.entry; at: menu.at; barWindow: win; onGone: menu.entry = null } }
 
             Item {
                 id: all
                 width: parent.width; height: 37
-                y: win.up ? 0 : -37
+                y: win.up ? 3 : -40
                 Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-                Row {
-                    id: left
-                    x: 32; y: 4; spacing: 8
-                    Pill {
-                        gap: 0
-                        Item {                              // the maze
-                            id: maze
-                            readonly property int step: 20
-                            width: bar.mine.length * step; height: 33
-                            Repeater {
-                                model: bar.mine
-                                Item {
-                                    id: dot
-                                    required property int index
-                                    required property int modelData
-                                    readonly property int n: modelData
-                                    readonly property bool full: (bar.rooms[n] ?? 0) > 0
-                                    x: index * maze.step; width: maze.step; height: 33
-                                    PixBox {
-                                        anchors.centerIn: parent
-                                        visible: Math.abs(pac.x + 9 - (dot.x + 10)) > 11      // eaten while Pac-Man is on it
-                                        width: dot.full ? 10 : 4; height: width; u: 2; radius: dot.full ? 4 : 0
-                                        color: dm.containsMouse ? Cute.text : dot.full ? Cute.butter : Cute.overlay0
-                                    }
-                                    MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.go(dot.n) }
-                                }
-                            }
-                            PixSprite {
-                                id: pac
-                                property int bite: 0
-                                property int face: 1
-                                readonly property real goal: bar.mine.indexOf(bar.here) * maze.step + 1
-                                art: run.running && bite % 2 ? "pac1" : "pac0"; c: 2; accent: Cute.accent
-                                anchors.verticalCenter: parent.verticalCenter
-                                transform: Scale { origin.x: 9; xScale: pac.face }
-                                Component.onCompleted: x = goal
-                                onGoalChanged: { if (goal !== x) face = goal > x ? 1 : -1; run.stop(); run.from = x; run.to = goal; run.duration = Math.min(420, 130 + Math.abs(goal - x) * 4); run.start(); }
-                                NumberAnimation { id: run; target: pac; property: "x"; onFinished: pac.face = 1 }
-                                Timer { interval: 70; repeat: true; running: run.running; onTriggered: pac.bite++ }
-                            }
-                            MouseArea {                     // scrolling walks through the workspaces
-                                property int sum: 0
-                                anchors.fill: parent; acceptedButtons: Qt.NoButton
-                                onWheel: e => { sum += e.angleDelta.y; if (Math.abs(sum) >= 120) { let n = bar.mine[bar.mine.indexOf(bar.here) + (sum > 0 ? -1 : 1)]; sum = 0; if (n) bar.go(n); } }
-                            }
-                        }
-                        Repeater {                          // ghosts: hidden workspaces that have windows
-                            model: [["z", Cute.mint], ["a", Cute.mauve], ["x", Cute.peach]]
+                            Pill {                                          // the left window: shows only when something lives in it
+                    id: pL
+                    hot: win.hovAt(pL)
+                    opacity: empty ? 0 : 1; lead: 10
+                    x: 32
+                    y: 4; pad: 10; gap: 0
+                    edge: win.edge; plain: win.plain
+                    ears: Cute.pref("barEars") && win.where.sky === "left"
+                    readonly property Item skyH: win.spots("left")[win.order.indexOf("sky")]
+                    earL: pad - lead + skyH.x + skyH.leftPadding - 6; earR: pad - lead + skyH.x + skyH.width - 4      // the ears sit over the weather
+                    Row { id: hL_ws; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hL_sky; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hL_song; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hL_bell; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hL_tray; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hL_bat; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                }
+                Pill {                                          // the middle window: shows only when something lives in it
+                    id: pM
+                    hot: win.hovAt(pM)
+                    opacity: empty ? 0 : 1; lead: 10
+                    x: Math.round((parent.width - width) / 2)
+                    y: 4; pad: 10; gap: 0
+                    edge: win.edge; plain: win.plain
+                    ears: Cute.pref("barEars") && win.where.sky === "middle"
+                    readonly property Item skyH: win.spots("middle")[win.order.indexOf("sky")]
+                    earL: pad - lead + skyH.x + skyH.leftPadding - 6; earR: pad - lead + skyH.x + skyH.width - 4      // the ears sit over the weather
+                    Row { id: hM_ws; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hM_sky; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hM_song; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hM_bell; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hM_tray; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hM_bat; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                }
+                Pill {                                          // the right window: shows only when something lives in it
+                    id: pR
+                    hot: win.hovAt(pR)
+                    opacity: empty ? 0 : 1; lead: 10
+                    x: parent.width - width - 32
+                    y: 4; pad: 10; gap: 0
+                    edge: win.edge; plain: win.plain
+                    ears: Cute.pref("barEars") && win.where.sky === "right"
+                    readonly property Item skyH: win.spots("right")[win.order.indexOf("sky")]
+                    earL: pad - lead + skyH.x + skyH.leftPadding - 6; earR: pad - lead + skyH.x + skyH.width - 4      // the ears sit over the weather
+                    Row { id: hR_ws; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hR_sky; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hR_song; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hR_bell; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hR_tray; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                    Row { id: hR_bat; height: 33; leftPadding: Array.from(children).some(c => c.width > 0.5) ? 10 : 0 }
+                }
+                Row {                                   // workspaces
+                    parent: win.slot("ws")
+                        spacing: 0
+                    Item {                              // the maze
+                        id: maze
+                        readonly property int step: 20
+                        width: bar.mine.length * step; height: 33
+                        Repeater {
+                            model: bar.mine
                             Item {
-                                id: g
-                                required property var modelData
-                                readonly property bool out: bar.secretOpen === modelData[0]
-                                visible: out || (bar.secret[modelData[0]] ?? 0) > 0
-                                width: 26; height: 33
-                                PixSprite { art: "boo"; c: 2; body: g.modelData[1]; opacity: g.out || gm.containsMouse ? 1 : Cute.isLight ? 0.85 : 0.6; x: 6; y: g.out ? 5 : 8; transform: Hop { press: gm.pressed; high: 3 } }
-                                Rectangle { visible: g.out; x: 12; y: 26; width: 6; height: 2; color: g.modelData[1] }
-                                MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.peekaboo(g.modelData[0]) }
-                            }
-                        }
-                    }
-                    Pill {
-                        id: tune
-                        visible: bar.song && !!bar.player && Cute.pref("barSong")
-                        pad: 10
-                        Item {
-                            width: 14; height: 33
-                            PixSprite { id: nt; property int k: 0; art: "note"; c: 2; accent: bar.playing ? Cute.accent : Cute.overlay0; y: 9 - (bar.playing ? k * 2 : 0) }
-                            Timer { interval: 500; repeat: true; running: bar.playing && tune.visible; onTriggered: nt.k = 1 - nt.k }
-                        }
-                        Words {
-                            id: title
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, 190); elide: Text.ElideRight
-                            text: bar.player ? bar.player.trackTitle || bar.player.identity || "" : ""
-                            color: bar.playing ? Cute.text : Cute.overlay0
-                            MouseArea {
-                                anchors { fill: parent; margins: -9; leftMargin: -30 }
-                                cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                onClicked: e => { if (e.button === Qt.RightButton) bar.player.togglePlaying(); else Panels.toggle("music"); }
-                            }
-                        }
-                        Item {                              // buttons slide out under the mouse
-                            width: th.hovered || bar.peek === "music" ? keys.width : 0; height: 33; clip: true
-                            Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                            Row {
-                                id: keys
-                                anchors.verticalCenter: parent.verticalCenter
-                                CuteIcon { size: 27; icon: "󰒮"; usable: !!bar.player && bar.player.canGoPrevious; onTapped: bar.player.previous() }
-                                CuteIcon { size: 27; icon: bar.playing ? "󰏤" : "󰐊"; onTapped: bar.player.togglePlaying() }
-                                CuteIcon { size: 27; icon: "󰒭"; usable: !!bar.player && bar.player.canGoNext; onTapped: bar.player.next() }
-                            }
-                        }
-                        HoverHandler { id: th }
-                    }
-                }
-
-                Pill {                                      // the weather; under the mouse it turns into the clock
-                    id: mid
-                    readonly property bool over: mm.containsMouse || bar.peek === "clock" || Cute.pref("barClock") === "always"
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 4
-                    Item {
-                        width: mid.over ? time.width + 6 : pic.width; height: 33; clip: true
-                        Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                        PixSprite { id: pic; visible: !mid.over; anchors.centerIn: parent; art: bar.sky; c: bar.sky === "moon" ? 3 : 2; body: Cute.mauve; accent: Cute.butter }
-                        Words {                             // ticks only while you can see it; fixed width, so the pill doesn't wobble
-                            id: time
-                            visible: mid.over
-                            anchors.centerIn: parent
-                            SystemClock { id: ticks; precision: SystemClock.Seconds; enabled: mid.over }
-                            TextMetrics { id: wide; font { family: Cute.font; pixelSize: 15 } text: Cute.pref("barSeconds") ? "00:00:00" : "00:00" }
-                            width: Math.ceil(wide.advanceWidth) + 1
-                            text: Qt.formatDateTime(ticks.date, Cute.pref("barSeconds") ? "HH:mm:ss" : "HH:mm")
-                        }
-                    }
-                }
-                MouseArea { id: mm; x: mid.x; width: mid.width; height: 37; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Panels.toggle("calendar") }
-
-                Pill {                                      // Mochi's little room
-                    id: pet
-                    anchors { right: right.left; rightMargin: 8 }
-                    y: 4
-                    Item {
-                        id: den
-                        width: 74; height: 33; clip: true
-                        readonly property string mood: bar.petMood
-                        property real at: 17                // where she stands
-                        property int dir: 1
-                        property bool step: false
-                        property bool hop: false
-                        Timer {                             // her legs and her walk
-                            running: win.up; repeat: true
-                            interval: den.mood === "run" ? 200 : den.mood === "worry" ? 90 : den.mood === "stroll" ? 420 : 1200
-                            onTriggered: {
-                                if (den.mood === "nap") { den.step = false; return; }
-                                if (den.mood === "worry") { den.at = 17 + (den.step ? 1 : -1); den.step = !den.step; return; }
-                                if (den.mood === "stroll" && Math.random() < 0.55) return;          // she stops to look around
-                                den.step = !den.step;
-                                den.at += den.dir * (den.mood === "run" ? 4 : 2);
-                                if (den.at > den.width - capy.width) { den.at = den.width - capy.width; den.dir = -1; }
-                                if (den.at < 0) { den.at = 0; den.dir = 1; }
-                                if (den.mood === "stroll" && Math.random() < 0.08) den.dir = -den.dir;
+                                id: dot
+                                required property int index
+                                required property int modelData
+                                readonly property int n: modelData
+                                readonly property bool full: (bar.rooms[n] ?? 0) > 0
+                                readonly property bool calls: !!bar.shout[String(n)]       // a window here wants you: it hops and goes pink
+                                x: index * maze.step; width: maze.step; height: 33
+                                PixBox {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    y: (parent.height - height) / 2 - (dot.calls && bar.tick % 2 ? 4 : 0)
+                                    visible: Math.abs(pac.x + 9 - (dot.x + 10)) > 11      // eaten while Pac-Man is on it
+                                    width: dot.full ? 10 : 4; height: width; u: 2; radius: dot.full ? 4 : 0
+                                    color: dm.containsMouse ? Cute.text : dot.calls ? Cute.accent : dot.full ? Cute.butter : Cute.overlay0
+                                    opacity: dot.full && bar.skin.food && !dot.calls ? 0 : 1      // the skin's snack is drawn instead
+                                }
+                                PixSprite {                     // the snack (fish, carrot...) on a workspace with windows
+                                    visible: dot.full && !!bar.skin.food && !dot.calls && Math.abs(pac.x + 9 - (dot.x + 10)) > 11
+                                    anchors.centerIn: parent
+                                    art: bar.skin.food || "star"; c: 2; body: bar.skin.foodBody ?? Cute.butter; accent: bar.skin.foodAccent ?? Cute.accent
+                                    opacity: dm.containsMouse ? 0.7 : 1
+                                }
+                                Text { visible: dot.calls; anchors.horizontalCenter: parent.horizontalCenter; y: -1; text: "!"; color: Cute.accent; font { family: Cute.font; pixelSize: 11; bold: true } }
+                                MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.go(dot.n) }
                             }
                         }
                         PixSprite {
-                            id: capy
-                            art: den.step ? "capyb" : "capy"; c: 2
-                            body: "#f6c08f"; accent: Cute.pink
-                            x: den.at; y: 33 - height - 3 - (den.hop ? 5 : 0) - (den.mood === "run" && den.step ? 1 : 0)
-                            alive: win.up && den.mood !== "nap"
-                            mood: den.mood === "nap" ? "sleepy" : den.hop ? "happy" : "awake"
-                            transform: Scale { origin.x: capy.width / 2; xScale: den.dir }
+                            id: pac
+                            property int bite: 0
+                            property int face: 1
+                            readonly property real goal: bar.mine.indexOf(bar.here) * maze.step + 1
+                            art: run.running && bite % 2 ? bar.skin.run[1] : bar.skin.run[0]; c: 2; body: bar.skin.body; accent: bar.skin.accent
+                            anchors.verticalCenter: parent.verticalCenter
+                            transform: Scale { origin.x: 9; xScale: pac.face }
+                            Component.onCompleted: x = goal
+                            onGoalChanged: { if (goal !== x) face = goal > x ? 1 : -1; run.stop(); run.from = x; run.to = goal; run.duration = Math.min(420, 130 + Math.abs(goal - x) * 4); run.start(); }
+                            NumberAnimation { id: run; target: pac; property: "x"; onFinished: pac.face = 1 }
+                            Timer { interval: 70; repeat: true; running: run.running; onTriggered: pac.bite++ }
                         }
-                        Text {                              // z's while she naps, a sweat drop when the battery is low
-                            visible: den.mood === "nap" || den.mood === "worry"
-                            x: den.mood === "nap" ? capy.x + capy.width - 6 + (zz.up ? 2 : 0) : capy.x + (den.dir > 0 ? capy.width - 4 : -4)
-                            y: den.mood === "nap" ? (zz.up ? 0 : 3) : 2
-                            text: den.mood === "nap" ? "z" : "!"
-                            color: den.mood === "nap" ? Cute.mauve : Cute.accent
-                            font { family: Cute.font; pixelSize: 12 }
-                            Timer { id: zz; property bool up: false; running: win.up && den.mood === "nap"; repeat: true; interval: 900; onTriggered: up = !up }
+                        MouseArea {                     // scrolling walks through the workspaces
+                            property int sum: 0
+                            anchors.fill: parent; acceptedButtons: Qt.NoButton
+                            onWheel: e => { sum += e.angleDelta.y; if (Math.abs(sum) >= 120) { let n = bar.mine[bar.mine.indexOf(bar.here) + (sum > 0 ? -1 : 1)]; sum = 0; if (n) bar.go(n); } }
                         }
-                        Rectangle { visible: den.mood === "worry"; x: capy.x + (den.dir > 0 ? capy.width - 10 : 8); y: 7 + (den.step ? 1 : 0); width: 2; height: 3; color: "#9fd4ff" }
-                        MouseArea {
-                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: { den.hop = true; hopBack.restart(); Cute.sfx("tap"); }
+                    }
+                    Item {                              // ghosts slide out with the rest
+                        readonly property bool want: Cute.pref("barGhosts") === "always" || Object.keys(bar.shout).some(k => k.startsWith("special:")) || (Cute.pref("barGhosts") !== "off" && (win.opened("ws") || bar.secretOpen !== ""))
+                        width: want ? gRow.implicitWidth : 0; height: 33; clip: true
+                        Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Row { id: gRow
+                            Repeater {                          // ghosts: hidden workspaces that have windows
+                                model: [["z", Cute.mint], ["a", Cute.mauve], ["x", Cute.peach]]
+                                Item {
+                                    id: g
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool out: bar.secretOpen === modelData[0]
+                                    readonly property bool calls: !!bar.shout["special:" + modelData[0]]
+                                    visible: out || (bar.secret[modelData[0]] ?? 0) > 0
+                                    width: 26; height: 33
+                                    property int jig: 0                 // wants attention: a quick side-to-side shiver
+                                    Timer { running: g.calls && g.visible; repeat: true; interval: 110; onTriggered: g.jig = g.jig === 2 ? -2 : 2; onRunningChanged: g.jig = 0 }
+                                    Rectangle { visible: g.calls; x: 4; y: 4; width: 22; height: 24; radius: 6; color: Qt.alpha(g.modelData[1], bar.tick % 2 ? 0.35 : 0.15) }
+                                    PixSprite { art: bar.skin.hide; c: 2; body: g.calls ? Qt.lighter(g.modelData[1], 1.15) : g.modelData[1]; opacity: g.out || g.calls || gm.containsMouse ? 1 : Cute.isLight ? 0.85 : 0.6
+                                        x: 6 + g.jig; y: (g.out ? 5 : 8) - ((bar.tick + g.index) % 4 < 2 ? 1 : 0)      // a lazy float, each ghost on its own beat
+                                        transform: Hop { press: gm.pressed; high: 3 } }
+                                    Rectangle { visible: g.out; x: 12; y: 26; width: 6; height: 2; color: g.modelData[1] }
+                                    MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bar.peekaboo(g.modelData[0]) }
+                                }
+                            }
                         }
-                        Timer { id: hopBack; interval: 600; onTriggered: den.hop = false }
                     }
                 }
-
-                Pill {
-                    id: right
-                    anchors { right: parent.right; rightMargin: 32 }
-                    y: 4
+                Item {                                      // the weather (the clock under the mouse)
+                    id: sky
+                    parent: win.slot("sky")
+                    // the look (setting barSkyStyle): "pic", "both" (picture + temperature), "temp"
+                    readonly property string look: Cute.pref("barSkyStyle") || "pic"
+                    readonly property bool showPic: look !== "temp"
+                    readonly property bool showTemp: look !== "pic" && !!bar.wx && bar.wx.current_temp !== undefined
+                    width: win.over ? time.width + 6 : (showPic || !showTemp ? pic.width : 0) + (showTemp ? deg.implicitWidth + (showPic ? 2 : 8) : 0); height: 33; clip: true
+                    Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                    Item {                              // the weather picture, moving a little: rain falls, snow drifts, clouds sway, the sun and moon twinkle
+                        id: pic
+                        visible: !win.over && (sky.showPic || !sky.showTemp)
+                        readonly property bool wet: bar.sky === "rain" || bar.sky === "snow" || bar.sky === "storm"
+                        readonly property int f: bar.tick
+                        width: 30; height: 33
+                        anchors.verticalCenter: parent.verticalCenter
+                        // sun / moon / cloud: the whole picture (the cloud sways)
+                        PixSprite { visible: !pic.wet; art: bar.sky; c: bar.sky === "moon" ? 3 : 2; body: Cute.mauve; accent: Cute.butter
+                            x: Math.round((pic.width - width) / 2) + (bar.sky === "cloud" ? (pic.f % 6 < 3 ? -1 : 1) : 0); y: Math.round((33 - height) / 2) }
+                        // rain / snow / storm: only the cloud part of the picture, the rest is drawn moving below
+                        Item { visible: pic.wet; x: 2; y: 4; width: 26; height: 12; clip: true
+                            PixSprite { art: bar.sky; c: 2; body: Cute.mauve; accent: Cute.butter } }
+                        Item { visible: bar.sky === "storm"; x: 2; y: 16; width: 26; height: 12; clip: true            // the bolt flashes now and then
+                            opacity: pic.f % 9 === 0 || pic.f % 9 === 2 ? 1 : 0.35
+                            PixSprite { y: -12; art: "storm"; c: 2; body: Cute.mauve; accent: Cute.butter } }
+                        Repeater {                      // raindrops / snowflakes
+                            model: bar.sky === "rain" ? 5 : bar.sky === "snow" ? 4 : bar.sky === "storm" ? 3 : 0
+                            Rectangle {
+                                required property int index
+                                readonly property bool flake: bar.sky === "snow"
+                                readonly property int fall: ((pic.f * (flake ? 1 : 3)) + index * 5) % 11
+                                x: [6, 14, 22, 10, 18][index] + (flake ? ((pic.f + index) % 4 < 2 ? 0 : 2) : 0) + (bar.sky === "storm" && index === 1 ? 8 : 0)
+                                y: 17 + fall; width: 2; height: flake ? 2 : 4
+                                color: flake ? (Cute.isLight ? Cute.mauve : "#ffffff") : "#9fc4ff"
+                                opacity: fall > 8 ? 0.4 : 1
+                            }
+                        }
+                        Repeater {                      // twinkles round the sun and the moon
+                            model: bar.sky === "sun" || bar.sky === "moon" ? [[1, 3], [27, 5], [2, 27], [26, 26]] : []
+                            Rectangle { required property var modelData; required property int index
+                                visible: (pic.f + index * 3) % 8 < 2
+                                x: modelData[0]; y: modelData[1]; width: 2; height: 2; color: bar.sky === "moon" ? Cute.butter : "#ffffff" }
+                        }
+                    }
+                    Words {                             // the temperature
+                        id: deg
+                        visible: !win.over && sky.showTemp
+                        x: sky.showPic ? 30 : 4; anchors.verticalCenter: parent.verticalCenter
+                        text: bar.wx ? Math.round(Number(bar.wx.current_temp)) + "°" : ""
+                    }
+                    Words {                             // ticks only while you can see it; fixed width, so the pill doesn't wobble
+                        id: time
+                        visible: win.over
+                        anchors.centerIn: parent
+                        SystemClock { id: ticks; precision: SystemClock.Seconds; enabled: win.over }
+                        TextMetrics { id: wide; font { family: Cute.font; pixelSize: 15 } text: Cute.pref("barSeconds") ? "00:00:00" : "00:00" }
+                        width: Math.ceil(wide.advanceWidth) + 1
+                        text: Qt.formatDateTime(ticks.date, Cute.pref("barSeconds") ? "HH:mm:ss" : "HH:mm")
+                    }
+                    MouseArea { id: mm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Panels.toggle("calendar") }
+                }
+                Tuck {                                      // the song
+                    parent: win.slot("song")      // "always", on hover (true), or off
+                    want: Cute.pref("barSong") === "always" || win.opened("song")
+                    Row {                                   // the song: just the dancing bars; the name + buttons slide out under the mouse
+                        id: tune
+                        visible: bar.song && !!bar.player && Cute.pref("barSong") !== false
+                        spacing: 6
+                        // what the song shows (settings barSongCover / barSongViz / barSongTitle / barSongButtons); hovering shows the name + buttons anyway
+                        readonly property bool showCover: !!Cute.pref("barSongCover")
+                        readonly property bool showViz: Cute.pref("barSongViz") !== false
+                        readonly property bool showTitle: !!Cute.pref("barSongTitle")
+                        readonly property bool showKeys: !!Cute.pref("barSongButtons")
+                        readonly property bool peeking: th.hovered || win.hotAt("song") || bar.peek === "music"
+                        Item {                              // the album cover, in chunky pixels
+                            visible: tune.showCover
+                            width: 24; height: 33
+                            PixBox { anchors.centerIn: parent; width: 24; height: 24; radius: 4; u: 2; color: Cute.surface1; line: Qt.alpha(Cute.mauve, 0.6) }
+                            Image { anchors.centerIn: parent; width: 20; height: 20; source: bar.player ? bar.player.trackArtUrl || "" : ""; sourceSize: Qt.size(20, 20); fillMode: Image.PreserveAspectCrop; smooth: false
+                                opacity: bar.playing ? 1 : 0.6 }
+                            PixSprite { visible: !bar.player || !bar.player.trackArtUrl; anchors.centerIn: parent; art: "note"; c: 1; accent: Cute.mauve }
+                        }
+                        Item {                              // paused: the note. playing: little bars dancing to the song (how many: setting barEqBars)
+                            visible: tune.showViz || (!tune.showCover && !tune.showTitle && !tune.showKeys)      // never an empty song
+                            width: bar.playing ? (Cute.pref("barEqStyle") === "hearts" ? bar.eqBars * 6 - 1 : bar.eqBars * 5 - 2) : 14; height: 33
+                            PixSprite { visible: !bar.playing; art: "note"; c: 2; accent: Cute.overlay0; y: 9 }
+                            Repeater {
+                                model: bar.eqBars
+                                Rectangle {
+                                    required property int index
+                                    visible: bar.playing && (Cute.pref("barEqStyle") || "bars") === "bars"
+                                    readonly property real v: bar.eqLive ? (bar.eq[index] ?? 0) : [0.5, 0.9, 0.3, 0.7][(index + bar.tick) % 4]     // no cava: a pretend bounce
+                                    readonly property int hgt: 2 + Math.round(v * 6) * 2
+                                    x: index * 5; y: 25 - hgt; width: 3; height: hgt
+                                    color: [Cute.accent, Cute.butter, Cute.mint, Cute.mauve][index % 4]
+                                }
+                            }
+                            Repeater {                                   // dancer as bouncing hearts / dots (setting barEqStyle)
+                                model: (Cute.pref("barEqStyle") || "bars") === "bars" ? 0 : bar.eqBars
+                                Item {
+                                    required property int index
+                                    visible: bar.playing
+                                    readonly property real v: bar.eqLive ? (bar.eq[index] ?? 0) : [0.5, 0.9, 0.3, 0.7][(index + bar.tick) % 4]
+                                    readonly property bool hearts: Cute.pref("barEqStyle") === "hearts"
+                                    readonly property color tint: [Cute.accent, Cute.butter, Cute.mint, Cute.mauve][index % 4]
+                                    x: index * (hearts ? 6 : 5); y: 26 - (hearts ? 4 : 3) - Math.round(v * 6) * 2; width: hearts ? 5 : 3; height: 4
+                                    Rectangle { visible: !parent.hearts; width: 3; height: 3; color: parent.tint }
+                                    Rectangle { visible: parent.hearts; x: 0; y: 0; width: 2; height: 2; color: parent.tint }
+                                    Rectangle { visible: parent.hearts; x: 3; y: 0; width: 2; height: 2; color: parent.tint }
+                                    Rectangle { visible: parent.hearts; x: 0; y: 1; width: 5; height: 2; color: parent.tint }
+                                    Rectangle { visible: parent.hearts; x: 1; y: 3; width: 3; height: 1; color: parent.tint }
+                                }
+                            }
+                        }
+                        Item {
+                            width: tune.peeking || tune.showTitle || tune.showKeys ? songRow.width : 0; height: 33; clip: true
+                            Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                            Row {
+                                id: songRow
+                                height: 33; spacing: 6
+                                Words {
+                                    id: title
+                                    visible: tune.showTitle || tune.peeking
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, tune.showTitle ? 320 : 190); elide: Text.ElideRight
+                                    text: bar.player ? bar.player.trackTitle || bar.player.identity || "" : ""
+                                    color: bar.playing ? Cute.text : Cute.overlay0
+                                    MouseArea {
+                                        anchors { fill: parent; margins: -9; leftMargin: -30 }
+                                        cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        onClicked: e => { if (e.button === Qt.RightButton) bar.player.togglePlaying(); else Panels.toggle("music"); }
+                                    }
+                                }
+                                Item {                              // the play buttons ride along with the name (one slide, not two)
+                                    visible: tune.showKeys || tune.peeking
+                                    width: keys.width; height: 33
+                                    Row {
+                                        id: keys
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        CuteIcon { size: 27; icon: "󰒮"; usable: !!bar.player && bar.player.canGoPrevious; onTapped: bar.player.previous() }
+                                        CuteIcon { size: 27; icon: bar.playing ? "󰏤" : "󰐊"; onTapped: bar.player.togglePlaying() }
+                                        CuteIcon { size: 27; icon: "󰒭"; usable: !!bar.player && bar.player.canGoNext; onTapped: bar.player.next() }
+                                    }
+                                }
+                            }
+                        }
+                        HoverHandler { id: th }
+                        TapHandler { acceptedButtons: Qt.LeftButton; onTapped: Panels.toggle("music") }
+                    }
+                }
+                Tuck { parent: win.slot("song"); want: bar.rec
+                    Bit { name: "rec"; visible: bar.rec; show: true; icon: "󰑋"; tint: "#e8476f"; label: "REC " + bar.recTime + "  click to stop"; onTapped: bar.stopRec() } }
+                Tuck {                                      // the bell (setting: barBell)
+                    parent: win.slot("bell")
+                    want: Cute.pref("barBell") && (win.opened("bell") || bar.ring)
+                    Bit { name: "letters"; show: bar.ring; icon: Cute.dnd ? "󰂛" : "󰂚"; tint: Cute.butter; lit: !Cute.dnd; label: bar.ring || !bar.letters ? (Cute.dnd ? "notifications muted" : "notifications on") : bar.letters + (bar.letters === 1 ? " notification" : " notifications"); onTapped: Panels.toggle("system"); onOther: bar.quiet() }
+                }
+                Tuck {                                      // the tray icons (setting: barTray)
+                    parent: win.slot("tray")
+                    want: Cute.pref("barTray") && win.opened("tray")
                     Repeater {
                         model: SystemTray.items
                         Item {
@@ -408,14 +625,15 @@ Scope {
                             }
                         }
                     }
-                    Bit { name: "rec"; visible: bar.rec; show: true; icon: "󰑋"; tint: "#e8476f"; label: "REC " + bar.recTime + "  click to stop"; onTapped: bar.stopRec() }
-                    Bit { name: "letters"; visible: bar.letters > 0 || Cute.dnd || bar.ring; show: bar.ring; icon: Cute.dnd ? "󰂛" : "󰂚"; tint: Cute.butter; lit: !Cute.dnd; label: bar.ring || !bar.letters ? (Cute.dnd ? "notifications muted" : "notifications on") : bar.letters + (bar.letters === 1 ? " notification" : " notifications"); onTapped: Panels.toggle("system"); onOther: bar.quiet() }
+                }
+                Tuck {                                      // the battery
+                    parent: win.slot("bat")
+                    want: !!bar.bat && bar.bat.isLaptopBattery && Cute.pref("barBattery") !== false && (Cute.pref("barBattery") === "always" || bar.peek === "bat" || win.opened("bat") || (!bar.plugged && bar.charge <= 0.3))
                     Item {                                  // battery: five blocks and the number
                         id: cell
                         readonly property color tint: bar.charge <= 0.2 && !bar.plugged ? Cute.warn : bar.plugged ? Cute.mint : Cute.text
                         readonly property bool over: cm.containsMouse || bar.peek === "bat"
                         readonly property string more: !bar.bat || !bar.bat.ready ? "" : bar.bat.state === UPowerDeviceState.Charging && bar.bat.timeToFull ? "full in " + bar.span(bar.bat.timeToFull) : !bar.plugged && bar.bat.timeToEmpty ? bar.span(bar.bat.timeToEmpty) + " left" : bar.plugged ? "plugged in" : ""
-                        visible: !!bar.bat && bar.bat.isLaptopBattery && Cute.pref("barBattery")
                         width: cr.width + 2; height: 33
                         Row {
                             id: cr
@@ -426,13 +644,21 @@ Scope {
                                 Words { id: cw; x: 4; anchors.verticalCenter: parent.verticalCenter; color: Cute.subtext; text: cell.more }
                             }
                             PixSprite { visible: bar.plugged; anchors.verticalCenter: parent.verticalCenter; art: "bolt"; c: 2; accent: cell.tint }      // charging: the bolt sits beside the battery
+                            Item {                                       // battery look (setting barBatStyle): a heart that empties
+                                visible: Cute.pref("barBatStyle") === "heart"
+                                width: 14; height: 14; anchors.verticalCenter: parent.verticalCenter
+                                PixSprite { art: "heart"; c: 2; body: Cute.surface1; accent: Cute.isLight ? Cute.paper : Cute.surface1 }
+                                Item { y: Math.round(14 * (1 - bar.charge) / 2) * 2; width: 14; height: 14 - y; clip: true
+                                    PixSprite { y: -parent.y; art: "heart"; c: 2; body: cell.tint; accent: bar.plugged ? Cute.mint : bar.charge <= 0.2 ? Cute.warn : Cute.pink } }
+                            }
                             Item {
+                                visible: (Cute.pref("barBatStyle") || "blocks") === "blocks"
                                 width: 32; height: 16; anchors.verticalCenter: parent.verticalCenter
                                 PixBox { width: 28; height: 16; radius: 4; u: 2; color: Cute.isLight ? Cute.paper : Cute.surface1; line: Cute.isLight ? Cute.subtext : "transparent" }
                                 Rectangle { x: 28; y: 5; width: 2; height: 6; color: Cute.isLight ? Cute.subtext : Cute.surface1 }
                                 Repeater { model: 5; Rectangle { required property int index; visible: bar.charge * 5 > index + 0.1; x: 4 + index * 4; y: 4; width: 4; height: 8; color: cell.tint } }
                             }
-                            Words { anchors.verticalCenter: parent.verticalCenter; text: Math.round(bar.charge * 100); color: Cute.isLight ? Cute.text : cell.tint }      // light: a pastel number on a pale pill can't be read
+                            Words { anchors.verticalCenter: parent.verticalCenter; text: Math.round(bar.charge * 100) + (Cute.pref("barBatStyle") === "number" ? "%" : ""); color: Cute.isLight ? Cute.text : cell.tint }      // light: a pastel number on a pale pill can't be read
                         }
                         MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Panels.toggle("system") }
                     }

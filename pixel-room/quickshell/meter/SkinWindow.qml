@@ -21,7 +21,9 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
     anchors { top: true; left: true }
-    margins { left: Math.round(win.dragX / 4) * 4; top: Math.round(win.dragY / 4) * 4 }      // stay on the wallpaper's pixel grid
+    // things painted into the room (Art skins) always sit at their own spot in the picture; the rest go where they were dragged
+    readonly property bool painted: !!loader.item && loader.item.ax !== undefined && loader.item.aw !== undefined
+    margins { left: painted ? loader.item.ax * 4 : Math.round(win.dragX / 4) * 4; top: painted ? loader.item.ay * 4 : Math.round(win.dragY / 4) * 4 }      // stay on the wallpaper's pixel grid
     implicitWidth: loader.item ? loader.item.implicitWidth : 10
     implicitHeight: loader.item ? loader.item.implicitHeight : 10
 

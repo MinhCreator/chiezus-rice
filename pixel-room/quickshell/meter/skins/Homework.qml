@@ -56,7 +56,9 @@ Art {
         if (!cur) return;
         g.wall(bx);                                    // lean with the wall, like the calendar under it
         g.box(bx + 1, by + 15, 27, 1, "#120b10");       // its shadow on the calendar / wall
-        g.box(bx, by, 27, 15, "#6f6040"); g.box(bx, by + 14, 27, 1, "#5d5036");
+        // dimmer further down the wall, away from the window (the same light as the quest note under it)
+        for (let j = 0; j < 15; j++) g.box(bx, by + j, 27, 1, mix("#6f6040", "#2a1e24", Math.max(0, Math.min(1, (ay + by + j - 40) / 60)) * 0.45));
+        g.box(bx, by + 14, 27, 1, "#5d5036");
         g.box(bx + 10, by - 2, 8, 3, "#3d3b40");
         let name = fit(cur.title, 24);
         let ink = cur.n < 0 ? "#5e1622" : "#1c1214";

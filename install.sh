@@ -108,6 +108,7 @@ put "$SRC/systemd"    "$HOME/.config/systemd/user"
 put "$SRC/kitty"      "$HOME/.config/kitty"
 put "$SRC/fonts"      "$HOME/.local/share/fonts"
 put "$SRC/share"      "$HOME/.local/share"
+put "$SRC/wallpapers" "$HOME/Pictures/Wallpapers"   # the pixel room + the kirby room (credits in the README)
 for f in "$SRC"/bin/*; do run chmod +x "$HOME/.local/bin/$(basename "$f")"; done
 run chmod +x "$HOME/.local/share/cute-cam/shot.sh" "$HOME/.local/share/cute-paint/satty"
 
@@ -150,10 +151,6 @@ else say "not an ASUS laptop: skipping the keyboard colour service"; fi
 
 # ---------- 6. what's left for you ----------
 pink "6. almost done! a few things only you can do:"
-W="$HOME/Pictures/Wallpapers"
-for v in wallpaper-wallsflow-com.mp4 kirby-1-wallsflow-com.mp4; do
-    [ -f "$W/$v" ] || say "• download the wallpaper $v into $W (see the README)"
-done
 [ -f "$HOME/.config/cute/place.json" ] || say "• for the real sun and weather: echo '{\"lat\": YOUR_LAT, \"lon\": YOUR_LON}' > ~/.config/cute/place.json"
 fc-list | grep -qi "Pixelon UI" || say "• install the Pixelon pixel font (not included: it's someone else's font, see the README)"
 say "• check ~/.config/hypr/config/monitors.lua matches your screen (it's set up for a 2880x1800 laptop at scale 2)"

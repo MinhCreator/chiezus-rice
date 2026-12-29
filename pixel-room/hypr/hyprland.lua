@@ -3,6 +3,7 @@ require("config/env")
 require("config/autostart")
 require("config/monitors")
 require("config/settings")
+require("config/mine")      -- my workshop choices (windows + mouse), see config/mine.lua
 require("config/keybinds")
 
 -- keep browser, chat and music apps fully opaque

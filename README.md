@@ -65,4 +65,4 @@ what's in it:
 
 ## license
 
-my code, pixel art, sounds and shaders are [MIT](LICENSE), so go ahead and use them, just keep my name in there ♡ the wallpapers and fonts i list under "not in here" belong to the people who made them
+my code, pixel art, sounds and shaders are [MIT](LICENSE), so go ahead and use them, just keep my name in there ♡ the wallpapers (credits in [pixel room](pixel-room/#wallpapers)) and the fonts i list under "not in here" belong to the people who made them

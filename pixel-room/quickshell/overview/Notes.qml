@@ -46,7 +46,8 @@ Singleton {
     function get(uid) { return items.find(i => i.uid === uid) ?? null; }
     function pop(uid) {
         let i = get(uid);
-        if (!i || panelOpen || (Cute.dnd || Showcase.on) && i.n.urgency !== NotificationUrgency.Critical) return;      // showcase mode: no chats sliding in mid-film
+        const test = !!(i && (i.n.hints ?? {})["x-pinxie-test"]);     // the workshop's test letter shows even when it's quiet
+        if (!i || panelOpen || (Cute.dnd || Showcase.on) && i.n.urgency !== NotificationUrgency.Critical && !test) return;      // showcase mode: no chats sliding in mid-film
         if (up.indexOf(uid) < 0) { up = [uid].concat(up).slice(0, 4); if (!(i.n.hints ?? {})["suppress-sound"] && !Cute.dnd) Cute.ping(); }
     }
     function hide(uid) { if (up.indexOf(uid) >= 0) up = up.filter(x => x !== uid); let i = get(uid); if (i && i.n.transient) i.n.expire(); }
