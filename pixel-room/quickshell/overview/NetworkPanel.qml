@@ -621,7 +621,7 @@ CutePanel {
         }
     }
     Item {                              // the right-click menu (and a catcher for clicks outside it), dressed like my other
-        id: menuLayer                   // right-click menus (DeskMenu, CuteTrayMenu): cream card, pink outline, a mascot on top
+        id: menuLayer                   // right-click menu: a piece of the night sky, mint outline, the UFO on top
         anchors.fill: parent
         z: 50
         visible: mf > 0
@@ -631,6 +631,8 @@ CutePanel {
         FocusScope {
             id: menuCard
             width: 248; height: list.y + list.height + 30
+            readonly property color night: Cute.isLight ? Qt.tint("#ffffff", Qt.alpha("#7f76d8", 0.42)) : Qt.tint(Cute.shade, Qt.alpha("#1f2a5a", 0.72))     // a piece of the sky behind it
+            readonly property color hot: Cute.isLight ? Qt.tint(night, Qt.alpha("#ffffff", 0.45)) : Qt.tint(night, Qt.alpha("#7f8fe0", 0.35))
             readonly property bool flipX: w.menuX + width + 8 > menuLayer.width + 24
             readonly property bool flipY: w.menuY + height + 8 > menuLayer.height + 24
             x: Math.max(-16, flipX ? w.menuX - width : w.menuX)
@@ -648,15 +650,25 @@ CutePanel {
             }
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }      // clicks on the card stay on the card
             PixBox { anchors.fill: parent; anchors.topMargin: 6; anchors.bottomMargin: -6; radius: 18; u: 4; color: Qt.alpha(Cute.drop, 0.6) }
-            PixBox { anchors.fill: parent; radius: 18; u: 4; color: Cute.base; line: Qt.alpha(Cute.accent, 0.45) }
+            PixBox { anchors.fill: parent; radius: 18; u: 4; color: menuCard.night; line: Qt.alpha(w.hue, 0.85) }
+            Repeater {                  // faint stars on the card, twinkling in turns
+                model: [[22, 0.5], [70, 0.82], [120, 0.3], [168, 0.7], [210, 0.45], [40, 0.92], [190, 0.12]]
+                Rectangle {
+                    required property var modelData
+                    required property int index
+                    x: modelData[0]; y: Math.round(modelData[1] * (menuCard.height - 30) / 2) * 2 + 8
+                    width: index % 3 ? 2 : 4; height: width; color: Cute.isLight ? "#ffffff" : "#fff6fa"
+                    opacity: (bob.on + index) % 2 ? 0.55 : 0.18
+                }
+            }
             Canvas {                    // a dotted orbit with two tiny planets along the bottom
                 x: 6; y: menuCard.height - 22; width: menuCard.width - 12; height: 16; renderStrategy: Canvas.Immediate
-                readonly property string key: [width, Cute.base, w.blue].join()
+                readonly property string key: [width, menuCard.night, w.blue].join()
                 onKeyChanged: requestPaint()
                 onPaint: {
                     let g = getContext("2d"), W = width;
                     g.clearRect(0, 0, W, 16);
-                    g.fillStyle = String(Qt.tint(Cute.base, Qt.alpha(w.hue, 0.45)));
+                    g.fillStyle = String(Qt.tint(menuCard.night, Qt.alpha(w.hue, 0.5)));
                     for (let x = 12; x < W - 12; x += 8) g.fillRect(x, 10, 4, 2);
                     for (let [x, c, ring] of [[44, String(Cute.peach), true], [W - 64, String(w.hue), false]]) {
                         g.fillStyle = c; g.fillRect(x + 2, 2, 8, 12); g.fillRect(x, 4, 12, 8);
@@ -676,12 +688,12 @@ CutePanel {
                 x: 14; y: 16; width: menuCard.width - 28; spacing: 2
                 Row {
                     spacing: 8
-                    PixIcon { anchors.verticalCenter: parent.verticalCenter; icon: w.menuBt ? "󰂯" : "󰖩"; size: 16; color: Cute.accent }
+                    PixIcon { anchors.verticalCenter: parent.verticalCenter; icon: w.menuBt ? "󰂯" : "󰖩"; size: 16; color: w.hue }
                     Text { anchors.verticalCenter: parent.verticalCenter; width: head.width - 70; elide: Text.ElideRight; textFormat: Text.PlainText; text: w.menuTitle; color: Cute.text; font { family: Cute.font; pixelSize: 15 } }
                 }
                 Text { width: parent.width; elide: Text.ElideRight; text: w.menuSub; color: Cute.butter; font { family: Cute.font; pixelSize: 12 } }
                 Item { width: 1; height: 4 }
-                Rectangle { width: parent.width; height: 2; color: Qt.alpha(Cute.wash, 0.08) }
+                Rectangle { width: parent.width; height: 2; color: Qt.alpha(w.hue, 0.35) }
                 Item { width: 1; height: 2 }
             }
             Column {
@@ -695,9 +707,9 @@ CutePanel {
                         required property int index
                         readonly property bool on: w.menuHot === index
                         width: list.width; height: 32
-                        PixBox { anchors.fill: parent; radius: 10; u: 3; color: row.on ? Cute.surface1 : "transparent" }
-                        Rectangle { visible: row.on; x: 4; y: 10; width: 4; height: 12; color: Cute.accent }
-                        PixIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; icon: row.modelData.i; size: 16; color: row.on || row.modelData.bad ? Cute.accent : Cute.subtext }
+                        PixBox { anchors.fill: parent; radius: 10; u: 3; color: row.on ? menuCard.hot : "transparent" }
+                        Rectangle { visible: row.on; x: 4; y: 10; width: 4; height: 12; color: w.hue }
+                        PixIcon { x: 14; anchors.verticalCenter: parent.verticalCenter; icon: row.modelData.i; size: 16; color: row.modelData.bad ? Cute.accent : row.on ? w.hue : Cute.subtext }
                         Text { x: 42; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 48; elide: Text.ElideRight; text: row.modelData.t
                             color: row.modelData.bad ? Cute.accent : Cute.text; font { family: Cute.font; pixelSize: 15 } }
                         MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

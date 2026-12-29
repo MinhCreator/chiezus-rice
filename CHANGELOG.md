@@ -4,6 +4,7 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 
 ## dec 29
 
+- the wifi right-click menu is a little piece of the night sky now, with stars and a mint outline (lilac for bluetooth)
 - **update button!** super + , → me → pinxie updates. it checks for new things and installs them for u
 - the mood check-in (super shift e) got its own cozy room: heart wallpaper that turns the colour of ur mood, a wooden floor, and a "this week" row of mochis
 - each mood asks its own little question now ("yay! what made you smile?")
