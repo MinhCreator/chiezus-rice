@@ -250,7 +250,9 @@ Pop {
     Item {
         width: parent.width; height: 28
         Row { spacing: 8; CuteChip { text: "save"; on: true; tint: Cute.butter; onTapped: n.send("save") } CuteChip { text: "copy"; on: true; tint: Cute.pink; onTapped: n.send("copy") } }
-        Text { x: 136; anchors.verticalCenter: parent.verticalCenter; text: n.said || "right button rubs out    wheel size    P B S L F E tools    Ctrl+Z undo    Ctrl+S save"; color: n.said ? Cute.butter : Qt.alpha(n.theme.cText, 0.7); font { family: n.theme.font; pixelSize: 12 } }
+        Text { x: 136; anchors.verticalCenter: parent.verticalCenter; visible: !!n.said; text: n.said; color: Cute.butter; font { family: n.theme.font; pixelSize: 12 } }
+        KeyHints { x: 136; anchors.verticalCenter: parent.verticalCenter; visible: !n.said; theme: n.theme
+            hints: [["right_click", "rub out"], ["wheel", "size"], ["P B S L F E", "tools"], ["Ctrl Z", "undo"], ["Ctrl S", "save"]] }
     }
 
     back: [

@@ -284,10 +284,12 @@ Pop {
         Rectangle { x: 772; y: 466; width: 72; height: 8; color: Qt.rgba(0.1, 0, 0.05, 0.4) }
         PixSprite { id: peng; art: "penguin"; c: 5; body: "#6f7fc4"; accent: "#ffb05f"; alive: n.open; mood: n.said || n.gone ? "happy" : "awake"; x: 768; y: 470 - height; transform: Hop { press: pm.pressed; high: 12 } MouseArea { id: pm; anchors.fill: parent; onClicked: Cute.click() } }
     }
-    Text {
-        width: parent.width; elide: Text.ElideRight
-        text: n.err && n.shown.length ? n.err : n.typing ? "saved as you type    Ctrl+L checklist    Ctrl+Enter tick    Esc back to the fridge" : "arrows choose    Enter write    Ctrl+N new    Del bin    type to search    Tab next tool"
-        color: Qt.alpha(n.theme.cText, 0.7); font { family: n.theme.font; pixelSize: 12 }
+    Item {
+        width: parent.width; height: 22
+        Text { y: 9; visible: !!(n.err && n.shown.length); width: parent.width; elide: Text.ElideRight; text: n.err; color: Qt.alpha(n.theme.cText, 0.7); font { family: n.theme.font; pixelSize: 12 } }
+        KeyHints { y: 9; visible: !(n.err && n.shown.length); theme: n.theme
+            hints: n.typing ? [["Ctrl L", "checklist"], ["Ctrl Enter", "tick"], ["Esc", "back"]]
+                            : [["← →", "pick"], ["Enter", "write"], ["Ctrl N", "new"], ["Del", "bin"], ["a b c", "search"], ["Tab", "next"]] }
     }
 
     IpcHandler {                    // for testing: qs -c overview ipc call fridge do read|write|tick N|check|enter
@@ -305,12 +307,12 @@ Pop {
             readonly property bool lit: Cute.isLight; onLitChanged: requestPaint()      // repaint on light/dark switch
             anchors.fill: parent; renderStrategy: Canvas.Immediate
             onPaint: {
-                let g = getContext("2d"), W = width, H = height, D = H - 72, wall = Cute.isLight ? Cute.candy("#ff7fa0", 0.32) : Qt.tint("#c97f8f", Qt.alpha(Cute.shade, 0.55)); g.clearRect(0, 0, W, H);
+                let g = getContext("2d"), W = width, H = height, D = H - 82, wall = Cute.isLight ? Cute.candy("#ff7fa0", 0.32) : Qt.tint("#c97f8f", Qt.alpha(Cute.shade, 0.55)); g.clearRect(0, 0, W, H);
                 g.fillStyle = String(wall); g.fillRect(0, 0, W, D);
                 g.fillStyle = String(Qt.lighter(wall, 1.13)); for (let y = 0; y < D; y += 40) g.fillRect(0, y, W, 3); for (let x = 20; x < W; x += 40) g.fillRect(x, 0, 3, D);
                 g.fillStyle = String(Qt.lighter(wall, 1.3)); for (let i = 0; i < 12; i++) { let x = 20 + (i * 7 % 22) * 40 + 17, y = (1 + i * 5 % 12) * 40 + 16; g.fillRect(x, y, 10, 10); g.fillRect(x - 4, y + 3, 18, 4); g.fillRect(x + 3, y - 4, 4, 18); }
                 for (let y = D, r = 0; y < H; y += 24, r++) for (let x = 0, k = 0; x < W; x += 48, k++) { g.fillStyle = String((r + k) % 2 ? Qt.tint("#fff6fa", Qt.alpha(Cute.shade, 0.45)) : Qt.tint("#ff8fb1", Qt.alpha(Cute.shade, 0.5))); g.fillRect(x, y, 48, 24); }
-                g.fillStyle = String(Qt.darker(wall, 1.5)); g.fillRect(0, D - 6, W, 6); g.fillRect(0, H - 40, W, 40);
+                g.fillStyle = String(Qt.darker(wall, 1.5)); g.fillRect(0, D - 6, W, 6); g.fillRect(0, H - 50, W, 50);
                 for (let j = 0; j < 6; j++) { let k = Math.round(6 - Math.sqrt(36 - (5.5 - j) * (5.5 - j))) * 4; for (let y of [j * 4, H - 4 - j * 4]) { g.clearRect(0, y, k, 4); g.clearRect(W - k, y, k, 4); } }
             }
         }

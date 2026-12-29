@@ -191,8 +191,9 @@ Pop {
     Item {
         width: parent.width; height: 28
         Row { spacing: 8; Repeater { model: [["timer", "timer"], ["watch", "stopwatch"], ["pomo", "pomodoro"]]; CuteChip { required property var modelData; text: modelData[1]; on: Kitchen.mode === modelData[0]; tint: Cute.butter; onTapped: n.mode(modelData[0]) } } }
-        Text { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Space start    " + (n.timer ? "type a time    ↑↓ a minute    " : n.watch ? "L lap    " : "N next part    ") + "R reset    ←→ switch"; color: Qt.alpha(n.theme.cText, 0.7); font { family: n.theme.font; pixelSize: 12 } }
     }
+    KeyHints { theme: n.theme
+        hints: [["Space", "start"]].concat(n.timer ? [["1 2 3", "time"], ["↑ ↓", "1 min"]] : n.watch ? [["L", "lap"]] : [["N", "next part"]]).concat([["R", "reset"], ["← →", "switch"]]) }
 
     back: [
         Canvas {                        // bakery wall, warm wooden floor

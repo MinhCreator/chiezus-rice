@@ -168,7 +168,7 @@ Pop {
             }
         }
     }
-    Text { width: parent.width; elide: Text.ElideRight; text: "every fish is a program: big = much memory, quick = hard at work    click or ←→ to meet one    Tab next tool"; color: Qt.alpha(n.theme.cText, 0.7); font { family: n.theme.font; pixelSize: 12 } }
+    KeyHints { theme: n.theme; hints: [["click", "say hi"], ["← →", "next fish"], ["Tab", "next"]]; extra: "big fish = lots of ram, fast fish = busy" }
 
     back: [
         Canvas {                        // a calm blue room with bubbles on the wallpaper

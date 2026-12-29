@@ -336,10 +336,12 @@ Pop {
             CuteChip { text: "clear"; visible: !n.trade && n.history.length > 0; onTapped: { n.history = []; keep_.restart(); } }
         }
     }
-    Text {
-        width: parent.width; elide: Text.ElideRight
-        text: n.choosing ? "type to search    Enter choose    Esc back" : n.trade ? "type the amount    letters pick a currency    ↑↓ swap    Enter copy    Ctrl+U sums" + (n.kind === "currency" && n.ratesAt ? "    rates of " + Qt.formatDate(new Date(n.ratesAt), "d MMM") : "") : "just type    Enter =    ↑↓ older answers    Ctrl+C copy    Ctrl+U money and units    Tab next tool"
-        color: Qt.alpha(n.theme.cText, 0.7); font { family: n.theme.font; pixelSize: 12 }
+    KeyHints {
+        theme: n.theme
+        hints: n.choosing ? [["a b c", "search"], ["Enter", "pick"], ["Esc", "back"]]
+             : n.trade ? [["1 2 3", "amount"], ["a b c", "currency"], ["↑ ↓", "swap"], ["Enter", "copy"], ["Ctrl U", "sums"]]
+             : [["1 2 3", "math"], ["Enter", "="], ["↑ ↓", "older"], ["Ctrl C", "copy"], ["Ctrl U", "money & units"], ["Tab", "next"]]
+        extra: n.trade && n.kind === "currency" && n.ratesAt ? "rates from " + Qt.formatDate(new Date(n.ratesAt), "d MMM") : ""
     }
 
     back: [

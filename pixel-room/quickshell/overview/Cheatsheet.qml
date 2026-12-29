@@ -5,6 +5,7 @@
 // Row: [keys, what it does, place on the everyday page (optional)]. Keys split into keycaps on spaces;
 // "_" keeps words in one keycap ("power_button"), "/" between spaces means "or" ("Enter / Space"), "slash" is the / key.
 import QtQuick
+import "KeyNames.js" as KeyNames
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -62,29 +63,35 @@ Scope {
     function isDown(k) { let t = beat % 6; return lit[k] ? t > 0 && t < 5 && (t > 1 || !!modColor[k] || !keysNow.split(" ").some(x => modColor[x])) : false; }      // Super first, then the rest
 
 
-    readonly property var groups: [
-        { icon: "love", name: "apps", hint: "open the things you use", tint: "#ffb38f", rows: [
+    // keys changed in super + , → mouse & keys → keys (~/.config/cute/keys.json): the book shows the new ones
+    property var remap: ({})
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/keys.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { cs.remap = JSON.parse(text()) || {}; } catch (e) { cs.remap = {}; }
+        onLoadFailed: cs.remap = {} }
+    readonly property var groups: bookGroups.map(g => Object.assign({}, g, { rows: g.rows.map(r => [KeyNames.shown(r[0], cs.remap)].concat(r.slice(1))) }))
+    readonly property var bookGroups: [
+        { icon: "love", name: "apps", hint: "open stuff", tint: "#ffb38f", rows: [
             ["Super D", "find and open an app", 1],
             ["Super Enter", "terminal", 3],
             ["Super X", "drop-down terminal"],
             ["Super F", "browser", 2],
             ["Super E", "files", 4]] },
-        { icon: "pencil", name: "little tools", hint: "small pop-ups; press the same keys again to close", tint: "#ff9fd0", rows: [
+        { icon: "pencil", name: "little tools", hint: "press again to close", tint: "#ff9fd0", rows: [
             ["Super J", "write a quick note", 10],
             ["Shift Enter", "new line in a quick note"],
             ["Super Shift J", "all my notes"],
-            ["Super Shift E", "how was today? (mood check-in)"],
+            ["Super Shift E", "mood check-in"],
             ["Super .", "emoji and kaomoji (the . key)"],
-            ["Super C", "things I copied", 9],
+            ["Super C", "things i copied", 9],
             ["Super K", "calculator"],
             ["Super Shift Z", "timer"],
-            ["Super Shift M", "the aquarium: memory, processor"],
+            ["Super Shift M", "the aquarium (ram & cpu)"],
             ["Super Shift D", "draw"],
             ["Super Z", "focus mode on or off", 11],
-            ["Super R", "showcase mode: make-believe stuff + my keys on screen, for recording"]] },
-        { icon: "window", name: "windows", hint: "Shift carries, Ctrl sizes, Alt is the other way", tint: "#ff8fb1", rows: [
+            ["Super R", "showcase mode, for recording"]] },
+        { icon: "window", name: "windows", hint: "move, resize, close", tint: "#ff8fb1", rows: [
             ["Super Q", "close this window", 5],
-            ["Super arrow_keys", "go to the next window over"],
+            ["Super arrow_keys", "focus the next window"],
             ["Super Shift arrow_keys", "move the window"],
             ["Super Ctrl arrow_keys", "resize the window"],
             ["Super drag", "move with the mouse"],
@@ -96,7 +103,7 @@ Scope {
             ["Super Space", "float or un-float a window"],
             ["Super P", "pin to every workspace"],
             ["Super Alt T", "see-through or solid window"]] },
-        { icon: "flower", name: "workspaces", hint: "your separate desktops", tint: "#c9a0ff", rows: [
+        { icon: "flower", name: "workspaces", hint: "ur desktops", tint: "#c9a0ff", rows: [
             ["Super 1–0", "go to workspace 1 to 10", 6],
             ["Super Shift 1–0", "send window to workspace"],
             ["Super Tab", "see all workspaces", 7],
@@ -108,16 +115,16 @@ Scope {
             ["Super ~", "back to the last workspace (the ~ key)"],
             ["Alt A / Z / X", "show or hide Discord, WhatsApp, Spotify"],
             ["Super Alt A / Z / X", "tuck this window away there"]] },
-        { icon: "camera", name: "screenshots", hint: "capture, copy and scan what you see", tint: "#ff8fb1", rows: [
-            ["Fn F6", "screenshot: drag, or click a window (= Super Shift S)", 8],
+        { icon: "camera", name: "screenshots", hint: "snap, copy, scan", tint: "#ff8fb1", rows: [
+            ["Fn F6", "screenshot, drag or click a window", 8],
             ["Ctrl Fn F6", "screenshot, then draw on it"],
             ["Alt Fn F6", "screenshot the whole screen"],
             ["Ctrl Alt Fn F6", "whole screen, then draw on it"],
             ["Super Shift T", "copy text from a picture"],
             ["Super Shift Q", "scan a QR code"],
-            ["Super Shift C", "pick a colour: the chameleon copies it"],
+            ["Super Shift C", "pick a colour off the screen"],
             ["Super Shift W", "choose a window to share next"]] },
-        { icon: "note", name: "music & sound", hint: "works in Spotify and most players", tint: "#c9a0ff", rows: [
+        { icon: "note", name: "music & sound", hint: "spotify & friends", tint: "#c9a0ff", rows: [
             ["Alt Space", "play or pause"],
             ["Alt Shift ↑ / ↓", "previous or next song"],
             ["Alt Shift ← / →", "back or forward 5 seconds"],
@@ -127,7 +134,7 @@ Scope {
             ["Super Alt scroll_wheel", "louder or quieter (mouse)"],
             ["media_keys", "play, previous, next"],
             ["mic_key", "microphone on or off"]] },
-        { icon: "moon", name: "laptop & settings", hint: "panels, look and lock", tint: "#ff9fd0", rows: [
+        { icon: "moon", name: "laptop & settings", hint: "panels, look, lock", tint: "#ff9fd0", rows: [
             ["Super L", "lock the screen", 12],
             ["power_button", "lock the screen"],
             ["Super B", "battery, switches, notifications"],
@@ -137,13 +144,14 @@ Scope {
             ["Super ,", "settings (the , key)"],
             ["Super W", "change wallpaper"],
             ["Super T", "light or dark theme"],
-            ["Super Alt B", "the bar hides by itself, or stays"],
+            ["Super Alt B", "bar auto-hide on or off"],
             ["Super I", "open or close the island bar"],
             ["Fn F7 / F8", "screen brightness"],
             ["Super Ctrl scroll_wheel", "screen brightness (mouse)"],
-            ["Super Ctrl Alt R", "emergency: reload the desktop if it acts up"],
+            ["Super Ctrl Alt R", "reload the desktop when smth breaks"],
+            ["Super Ctrl Alt Q", "log out"],
             ["Super slash", "this list"]] },
-        { icon: "panel", name: "inside panels", hint: "when a panel or menu is open", tint: "#ffb38f", rows: [
+        { icon: "panel", name: "inside panels", hint: "when a panel's open", tint: "#ffb38f", rows: [
             ["arrow_keys", "move around"],
             ["h j k l", "move around, vim style (← ↓ ↑ →)"],
             ["Ctrl J / K", "down or up while typing in a search box"],
@@ -163,7 +171,7 @@ Scope {
             ["↑ / ↓", "change song, in the music panel"],
             ["R", "romaji on or off, in the music panel"],
             ["E", "equalizer, in the music panel"]] },
-        { icon: "bow", name: "inside overview", hint: "after pressing Super + Tab", tint: "#c9a0ff", rows: [
+        { icon: "bow", name: "inside overview", hint: "after super tab", tint: "#c9a0ff", rows: [
             ["← / →", "pick a workspace"],
             ["Enter", "go to that workspace"],
             ["1–9", "jump straight to a workspace"],
@@ -171,7 +179,7 @@ Scope {
             ["Shift ← / →", "swap with the one beside it"],
             ["Alt drag_a_window", "move to another workspace"],
             ["Ctrl Q / middle_click", "close an app"]] },
-        { icon: "letter", name: "vim basics", hint: "in nvim (and any vim); Esc first if unsure", tint: "#8fdccd", rows: [
+        { icon: "letter", name: "vim basics", hint: "esc first if ur lost", tint: "#8fdccd", rows: [
             ["i", "start typing"],
             ["Esc", "stop typing, back to moving around"],
             ["h j k l", "left, down, up, right"],
@@ -190,8 +198,8 @@ Scope {
             [": w Enter", "save"],
             [": q Enter", "quit"],
             [": q ! Enter", "quit without saving"]] },
-        { icon: "wrench", name: "nvim extras", hint: "LazyVim: Space starts most of them", tint: "#f5dfa8", rows: [
-            ["Space", "wait a moment: a menu shows them all"],
+        { icon: "wrench", name: "nvim extras", hint: "space starts most of them", tint: "#f5dfa8", rows: [
+            ["Space", "wait a sec, a menu pops up"],
             ["Space Space", "find a file"],
             ["Space slash", "search text in the whole project"],
             ["Space e", "file tree"],
@@ -200,17 +208,17 @@ Scope {
             ["Shift H / Shift L", "previous or next open file"],
             ["Space b d", "close this file"],
             ["Ctrl s", "save"],
-            ["Space c f", "tidy up the code"],
-            ["g d", "jump to where it's made"],
-            ["Shift K", "about the word under the cursor"],
+            ["Space c f", "format the code"],
+            ["g d", "go to definition"],
+            ["Shift K", "info on the word under the cursor"],
             ["Space c r", "rename it everywhere"],
             ["Space c a", "quick fixes"],
-            ["s", "jump anywhere: 2 letters, then the label"],
+            ["s", "jump anywhere"],
             ["Ctrl slash", "terminal inside nvim"],
             ["Ctrl h j k l", "move between split windows"],
             ["Space q q", "quit everything"]] }
     ]
-    readonly property var pages: [{ icon: "bigstar", name: "everyday", hint: "start here, these are the ones worth remembering", tint: "#ffc8e6",
+    readonly property var pages: [{ icon: "bigstar", name: "everyday", hint: "the ones u'll use the most", tint: "#ffc8e6",
         rows: [].concat(...groups.map(g => g.rows)).filter(r => r[2]).sort((a, b) => a[2] - b[2]) }].concat(groups)
     readonly property string needle: query.trim().toLowerCase()
     readonly property var found: {      // every word has to match something in the keys, the text or the topic
@@ -449,7 +457,13 @@ Scope {
                     Repeater { model: 3; Rectangle { required property int index; visible: !!cs.lit["pad"]; x: 14 + index * 14 + cs.beat % 6 * 6; y: 20 + index % 2 * 4; width: 8; height: 12; color: cs.ink } } }
             }
             PixSprite { art: "mouse"; c: 5; body: cs.isDown("mouse") ? "#ffffff" : cs.lit["mouse"] ? "#ffc8e6" : Cute.isLight ? "#d9b3e8" : "#fcd9e7"; accent: "#e592b4"; x: 890 + (cs.lit["mouse"] && /drag/.test(cs.keysNow) ? cs.beat % 6 * 5 : 0); y: 594 }
-            Text { x: 30; y: 568; width: 210; text: "← →  turn the page\n↑ ↓  choose a line\njust type to search\nEsc  close"; lineHeight: 1.45; color: Qt.alpha(cs.theme.cText, 0.75); font { family: cs.theme.font; pixelSize: 13 } }
+            Column {                             // the little legend: keys + one word each
+                x: 30; y: 562; spacing: 10
+                Repeater { model: [["← →", "flip"], ["↑ ↓", "pick"], ["a b c", "search"], ["Esc", "bye"]]
+                    Row { required property var modelData; spacing: 4
+                        Item { width: 96; height: 26; Row { spacing: 4; Repeater { model: parent.parent.parent.modelData[0].split(" "); Cap { required property string modelData; key: modelData } } } }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData[1]; color: Qt.alpha(cs.theme.cText, 0.8); font { family: cs.theme.font; pixelSize: 14 } } } }
+            }
         }
     }
     QtObject { id: leaf; property real t: 0; property int way: 1; readonly property bool running: leafAnim.running; function restart() { t = 0; leafAnim.restart(); } function stop() { leafAnim.stop(); } }
