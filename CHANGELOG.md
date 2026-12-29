@@ -3,6 +3,30 @@
 everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh`, or the **update ♡** button in super + , → me
 
 ## dec 29
+- i edited the key guides in the tools, the shortcut book (super + /) and the mood picker, they're quieter now with little keycaps
+- super tab looks nicer, and tab in there shows every workspace plus the special ones (alt a / x / z), u can jump into those too
+- the mood picker got a glow up: brighter mood cards, a month of little cat tiles, diary cards with face stamps and a week shelf
+- a welcome movie the first time u log in, with its own little theme song: an intro, then bun the bunny takes u through 7 chapters, each with its own set, transition and toy (knock on bun's door, a close-up where bun looks at u, a paint splat, a world map u click, notes u feed to the clipboard, a piano floor, a treasure chest with ur checkup), and rolling credits. skip any time
+- pinxie-doctor checks that everything works and says how to fix what doesn't (also in super + , → me → help & backup)
+- ready-made palettes (strawberry, berry, peach, mint, sky, lavender, lilac) and colour files to share with friends
+- pick any font for everything, or just for long texts (super + , → look → fonts)
+- change any shortcut, it warns u when a key is taken and can swap them (super + , → mouse & keys → keys)
+- a screens page: smoothness, size and where each screen sits (super + , → screen & sound → screens)
+- save ur whole setup in one file, or share just ur look (pinxie-setup, or super + , → me → help & backup)
+- desk widgets turn into cards u can drag anywhere when u use another wallpaper
+- bug fixes from the first big round of reports, thank u toast!! <3
+- the desk widgets and lock screen work out ur screen shape now, so 16:9 screens line up too (i made it on 16:10)
+- desk widgets come back after a monitor turns off and on
+- any monitor gets its fastest refresh rate and a size that fits, not stuck at 60hz and scale 2
+- super ctrl alt q logs u out of hyprland if u ever get stuck
+- kitty, gtk and qt get pinxie's colours on a fresh install (cute-apptheme has its own little colourer now)
+- the kitty background picture is optional now, it isn't asked for
+- the cursor is set in one place, and only if u have it
+- the clipboard board tells u history is off and turns it on with one click
+- the sky buttons work on a fresh install, and the scripts say what went wrong instead of hiding it
+- the installer checks the lyrics libraries really work before saying they're set up
+- the bar can always show 5 or 10 workspaces (top bar, pieces)
+- cleaned up leftovers from my old setup: two unused day/night files, a kitty line kitty doesn't know
 - new kind of top bar: the island! one little box in the middle, hover or click and it opens into a grid. pick it in settings, top bar, style
 - the island has ears, a bunny peeking from under it (pat it), sparkles, and pops out for a new song, a new letter, quiet mode and workspace changes
 - inside the island: a workspace strip with a sliding pill, rain falling in the weather tile, the sun walking across the clock, a beating battery heart, a song bar u can click to jump, picture buttons

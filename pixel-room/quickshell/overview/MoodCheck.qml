@@ -83,7 +83,8 @@ Pop {
     Timer { id: bye; interval: 900; onTriggered: m.close() }
 
     Item {
-        width: parent.width; height: 446
+        width: parent.width; height: m.tab === 0 ? col.y + col.height + 4 : m.tab === 1 ? 50 + Math.max(monthGrid.y + monthGrid.height, monthSide.height) + 22 : 50 + Math.min(390, Math.max(160, list.contentHeight + 4)) + 22       // each tab hugs what it shows
+        Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         Item {                                          // drifting hearts and sparkles, very faint
             anchors.fill: parent; clip: true
             Repeater {
@@ -96,8 +97,9 @@ Pop {
                 }
             }
         }
-        PixSprite {                                     // a little heart under the tab you're on
+        PixSprite {                                     // a little heart under the tab you're on (hidden: the tab chip shows it)
             id: tabHeart
+            visible: false
             art: "heart"; c: 2; accent: Cute.accent
             y: 33
             x: chips.itemAt(m.tab) ? 24 + chips.itemAt(m.tab).x + chips.itemAt(m.tab).width / 2 - width / 2 : 24
@@ -142,11 +144,9 @@ Pop {
             id: col
             opacity: m.tab === 0 ? 1 : 0; visible: opacity > 0       // fades and slides in
             Behavior on opacity { NumberAnimation { duration: 170 } }
-            transform: Translate { y: m.tab === 0 ? 0 : 16; Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } }
+            transform: Translate { id: colShift; y: m.tab === 0 ? 0 : 16; Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } }
             x: 24; y: 50; width: parent.width - 48
             spacing: 16
-            Text { text: m.pick ? m.pick.toLowerCase() + " ♡ " + m.asks[m.pick] : "pick the one that fits best, there's no wrong answer"
-                color: m.pick ? m.theme.cText : m.theme.cSub; font { family: m.theme.font; pixelSize: 14 } }
             Row {                                       // the kitty mochis, one per feeling
                 spacing: 10
                 Repeater {
@@ -158,13 +158,17 @@ Pop {
                         readonly property bool on: m.pick === modelData.n
                         onOnChanged: if (on) { squish.restart(); hearts.go(); }
                         Connections { target: m; function onCheerChanged() { if (f.on) { jump.restart(); hearts.go(); } } }
-                        width: 84; height: 112
-                        PxRect { x: 0; y: 5; width: parent.width; height: parent.height; radius: 14; color: Qt.rgba(0.08, 0.03, 0.07, f.on ? 0.55 : 0.35) }
+                        width: Math.floor((col.width - 60) / 7); height: 112      // seven across, always inside the card
+                        opacity: m.pick && !f.on && !fm.containsMouse ? 0.6 : 1
+                        Behavior on opacity { NumberAnimation { duration: 160 } }
+                        transform: Translate { y: f.on ? -6 : 0; Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutBack } } }
+                        PxRect { x: 0; y: 5; width: parent.width; height: parent.height; radius: 14; color: Qt.rgba(0.08, 0.03, 0.07, f.on ? 0.5 : 0.3) }
                         PxRect {
                             anchors.fill: parent; radius: 14
-                            color: f.on ? f.modelData.c : fm.containsMouse ? Qt.alpha(f.modelData.c, 0.35) : Qt.alpha(f.modelData.c, 0.14)
-                            border.width: 3; border.color: f.on ? "#3a1f2b" : Qt.alpha(f.modelData.c, fm.containsMouse ? 0.75 : 0.4)
+                            color: f.on ? f.modelData.c : Qt.tint(m.theme.cCard, Qt.alpha(f.modelData.c, fm.containsMouse ? 0.5 : 0.32))
+                            border.width: 3; border.color: f.on ? "#3a1f2b" : f.modelData.c
                             Behavior on color { ColorAnimation { duration: 140 } }
+                            Rectangle { x: 6; y: 4; width: parent.width - 12; height: 3; color: "#ffffff"; opacity: f.on ? 0.5 : 0.18 }      // a little shine on top
                         }
                         PixSprite {                         // a kitty mochi with that feeling (pixel/make.py "mood...")
                             id: mochi
@@ -194,11 +198,6 @@ Pop {
                                 NumberAnimation { target: mochi; property: "bob"; to: -22; duration: 220; easing.type: Easing.OutQuad }
                                 NumberAnimation { target: mochi; property: "bob"; to: 0; duration: 420; easing.type: Easing.OutBounce }
                             }
-                        }
-                        PxRect {                            // 1-7 picks it
-                            x: 6; y: 6; width: 17; height: 17; radius: 4
-                            color: f.on ? "#3a1f2b" : Qt.alpha(f.modelData.c, 0.3)
-                            Text { anchors.centerIn: parent; text: f.index + 1; color: f.on ? f.modelData.c : m.theme.cText; font { family: m.theme.font; pixelSize: 11 } }
                         }
                         MoodBurst { id: hearts; anchors.horizontalCenter: parent.horizontalCenter; y: 6; tint: Qt.darker(f.modelData.c, 1.15) }
                         Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 } text: f.modelData.n.toLowerCase()
@@ -231,12 +230,12 @@ Pop {
                             else if (e.key >= Qt.Key_1 && e.key <= Qt.Key_7 && !what.text) { m.pick = m.feelings[e.key - Qt.Key_1].n; e.accepted = true; }
                         }
                     }
-                    Text { visible: !what.text; text: (m.pick ? m.asks[m.pick] : "what happened?") + " (you can skip this)"; color: Qt.alpha("#3a1f2b", 0.45); font: what.font }
+                    Text { visible: !what.text; text: m.pick ? m.asks[m.pick] : "what happened?"; color: Qt.alpha("#3a1f2b", 0.45); font: what.font }
                 }
             }
             Item {
                 width: parent.width; height: 40
-                Text { anchors.verticalCenter: parent.verticalCenter; text: m.said || "1–7 pick · Enter save"
+                Text { anchors.verticalCenter: parent.verticalCenter; text: m.said
                     color: m.said ? m.theme.cAccent : Qt.alpha(m.theme.cSub, 0.75); font { family: m.theme.font; pixelSize: 12 } }
                 Row {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -264,7 +263,7 @@ Pop {
             Row {                                       // this week: a tiny mochi for each day I logged
                 id: weekRow
                 spacing: 10
-                Text { anchors.verticalCenter: parent.verticalCenter; width: 74; text: "this week"; color: m.theme.cSub; font { family: m.theme.font; pixelSize: 13 } }
+                Text { anchors.verticalCenter: parent.verticalCenter; width: 74; text: "this week"; color: m.theme.cText; font { family: m.theme.font; pixelSize: 13 } }
                 Repeater {
                     model: m.week
                     Column {
@@ -273,21 +272,18 @@ Pop {
                         required property int index
                         readonly property var got: m.byDay[modelData] || []
                         readonly property bool now: modelData === Qt.formatDate(new Date(), "yyyy-MM-dd")
-                        spacing: 3
+                        spacing: 12                     // the shelf plank sits in this gap (drawn on the room canvas)
                         Item {
                             width: 44; height: 40
-                            PxRect { anchors.fill: parent; radius: 10
-                                color: wd.got.length ? Qt.alpha(m.colour(wd.got[wd.got.length - 1].f), 0.35) : Qt.alpha(m.theme.cText, wd.modelData > Qt.formatDate(new Date(), "yyyy-MM-dd") ? 0.03 : 0.07)
-                                border.width: wd.now ? 2 : 0; border.color: m.theme.cAccent }
-                            Repeater {                  // dotted square for a day with nothing
-                                model: wd.got.length ? 0 : 4
-                                Rectangle { required property int index; width: 4; height: 4; color: Qt.alpha(m.theme.cSub, 0.35)
-                                    x: index % 2 ? 26 : 14; y: index < 2 ? 12 : 24 }
-                            }
+                            PxRect { visible: wd.got.length > 0; anchors.fill: parent; radius: 10; color: Qt.darker(m.colour(wd.got.length ? wd.got[wd.got.length - 1].f : "Happy"), 1.45) }       // the lip
+                            PxRect { width: parent.width; height: parent.height - (wd.got.length ? 4 : 0); radius: 10      // a logged day: its mood; an empty one: just an outline on the shelf
+                                color: wd.got.length ? m.colour(wd.got[wd.got.length - 1].f) : "transparent"
+                                border.width: wd.now ? 3 : wd.got.length ? 0 : 2
+                                border.color: wd.now ? m.theme.cAccent : Qt.alpha(m.theme.cText, wd.modelData > Qt.formatDate(new Date(), "yyyy-MM-dd") ? 0.22 : 0.4) }
                             PixSprite {
                                 id: wm
                                 visible: wd.got.length > 0
-                                anchors.centerIn: parent
+                                anchors.horizontalCenter: parent.horizontalCenter; y: Math.round((parent.height - 4 - height) / 2)
                                 art: wd.got.length ? m.artOf(wd.got[wd.got.length - 1].f) : "moodunsure"; c: 2
                                 body: wd.got.length ? m.colour(wd.got[wd.got.length - 1].f) : "#ffc8e6"
                                 scale: 0
@@ -299,15 +295,10 @@ Pop {
                                 onVisibleChanged: if (visible) wpop.restart()
                                 Connections { target: m; function onBeatChanged() { if (wm.visible && m.tab === 0) wpop.restart(); } }
                             }
-                            PixSprite {                 // today twinkles
-                                visible: wd.now; art: "sparkle"; c: 1; accent: Cute.butter
-                                anchors { right: parent.right; top: parent.top; rightMargin: -4; topMargin: -4 }
-                                SequentialAnimation on opacity { running: m.open && wd.now; loops: Animation.Infinite
-                                    NumberAnimation { from: 1; to: 0.2; duration: 700 } NumberAnimation { from: 0.2; to: 1; duration: 700 } }
-                            }
+
                         }
                         Text { anchors.horizontalCenter: parent.horizontalCenter; text: ["m", "t", "w", "t", "f", "s", "s"][wd.index]
-                            color: wd.now ? m.theme.cAccent : Qt.alpha(m.theme.cSub, 0.7); font { family: m.theme.font; pixelSize: 11 } }
+                            color: wd.now ? m.theme.cAccent : Qt.alpha(m.theme.cText, 0.75); font { family: m.theme.font; pixelSize: 12; bold: wd.now } }
                     }
                 }
             }
@@ -319,7 +310,7 @@ Pop {
             Behavior on opacity { NumberAnimation { duration: 170 } }
             transform: Translate { y: m.tab === 1 ? 0 : 16; Behavior on y { NumberAnimation { duration: 260; easing.type: Easing.OutBack } } }
             x: 24; y: 50; width: parent.width - 48; height: 390
-            readonly property int cell: 52
+            readonly property int cell: 58
             readonly property int gap: 6
             readonly property var p: m.ym ? m.ym.split("-").map(Number) : [2026, 1]
             readonly property int lead: (new Date(p[0], p[1] - 1, 1).getDay() + 6) % 7
@@ -328,9 +319,10 @@ Pop {
             Row {
                 y: 0; spacing: monthTab.gap
                 Repeater { model: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-                    Text { required property string modelData; width: monthTab.cell; horizontalAlignment: Text.AlignHCenter; text: modelData; color: Qt.alpha(m.theme.cSub, 0.8); font { family: m.theme.font; pixelSize: 12 } } }
+                    Text { required property string modelData; width: monthTab.cell; horizontalAlignment: Text.AlignHCenter; text: modelData; color: modelData[0] === "s" ? m.theme.cAccent : Qt.alpha(m.theme.cSub, 0.8); font { family: m.theme.font; pixelSize: 12 } } }
             }
             Grid {
+                id: monthGrid
                 y: 22; columns: 7; spacing: monthTab.gap
                 Repeater {
                     model: monthTab.lead + monthTab.count
@@ -352,20 +344,31 @@ Pop {
                         Connections { target: m; function onBeatChanged() { if (m.tab === 1) popIn.restart(); } }
                         opacity: n > 0 ? 1 : 0          // the days before the 1st keep their place (a Grid skips hidden ones)
                         enabled: n > 0
-                        PxRect {                        // an empty day
+                        readonly property bool now: day.iso === monthTab.today
+                        PxRect {                        // a little tile: solid, with a darker lip, so the wallpaper hearts stay behind it
                             anchors.fill: parent; radius: 10
-                            color: Qt.alpha(m.theme.cText, day.iso > monthTab.today ? 0.04 : 0.1)
+                            color: Qt.tint(m.theme.cCard, Qt.alpha("#1a0c16", 0.35))
+                        }
+                        PxRect {
+                            width: parent.width; height: parent.height - 4; radius: 10
+                            opacity: day.iso > monthTab.today ? 0.5 : 1
+                            color: day.now && !day.list.length ? Qt.tint(m.theme.cCard, Qt.alpha(m.theme.cAccent, 0.45)) : Qt.tint(m.theme.cCard, Qt.alpha("#ffffff", 0.1))
                         }
                         Row {                           // the feelings of that day, side by side
-                            anchors.fill: parent; anchors.margins: 3
+                            x: 0; y: 0; width: parent.width; height: parent.height - 4
                             Repeater {
                                 model: day.list
-                                PxRect { required property var modelData; width: (day.width - 6) / day.list.length; height: day.height - 6; radius: day.list.length > 1 ? 4 : 8; color: m.colour(modelData.f) }
+                                PxRect { required property var modelData; width: day.width / day.list.length; height: day.height - 4; radius: day.list.length > 1 ? 4 : 10; color: m.colour(modelData.f) }
                             }
+                        }
+                        PixSprite {                     // that day's mochi face
+                            visible: day.list.length > 0
+                            art: day.list.length ? m.artOf(day.list[0].f) : "moodunsure"; c: 2; body: day.list.length ? m.colour(day.list[0].f) : "#ffc8e6"
+                            x: Math.round(parent.width - width - 4); y: Math.round(parent.height - height - 6)
                         }
                         PxRect {
                             id: ring
-                            anchors.fill: parent; radius: 10; color: "transparent"; border.width: day.cur ? 3 : day.iso === monthTab.today ? 2 : 0; border.color: day.cur ? m.theme.cAccent : m.theme.cText
+                            anchors.fill: parent; radius: 10; color: "transparent"; border.width: day.cur ? 3 : 0; border.color: m.theme.cAccent
                             SequentialAnimation on scale {  // the cursor breathes
                                 running: day.cur && m.open; loops: Animation.Infinite
                                 NumberAnimation { from: 1; to: 1.09; duration: 520; easing.type: Easing.InOutSine }
@@ -373,29 +376,14 @@ Pop {
                                 onRunningChanged: if (!running) ring.scale = 1
                             }
                         }
-                        PixSprite {                     // today twinkles
-                            id: twinkle
-                            visible: day.iso === monthTab.today
-                            art: "sparkle"; c: 2; accent: Cute.butter
-                            anchors { right: parent.right; top: parent.top; rightMargin: -6; topMargin: -6 }
-                            SequentialAnimation on opacity {
-                                running: m.open && twinkle.visible; loops: Animation.Infinite
-                                NumberAnimation { from: 1; to: 0.2; duration: 700 }
-                                NumberAnimation { from: 0.2; to: 1; duration: 700 }
-                            }
-                            SequentialAnimation on rotation {
-                                running: m.open && twinkle.visible; loops: Animation.Infinite
-                                NumberAnimation { from: -15; to: 15; duration: 1400; easing.type: Easing.InOutSine }
-                                NumberAnimation { from: 15; to: -15; duration: 1400; easing.type: Easing.InOutSine }
-                            }
-                        }
-                        Text { x: 6; y: 3; text: day.n; color: day.list.length ? "#3a1f2b" : Qt.alpha(m.theme.cText, 0.55); font { family: m.theme.font; pixelSize: 12 } }
+                        Text { x: 6; y: 3; text: day.n; color: day.list.length ? "#3a1f2b" : day.now ? m.theme.cText : Qt.alpha(m.theme.cText, 0.6); font { family: m.theme.font; pixelSize: 12; bold: day.now } }
                         MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: day.list.length ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onEntered: m.at = day.iso; onClicked: m.openDay(day.iso) }
                     }
                 }
             }
             Column {                                    // the month, and what it mostly felt like
+                id: monthSide
                 x: 7 * monthTab.cell + 6 * monthTab.gap + 22; y: 0; width: parent.width - x; spacing: 12
                 Row {
                     spacing: 8
@@ -470,7 +458,6 @@ Pop {
                     }
                 }
             }
-            Text { anchors.bottom: parent.bottom; text: "arrows move · Enter that day · [ ] month · Tab next"; color: Qt.alpha(m.theme.cSub, 0.75); font { family: m.theme.font; pixelSize: 12 } }
         }
 
         Item {                                          // days: the whole month, newest first
@@ -494,7 +481,7 @@ Pop {
             }
             ListView {
                 id: list
-                width: parent.width; height: parent.height - 26
+                width: parent.width; height: Math.min(390, contentHeight + 4)
                 clip: true; spacing: 8; boundsBehavior: Flickable.StopAtBounds
                 model: m.newest
                 delegate: Item {
@@ -502,7 +489,7 @@ Pop {
                     required property var modelData
                     required property int index
                     readonly property bool on: m.sel === index
-                    width: list.width; height: Math.max(64, words.implicitHeight + 40)
+                    width: list.width; height: Math.max(70, words.implicitHeight + 48)
                     opacity: 0
                     transform: Translate { id: slide; x: 0 }
                     SequentialAnimation {               // slide in from the right, one after another
@@ -516,12 +503,16 @@ Pop {
                     }
                     Component.onCompleted: arrive.start()
                     Connections { target: m; function onBeatChanged() { if (m.tab === 2) arrive.restart(); } }
-                    PxRect { anchors.fill: parent; radius: 12; color: Qt.alpha(m.colour(card.modelData.f), card.on ? 0.45 : cm.containsMouse ? 0.3 : 0.18)
+                    readonly property color hue: m.colour(card.modelData.f)
+                    PxRect { anchors.fill: parent; radius: 12; color: Qt.tint(m.theme.cCard, Qt.alpha("#1a0c16", 0.4)) }        // the lip
+                    PxRect { width: parent.width; height: parent.height - 4; radius: 12
+                        color: card.on ? Qt.tint(Qt.lighter(m.theme.cCard, 1.18), Qt.alpha(m.theme.cAccent, 0.2)) : Qt.lighter(m.theme.cCard, cm.containsMouse ? 1.26 : 1.16)      // one clean shade: the stamp carries the colour
                         border.width: card.on ? 3 : 0; border.color: m.theme.cAccent
                         Behavior on color { ColorAnimation { duration: 140 } } }
+                    PxRect { x: 10; y: Math.round((parent.height - 4 - height) / 2); width: 44; height: 44; radius: 10; color: card.hue }      // the stamp
                     PixSprite {
                         id: tiny
-                        x: 10; anchors.verticalCenter: parent.verticalCenter; art: m.artOf(card.modelData.f); c: 2; body: m.colour(card.modelData.f)
+                        x: 16; y: Math.round((parent.height - 4 - height) / 2); art: m.artOf(card.modelData.f); c: 2; body: card.hue
                         property real bob: 0
                         transform: Translate { y: tiny.bob }
                         SequentialAnimation on bob {    // the picked card's mochi hops
@@ -533,13 +524,18 @@ Pop {
                         }
                     }
                     Text {
-                        x: 56; y: 9
-                        text: Qt.formatDate(new Date(card.modelData.d + "T12:00"), "dddd d").toLowerCase() + (card.modelData.t ? " · " + card.modelData.t : "") + " · " + card.modelData.f.toLowerCase()
-                        color: m.theme.cText; font { family: m.theme.font; pixelSize: 14; styleName: "Medium" }
+                        x: 68; y: 10
+                        text: Qt.formatDate(new Date(card.modelData.d + "T12:00"), "dddd d").toLowerCase()
+                        color: m.theme.cText; font { family: m.theme.font; pixelSize: 14; bold: true }
+                    }
+                    Text {
+                        anchors { right: parent.right; rightMargin: 16 } y: 11
+                        text: card.modelData.t || ""
+                        color: Qt.alpha(m.theme.cSub, 0.8); font { family: m.theme.font; pixelSize: 12 }
                     }
                     Text {
                         id: words
-                        x: 56; y: 30; width: parent.width - 70
+                        x: 68; y: 32; width: parent.width - 84
                         text: card.modelData.text || "(no words, just the feeling)"; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                         color: card.modelData.text ? m.theme.cText : Qt.alpha(m.theme.cSub, 0.7); font { family: m.theme.font; pixelSize: 13 }
                     }
@@ -547,7 +543,6 @@ Pop {
                         onClicked: { m.sel = card.index; m.openEntry(card.index); } }
                 }
             }
-            Text { anchors.bottom: parent.bottom; text: "↑↓ pick · Enter open in Obsidian · [ ] month · Tab next"; color: Qt.alpha(m.theme.cSub, 0.75); font { family: m.theme.font; pixelSize: 12 } }
         }
     }
 
@@ -560,6 +555,9 @@ Pop {
             readonly property int tabNow: m.tab; onTabNowChanged: requestPaint()
             anchors.fill: parent; renderStrategy: Canvas.Immediate
             Connections { target: weekRow; function onYChanged() { room.requestPaint(); } }
+            Connections { target: colShift; function onYChanged() { room.requestPaint(); } }     // the page slides in: keep the floor and shelf under it
+            Connections { target: m; function onOpenChanged() { if (m.open) settle.restart(); } }
+            Timer { id: settle; interval: 450; onTriggered: room.requestPaint() }                 // once the pop-in has landed
             onPaint: {
                 let g = getContext("2d"), W = width, H = height; g.clearRect(0, 0, W, H);
                 let hue = m.pick ? m.colour(m.pick) : "#c98bb5";
@@ -578,11 +576,12 @@ Pop {
                     g.fillStyle = String(wood); g.fillRect(0, D, W, H - D);
                     g.fillStyle = String(Qt.lighter(wood, 1.18)); g.fillRect(0, D, W, 4);
                     g.fillStyle = String(Qt.darker(wood, 1.14)); for (let y = D + 22, r = 0; y < H; y += 22, r++) { g.fillRect(0, y, W, 3); for (let x = 70 + r % 2 * 110; x < W; x += 220) g.fillRect(x, y - 22, 3, 22); }
-                    let rx = Math.round((weekRow.mapToItem(room, 0, 0).x + 72) / 4) * 4, rw = 7 * 54 + 12, ry = D + 8, rh = H - D - 18;                                   // a striped rug
-                    g.fillStyle = String(Cute.isLight ? Cute.candy("#ff8fb1", 0.45) : Qt.tint("#ff8fb1", Qt.alpha(Cute.shade, 0.5))); g.fillRect(rx, ry, rw, rh);
-                    g.fillStyle = String(Cute.isLight ? Cute.candy("#c9a0ff", 0.45) : Qt.tint("#c9a0ff", Qt.alpha(Cute.shade, 0.5)));
-                    for (let x = rx + 12; x < rx + rw - 8; x += 24) g.fillRect(x, ry, 8, rh);
-                    g.fillStyle = String(Qt.lighter(wood, 1.3)); for (let x = rx; x < rx + rw; x += 8) { g.fillRect(x, ry - 4, 4, 4); g.fillRect(x, ry + rh, 4, 4); }     // fringe
+                    let o = weekRow.mapToItem(room, 0, 0), sx = Math.round((o.x + 74) / 4) * 4, sw = Math.round((7 * 54 + 16) / 4) * 4, sy = Math.round((o.y + 40) / 4) * 4;     // a little shelf the week sits on
+                    let plank = Qt.lighter(wood, 1.32);
+                    g.fillStyle = String(Qt.darker(wood, 1.35)); g.fillRect(sx + 16, sy + 8, 8, 12); g.fillRect(sx + sw - 24, sy + 8, 8, 12);   // brackets
+                    g.fillStyle = String(Qt.darker(wood, 1.5)); g.fillRect(sx, sy + 8, sw, 4);                                                    // its shadow
+                    g.fillStyle = String(plank); g.fillRect(sx, sy, sw, 8);
+                    g.fillStyle = String(Qt.lighter(plank, 1.15)); g.fillRect(sx, sy, sw, 2);                                                     // top edge catches the light
                 }
                 for (let j = 0; j < 6; j++) { let k = Math.round(6 - Math.sqrt(36 - (5.5 - j) * (5.5 - j))) * 4; for (let y of [j * 4, H - 4 - j * 4]) { g.clearRect(0, y, k, 4); g.clearRect(W - k, y, k, 4); } }
             }

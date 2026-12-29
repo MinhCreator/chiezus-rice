@@ -24,7 +24,7 @@ ShellRoot {
     readonly property color cAccent2: Cute.isLight ? Cute.pink : "#ffc8e6"
     readonly property color cText: Cute.isLight ? Cute.text : "#fff2f6"
     readonly property color cSub: Cute.isLight ? Cute.subtext : "#d8b4c3"
-    readonly property string font: "Pixelon UI"
+    readonly property string font: Cute.fontUi
 
     property bool open: false
     property bool shown: false          // true while open or fading out
@@ -36,6 +36,35 @@ ShellRoot {
     readonly property var titleArt: ["love", "flower", "sparkle", "bow"]
     property int mood: 0
     property var wsList: []
+    // Tab: show everything: workspaces 1 to 10 (empty ones too) and the special ones (alt A / Z / X).
+    // special workspaces have no number in hyprland, so they get a stand-in one below zero (-1, -2, ...)
+    property bool everything: false
+    property var specials: []           // "special:a", ... (sorted)
+    function specialId(name) { let i = root.specials.indexOf(name); return i < 0 ? -99 : -(i + 1); }
+    function wsArg(id) { return id < 0 ? '"' + (root.specials[-id - 1] || "") + '"' : String(id); }    // for hyprctl moves
+    function listFor(nums) {
+        let ids = nums.slice();
+        if (root.everything) for (let i = 1; i <= 10; i++) if (ids.indexOf(i) === -1) ids.push(i);
+        ids.sort((a, b) => a - b);
+        let out = ids.map(id => ({ id: id }));
+        if (root.everything && root.specials.length) {
+            let cols = n => n <= 2 ? Math.max(1, n) : (n <= 4 ? 2 : (n <= 9 ? 3 : (n <= 12 ? 4 : 5)));      // same as the grid
+            let c = cols(out.length + root.specials.length);
+            for (let t = 0; t < 2; t++) c = cols(out.length + (c - out.length % c) % c + root.specials.length);
+            let pad = (c - out.length % c) % c + (root.specials.length < c ? Math.floor((c - root.specials.length) / 2) : 0);   // + centre their row
+            for (let k = 0; k < pad; k++) out.push({ id: -500 - k, spacer: true });        // empty cells: the hidden ones get their own row
+            root.specials.forEach((n, k) => out.push({ id: -(k + 1), name: n, special: true }));
+        }
+        return out;
+    }
+    function hop(i, d) { let n = root.wsList.length; do { i = (i + d + n) % n; } while (root.wsList[i] && root.wsList[i].spacer); return i; }   // arrows skip the empty cells
+    function land(i, d) { while (root.wsList[i] && root.wsList[i].spacer) i += d; return Math.max(0, i); }
+    function relist(want) {
+        let list = root.listFor(root.info.w);
+        if (want === undefined) want = root.wsList[root.sel] ? root.wsList[root.sel].id : -1000;
+        if (list.map(x => x.id).join(",") !== root.wsList.map(x => x.id).join(",")) root.wsList = list;
+        root.sel = Math.max(0, list.findIndex(x => x.id === want));
+    }
     property int rev: 0                 // bumps on each open, so previews are captured fresh
 
     // window + workspace data comes straight from hyprctl (Quickshell's cached copy can lag behind
@@ -59,22 +88,15 @@ ShellRoot {
         let c = {};
         (d.c || []).forEach(x => { c[String(x.address).replace(/^0x/, "")] = x; });
         let ids = (d.w || []).filter(w => typeof w.id === "number" && w.id > 0 && w.id !== 77).map(w => w.id).sort((a, b) => a - b);
+        root.specials = (d.w || []).map(w => String(w.name || "")).filter(n => /^special:/.test(n)).sort();
         root.info = { c: c, w: ids };
         // only rebuild the cards when the set of workspaces changed (no flicker / pop-in replay)
-        if (ids.join(",") !== root.wsList.map(w => w.id).join(",")) {
-            let keep = root.wsList[root.sel] ? root.wsList[root.sel].id : -1;
-            root.wsList = ids.map(id => ({ id: id }));
-            let want = root.selectCurrent ? (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1) : keep;
-            root.sel = Math.max(0, ids.indexOf(want));
-        } else if (root.selectCurrent) {
-            let cur = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1;
-            root.sel = Math.max(0, ids.indexOf(cur));
-        }
+        root.relist(root.selectCurrent ? (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1) : undefined);
         root.selectCurrent = false;
         root.rev++;
     }
     function clientOf(t) { root.rev; return (t && root.info.c[String(t.address).replace(/^0x/, "")]) || null; }
-    function wsOf(t) { let c = root.clientOf(t); return c && c.workspace ? c.workspace.id : -1; }
+    function wsOf(t) { let c = root.clientOf(t); return !c || !c.workspace ? -1 : typeof c.workspace.id === "number" ? c.workspace.id : root.specialId(c.workspace.name); }
     Connections {   // live: refresh while open whenever windows/workspaces change
         target: Hyprland
         function onRawEvent(ev) {
@@ -91,13 +113,14 @@ ShellRoot {
         root.fetch();
         root.mood = Math.floor(Math.random() * 4);
     }
-    function toggle() { if (root.open) root.close(); else { root.rebuild(); root.shown = true; root.open = true; } }
+    function toggle() { if (root.open) root.close(); else { root.everything = false; root.rebuild(); root.shown = true; root.open = true; } }
     function close() { root.open = false; }
     function go(i) {
         let w = root.wsList[i];
-        if (!w) return;
+        if (!w || w.spacer) return;
         root.close();
-        Hyprland.dispatch('hl.dsp.focus({workspace="' + w.id + '"})');
+        if (w.special) Hyprland.dispatch('hl.dsp.workspace.toggle_special("' + w.name.slice(8) + '")');
+        else Hyprland.dispatch('hl.dsp.focus({workspace="' + w.id + '"})');
     }
     // closing apps: middle-click a window preview, or Ctrl+Q closes the target window
     // (the one under the mouse, else the most recently used one on the selected workspace)
@@ -132,7 +155,7 @@ ShellRoot {
     property int dropOn: -1
     function swap(i, j) {
         let a = root.wsList[i], b = root.wsList[j];
-        if (!a || !b || i === j) return;
+        if (!a || !b || i === j || a.special || b.special || a.spacer || b.spacer) return;      // special ones keep their apps
         if (swapper.running) return;
         let wa = root.windowsOf(a).map(t => t.address), wb = root.windowsOf(b).map(t => t.address);
         // one move at a time, in order, through a parking workspace, so the two sets never mix:
@@ -170,13 +193,9 @@ ShellRoot {
             c[k] = ch ? Object.assign({}, root.info.c[k], ch) : root.info.c[k];
             if (ch && ch.workspace && w.indexOf(ch.workspace.id) === -1) w.push(ch.workspace.id);
         }
-        w.sort((x, y) => x - y);
+        w = w.filter(x => typeof x === "number" && x > 0).sort((x, y) => x - y);
         root.info = { c: c, w: w };
-        if (w.join(",") !== root.wsList.map(x => x.id).join(",")) {
-            let keep = root.wsList[root.sel] ? root.wsList[root.sel].id : -1;
-            root.wsList = w.map(id => ({ id: id }));
-            root.sel = Math.max(0, w.indexOf(keep));
-        }
+        root.relist();
         root.rev++;
         root.thawCards();   // triggers the bounce on the touched cards
     }
@@ -227,10 +246,10 @@ ShellRoot {
         if (!t || swapper.running) return;
         if (root.wsOf(t) === wsId) return;
         swapper.command = ["hyprctl", "dispatch", "hl.dsp.window.move({ window = \"address:0x"
-            + String(t.address).replace(/^0x/, "") + "\", workspace = " + wsId + ", follow = false })"];
+            + String(t.address).replace(/^0x/, "") + "\", workspace = " + root.wsArg(wsId) + ", follow = false })"];
         root.popIds = [root.wsOf(t), wsId];
         let kt = String(t.address).replace(/^0x/, "");
-        root.patchClients((k, c) => k === kt ? { workspace: { id: wsId, name: String(wsId) } } : null);
+        root.patchClients((k, c) => k === kt ? { workspace: wsId < 0 ? { name: root.specials[-wsId - 1] } : { id: wsId, name: String(wsId) } } : null);
         swapper.running = true;
         Quickshell.execDetached(["pw-play", "--volume=0.3",
             Quickshell.env("HOME") + "/.config/cute/sounds/kit/reusables/toggle/sfx.wav"]);
@@ -241,7 +260,7 @@ ShellRoot {
         if (!t) return;
         if (sw && root.wsOf(sw) === root.wsOf(t)) { root.swapWins(t, sw); return; }
         if (to === -2) root.moveWin(t, root.freeWorkspaceId());
-        else if (to >= 0 && root.wsList[to]) root.moveWin(t, root.wsList[to].id);
+        else if (to >= 0 && root.wsList[to] && !root.wsList[to].spacer) root.moveWin(t, root.wsList[to].id);
     }
 
     function cardAt(p) {   // index of the card under a point in grid coordinates
@@ -258,7 +277,7 @@ ShellRoot {
         root.rev;
         return Hyprland.toplevels.values.filter(t => {
             let c = root.clientOf(t);
-            return c && c.workspace && c.workspace.id === ws.id && c.size && !c.hidden;
+            return c && c.workspace && (ws.special ? c.workspace.name === ws.name : c.workspace.id === ws.id) && c.size && !c.hidden;
         });
     }
 
@@ -280,6 +299,7 @@ ShellRoot {
     IpcHandler {
         target: "mood"
         function toggle(): void { let p = root.load(moodBox); if (p.open) p.close(); else p.show(); }
+        function tab(n: int): void { let p = moodBox.item; if (p && p.open) p.tab = n; }
     }
     // ask once in the evening (cute-mood due: from 20:30, not done or snoozed), never in focus mode or over a full-screen app
     Process {
@@ -363,6 +383,22 @@ ShellRoot {
         function busy(): string { return paintBox.item && paintBox.item.open ? "yes" : "no"; }
         function close(): string { if (paintBox.item) paintBox.item.finish("cancel"); return "ok"; }
     }
+    LazyLoader {                  // the welcome (Welcome.qml): the first time pinxie starts, or ipc call welcome open
+        id: helloBox
+        Welcome { theme: root; onVisibleChanged: if (!visible) Qt.callLater(root.unload, helloBox) }
+    }
+    IpcHandler {
+        target: "welcome"
+        function open(): string { root.load(helloBox).begin(); return "ok"; }
+        function step(i: int): string { let w = helloBox.item; if (!w || !w.open) return "closed"; w.go(i - w.step); return w.steps[w.step]; }
+        function close(): string { if (helloBox.item) helloBox.item.close(); return "ok"; }
+        function finish(): string { let w = helloBox.item; if (!w || !w.open) return "closed"; w.done(); return "ok"; }      // play the ending
+    }
+    FileView {                    // no ~/.config/cute/welcomed yet: a new pinxie, say hi once everything has started
+        path: Quickshell.env("HOME") + "/.config/cute/welcomed"; printErrors: false
+        onLoadFailed: helloT.start()
+    }
+    Timer { id: helloT; interval: 4000; onTriggered: root.load(helloBox).begin() }
     LazyLoader {                  // Super + , : my settings workshop
         id: shopBox
         Workshop { theme: root; onVisibleChanged: if (!visible) Qt.callLater(root.unload, shopBox) }
@@ -415,6 +451,7 @@ ShellRoot {
     IpcHandler {
         target: "overview"
         function toggle(): void { root.toggle(); }
+        function everything(): void { root.everything = !root.everything; root.relist(); root.rev++; }      // same as Tab
         function close(): void { root.close(); }
     }
 
@@ -443,10 +480,31 @@ ShellRoot {
             anchors.fill: parent
             opacity: win.fade
             gradient: Gradient {
-                GradientStop { position: 0.0; color: Cute.isLight ? Qt.alpha("#f2c3dd", 0.88) : Qt.alpha(Cute.crust, 0.9) }      // light: a soft candy veil, not a dark plum one
-                GradientStop { position: 1.0; color: Cute.isLight ? Qt.alpha("#d6c3f4", 0.9) : Qt.alpha(Cute.base, 0.9) }
+                GradientStop { position: 0.0; color: Cute.isLight ? Qt.alpha("#f2c3dd", 0.88) : Qt.alpha("#160d24", 0.94) }      // light: a soft candy veil; dark: a clean night sky
+                GradientStop { position: 0.6; color: Cute.isLight ? Qt.alpha("#e4c6ec", 0.89) : Qt.alpha("#221233", 0.94) }
+                GradientStop { position: 1.0; color: Cute.isLight ? Qt.alpha("#d6c3f4", 0.9) : Qt.alpha("#3a1840", 0.94) }
             }
             MouseArea { anchors.fill: parent; onClicked: root.close() }
+        }
+
+        Canvas {   // a still field of tiny pixel stars (dark mode), painted once
+            anchors.fill: parent
+            visible: !Cute.isLight
+            opacity: win.fade
+            onWidthChanged: requestPaint()
+            onPaint: {
+                let g = getContext("2d"), W = width, H = height * 0.8;
+                g.reset();
+                let rnd = s => { s = Math.sin(s * 91.7 + 47.3) * 43758.5453; return s - Math.floor(s); };
+                let tone = ["#fff3e2", "#ffd6ea", "#e6d4ff"];
+                for (let i = 0; i < 90; i++) {
+                    let x = Math.round(rnd(i) * W / 2) * 2, y = Math.round(rnd(i + 200) * H / 2) * 2, big = rnd(i + 400) > 0.86;
+                    g.globalAlpha = 0.25 + rnd(i + 600) * 0.5 * (1 - y / H * 0.6);
+                    g.fillStyle = tone[i % 3];
+                    if (big) { g.fillRect(x - 2, y, 6, 2); g.fillRect(x, y - 2, 2, 6); } else g.fillRect(x, y, 2, 2);
+                }
+                g.globalAlpha = 1;
+            }
         }
 
         Repeater {   // big soft colour blobs drifting slowly behind everything
@@ -486,7 +544,7 @@ ShellRoot {
             id: town
             visible: !Cute.isLight
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: win.height * 0.1
+            height: win.height * 0.13
             opacity: win.fade
             property int tick: 0
             Timer { running: root.shown && town.visible; repeat: true; interval: 1400; onTriggered: town.tick++ }
@@ -505,17 +563,18 @@ ShellRoot {
                     while (x < W) {
                         let bw = (10 + Math.floor(rnd(k) * 12)) * u, bh = Math.round(H * (0.45 + rnd(k + 9) * 0.55) / u) * u;
                         let top = H - bh;
-                        g.fillStyle = String(Cute.mantle);
+                        g.fillStyle = rnd(k + 7) > 0.5 ? "#2a1838" : "#25152f";
                         g.fillRect(x, top, bw, bh);
-                        g.fillStyle = String(Cute.base);
+                        g.fillStyle = "#3d2650";
                         g.fillRect(x, top, bw, u);                                     // roof edge
+                        g.fillRect(x, top, u, bh);                                     // a lit side
                         if (rnd(k + 3) > 0.75) { g.fillRect(x + bw / 2 - u, top - 3 * u, u * 2, 3 * u); }   // chimney / antenna
                         for (let wy = top + 3 * u; wy < H - 2 * u; wy += 5 * u)
                             for (let wx = x + 3 * u; wx < x + bw - 3 * u; wx += 5 * u) {
-                                let on = rnd(wx * 0.37 + wy * 1.7 + Math.floor((townArt.tick + rnd(wx + wy) * 7) / 3) * 13.1) > 0.82;
+                                let on = rnd(wx * 0.37 + wy * 1.7 + Math.floor((townArt.tick + rnd(wx + wy) * 7) / 3) * 13.1) > 0.72;
                                 if (!on) continue;
                                 g.fillStyle = lit[Math.floor(rnd(wx + wy * 3) * lit.length)];
-                                g.globalAlpha = 0.7;
+                                g.globalAlpha = 0.9;
                                 g.fillRect(wx, wy, u * 2, u * 2);
                                 g.globalAlpha = 1;
                             }
@@ -577,7 +636,7 @@ ShellRoot {
         }
 
         Repeater {   // pixel hearts, flowers, bows and sparkles floating up, moving in whole pixels (only while open)
-            model: Cute.isLight ? 26 : 12
+            model: Cute.isLight ? 26 : 7
             delegate: PixSprite {
                 id: fl
                 required property int index
@@ -590,7 +649,7 @@ ShellRoot {
                 readonly property real rise: t % 1
                 x: Math.round((seed2 * win.width + Math.sin(rise * Math.PI * 2 * (1 + seed * 2) + index) * (25 + seed2 * 45)) / c) * c
                 y: Math.round((win.height + 30 - rise * (win.height + 80)) / c) * c
-                opacity: win.fade * 0.7 * Math.round(Math.sin(Math.PI * rise) * 5) / 5
+                opacity: win.fade * (Cute.isLight ? 0.7 : 0.5) * Math.round(Math.sin(Math.PI * rise) * 5) / 5
                 NumberAnimation on t {
                     running: root.shown
                     from: fl.seed; to: fl.seed + 1
@@ -652,10 +711,11 @@ ShellRoot {
                     if (j >= 0 && j < n) root.swap(root.sel, j);
                 }
                 else if (Vim.key(e, false) === Qt.Key_Escape) root.close();
-                else if (Vim.key(e, false) === Qt.Key_Right && n) root.sel = (root.sel + 1) % n;
-                else if (Vim.key(e, false) === Qt.Key_Left && n) root.sel = (root.sel - 1 + n) % n;
-                else if (Vim.key(e, false) === Qt.Key_Down && n) root.sel = Math.min(n - 1, root.sel + grid.columns);
-                else if (Vim.key(e, false) === Qt.Key_Up && n) root.sel = Math.max(0, root.sel - grid.columns);
+                else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { root.everything = !root.everything; root.relist(); root.rev++; }
+                else if (Vim.key(e, false) === Qt.Key_Right && n) root.sel = root.hop(root.sel, 1);
+                else if (Vim.key(e, false) === Qt.Key_Left && n) root.sel = root.hop(root.sel, -1);
+                else if (Vim.key(e, false) === Qt.Key_Down && n) root.sel = root.land(Math.min(n - 1, root.sel + grid.columns), -1);
+                else if (Vim.key(e, false) === Qt.Key_Up && n) root.sel = root.land(Math.max(0, root.sel - grid.columns), -1);
                 else if (Vim.key(e, false) === Qt.Key_Return || Vim.key(e, false) === Qt.Key_Enter || Vim.key(e, false) === Qt.Key_Space) root.go(root.sel);
                 else if (Vim.key(e, false) >= Qt.Key_1 && Vim.key(e, false) <= Qt.Key_9) {
                     let id = Vim.key(e, false) - Qt.Key_0;
@@ -675,41 +735,13 @@ ShellRoot {
             opacity: win.fade
             scale: 0.94 + 0.06 * win.fade
 
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 16
-                PixSprite { art: root.titleArt[root.mood]; c: 3; accent: root.cAccent; anchors.verticalCenter: parent.verticalCenter }
-                Text {
-                    text: root.titles[root.mood]
-                    color: Cute.isLight ? "#bc237c" : root.cAccent2
-                    font.family: root.font
-                    font.pixelSize: 26
-                    font.weight: Font.DemiBold
-                    style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.35)
-                }
-                PixSprite { art: root.titleArt[root.mood]; c: 3; accent: root.cAccent; anchors.verticalCenter: parent.verticalCenter }
-            }
-            Text {   // tiny summary under the title
-                anchors.horizontalCenter: parent.horizontalCenter
-                topPadding: -14
-                bottomPadding: 26            // room for the chick that perches on the picked card
-                text: {
-                    root.rev;
-                    let n = root.wsList.length, a = Object.keys(root.info.c).filter(k => {
-                        let c = root.info.c[k]; return c.workspace && c.workspace.id > 0 && c.workspace.id !== 77; }).length;
-                    return n + (n === 1 ? " space" : " spaces") + " · " + a + (a === 1 ? " app" : " apps") + " · "
-                         + Qt.formatTime(new Date(), "hh:mm");
-                }
-                color: Cute.isLight ? root.cText : Qt.alpha(root.cSub, 0.75)
-                font.family: root.font
-                font.pixelSize: 13
-            }
+            Item { width: 1; height: 20 }      // room for the chick that perches on the picked card
 
             Grid {
                 id: grid
                 anchors.horizontalCenter: parent.horizontalCenter
                 readonly property int n: root.wsList.length
-                columns: n <= 2 ? Math.max(1, n) : (n <= 4 ? 2 : (n <= 9 ? 3 : 4))
+                columns: n <= 2 ? Math.max(1, n) : (n <= 4 ? 2 : (n <= 9 ? 3 : (n <= 12 ? 4 : 5)))
                 spacing: 22
                 // card size: fit the grid on screen, keep the monitor's shape
                 readonly property real cardW: Math.min(n <= 2 ? 520 : 400,
@@ -725,8 +757,8 @@ ShellRoot {
                         required property var modelData
                         required property int index
                         readonly property bool picked: root.sel === index
-                        readonly property color hue: root.wsHue(modelData.id)
-                        readonly property bool current: Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === modelData.id
+                        readonly property color hue: modelData.special ? (Cute.isLight ? root.cAccent2 : "#c9a0ff") : root.wsHue(modelData.id)
+                        readonly property bool current: !modelData.special && !!Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === modelData.id
                         readonly property bool dragged: root.dragFrom === index
                         readonly property bool winOver: !!root.winDrag && root.winDropOn === index && !root.winSwapWith
                                                         && root.wsOf(root.winDrag) !== modelData.id
@@ -738,7 +770,9 @@ ShellRoot {
                         // pop in one after another, with a little bounce
                         property real pop: 0
                         scale: 0.6 + 0.4 * pop
-                        opacity: Math.min(1, pop * 1.4)
+                        opacity: modelData.spacer ? 0 : Math.min(1, pop * 1.4)
+                        enabled: !modelData.spacer
+                        readonly property bool hidden: modelData.special === true        // a special (alt A / Z / X) workspace
                         SequentialAnimation {
                             running: root.open
                             PauseAnimation { duration: 40 + cell.index * 55 }
@@ -768,8 +802,8 @@ ShellRoot {
                             }
                         }
 
-                        Repeater {   // little cat ears on every card
-                            model: [0.13, 0.27]
+                        Repeater {   // little cat ears on every card (not on the hidden ones)
+                            model: cell.hidden ? [] : [0.13, 0.27]
                             delegate: PixSprite {
                                 required property real modelData
                                 art: "topcat"; c: 3
@@ -786,8 +820,8 @@ ShellRoot {
                             anchors.fill: parent
                             radius: 18
                             gradient: Gradient {
-                                GradientStop { position: 0.0; color: Qt.lighter(root.cCard, 1.18) }
-                                GradientStop { position: 1.0; color: root.cCard }
+                                GradientStop { position: 0.0; color: cell.hidden ? (Cute.isLight ? "#e6dcff" : "#2d2858") : Qt.lighter(root.cCard, 1.18) }
+                                GradientStop { position: 1.0; color: cell.hidden ? (Cute.isLight ? "#d6c8f6" : "#1c1a3c") : root.cCard }
                             }
                             border.width: cell.picked ? 3 : 2
                             border.color: Cute.isLight ? (cell.picked ? root.cAccent : Qt.alpha(root.cAccent, 0.28)) : cell.hue
@@ -988,23 +1022,28 @@ ShellRoot {
                                 }
                             }
 
-                            PxRect {   // workspace number bubble (above the window previews)
+                            PxRect {   // workspace number (above the window previews); the one u're on gets a heart
                                 z: 10
                                 x: 10; y: 10
-                                width: 30; height: 30; radius: 15
+                                width: Math.max(30, badgeRow.implicitWidth + 18); height: 30; radius: 15
                                 color: Cute.isLight ? (cell.current ? root.cAccent : root.cAccent2) : cell.hue
                                 border.width: 2
                                 border.color: Cute.isLight ? Qt.rgba(1, 1, 1, 0.7) : "#3a1f2b"
-                                Text {
+                                Row {
+                                    id: badgeRow
                                     anchors.centerIn: parent
-                                    visible: !cell.current
-                                    text: cell.modelData.id
-                                    color: root.cBase
-                                    font.family: root.font
-                                    font.pixelSize: 15
-                                    font.weight: Font.Bold
+                                    spacing: 5
+                                    PixSprite { anchors.verticalCenter: parent.verticalCenter; visible: cell.hidden; art: "moon"; c: 2; accent: root.cBase; body: root.cBase }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: cell.modelData.special ? "alt " + cell.modelData.name.slice(8).toUpperCase() : cell.modelData.id
+                                        color: root.cBase
+                                        font.family: root.font
+                                        font.pixelSize: 15
+                                        font.weight: Font.Bold
+                                    }
+                                    PixSprite { anchors.verticalCenter: parent.verticalCenter; visible: cell.current; art: "love"; c: 2; accent: root.cBase }
                                 }
-                                PixSprite { anchors.centerIn: parent; visible: cell.current; art: "love"; c: 2; accent: root.cBase }
                             }
 
                             MouseArea {   // click: go there · drag onto another card: swap them
@@ -1146,47 +1185,10 @@ ShellRoot {
                 }
             }
 
-            Row {   // short hint, as little key chips
+            KeyHints {   // short hint, quiet keycaps (same as the tools)
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 14
-                Repeater {
-                    model: [["@larr @rarr", "pick"], ["@enter", "go"], ["drag", "swap spaces"], ["Alt drag", "move window"], ["@shift @larr @rarr", "reorder"], ["Ctrl Q", "close"], ["Esc", "bye"]]
-                    delegate: Row {
-                        required property var modelData
-                        spacing: 6
-                        PxRect {
-                            anchors.verticalCenter: parent.verticalCenter
-                            height: 22; radius: 7
-                            width: keyT.implicitWidth + 14
-                            color: Qt.alpha(root.cAccent2, 0.16)
-                            border.width: 1
-                            border.color: Qt.alpha(root.cAccent2, 0.45)
-                            Row {   // "@name" is a drawing, the rest is text
-                                id: keyT
-                                anchors.centerIn: parent
-                                spacing: 6
-                                Repeater {
-                                    model: modelData[0].split(" ")
-                                    delegate: Item {
-                                        id: tok
-                                        required property string modelData
-                                        readonly property bool pic: modelData[0] === "@"
-                                        width: pic ? tokP.width : tokT.implicitWidth; height: 14
-                                        PixSprite { id: tokP; visible: tok.pic; anchors.verticalCenter: parent.verticalCenter; art: tok.pic ? tok.modelData.slice(1) : ""; c: 2; accent: root.cAccent2 }
-                                        Text { id: tokT; visible: !tok.pic; anchors.verticalCenter: parent.verticalCenter; text: tok.pic ? "" : tok.modelData; color: root.cAccent2; font.family: root.font; font.pixelSize: 12; font.weight: Font.Bold }
-                                    }
-                                }
-                            }
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: modelData[1]
-                            color: Qt.alpha(root.cSub, 0.85)
-                            font.family: root.font
-                            font.pixelSize: 12
-                        }
-                    }
-                }
+                theme: QtObject { readonly property color cText: root.cSub; readonly property string font: root.font }
+                hints: [["← →", "pick"], ["Enter", "go"], ["Tab", root.everything ? "less" : "everything"], ["drag", "swap spaces"], ["Alt drag", "move window"], ["Ctrl Q", "close"], ["Esc", "bye"]]
             }
         }
 
