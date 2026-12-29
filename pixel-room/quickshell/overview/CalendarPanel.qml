@@ -33,6 +33,18 @@ CutePanel {
                 for (let [x, h] of [[6, 90], [18, 130], [30, 70], [W - 24, 110], [W - 12, 80]]) { g.fillRect(x, H - h, 4, h); } g.fillStyle = "#8a5a3f"; for (let [x, h] of [[6, 90], [18, 130], [W - 24, 110]]) g.fillRect(x - 2, H - h - 16, 8, 18);
             }
         },
+        Item {                                  // a little fish leaps now and then
+            id: fish
+            x: 120; y: 380; width: 24; height: 20
+            opacity: 0
+            Timer { running: w.shown; repeat: true; interval: 5200; onTriggered: if (Math.random() < 0.6) { fish.x = 40 + Math.random() * 280; leap.restart(); } }
+            PixSprite { art: "fishy"; c: 2; body: Cute.peach; accent: Cute.accent; rotation: fish.turn }
+            property real turn: -30
+            ParallelAnimation { id: leap
+                SequentialAnimation { NumberAnimation { target: fish; property: "y"; from: 380; to: 336; duration: 380; easing.type: Easing.OutQuad } NumberAnimation { target: fish; property: "y"; to: 384; duration: 380; easing.type: Easing.InQuad } }
+                NumberAnimation { target: fish; property: "turn"; from: -40; to: 40; duration: 760 }
+                SequentialAnimation { NumberAnimation { target: fish; property: "opacity"; to: 1; duration: 60 } PauseAnimation { duration: 620 } NumberAnimation { target: fish; property: "opacity"; to: 0; duration: 80 } } }
+        },
         Repeater {                              // little waves drifting on the water
             model: 4
             Item {
@@ -66,6 +78,11 @@ CutePanel {
     readonly property var next: {       // next thing today
         let hm = Qt.formatTime(now, "HH:mm"), l = Events.on(Events.iso(now));
         return l.find(e => e.time && e.time >= hm) || l.find(e => !e.time) || null;
+    }
+    readonly property var soon: {       // nothing left today? the next thing in the coming two weeks
+        if (next) return null;
+        for (let i = 1; i <= 14; i++) { let d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), l = Events.on(Events.iso(d)); if (l.length) return { e: l[0], iso: Events.iso(d), n: i }; }
+        return null;
     }
     function go(d) { Cute.click(); shift = d === 0 ? 0 : shift + d; }
     keys.Keys.onPressed: e => {
@@ -196,15 +213,41 @@ CutePanel {
         }
         Text { x: 24; y: 12; text: Qt.formatTime(w.now, "HH:mm"); color: "white"; font { family: Cute.font; pixelSize: 62 } }
         Text { x: 26; y: 84; text: w.now.toLocaleDateString(w.en, "dddd, d MMM"); color: "white"; font { family: Cute.font; pixelSize: 20 } }
+        Row { x: 26; y: 112; spacing: 6; visible: !!w.today && !!w.today.sunrise
+            PixSprite { anchors.verticalCenter: parent.verticalCenter; art: "sun"; c: 1; body: "#fff0c2"; accent: "#fff0c2" }
+            Text { text: w.today ? w.today.sunrise + "  ~  " + w.today.sunset : ""; color: Qt.alpha("#ffffff", 0.8); font { family: Cute.font; pixelSize: 13 } }
+            PixSprite { anchors.verticalCenter: parent.verticalCenter; art: "moon"; c: 1; body: "#fff6e0"; accent: "#fff6e0" } }
         Text { x: 24; y: 146; text: w.wx ? Math.round(w.wx.current_temp) + "°" : ""; color: "white"; font { family: Cute.font; pixelSize: 72 } }
         Item {
             x: 24; y: 230; width: Math.min(186, tip.implicitWidth + 28); height: 32
             PixBox { anchors.fill: parent; radius: 12; color: Qt.rgba(1, 1, 1, 0.28) }
-            MouseArea { anchors.fill: parent; enabled: !!w.next; cursorShape: Qt.PointingHandCursor; onClicked: w.pick(Events.iso(w.now)) }
-            Text { id: tip; anchors.centerIn: parent; width: Math.min(implicitWidth, 162); elide: Text.ElideRight; textFormat: Text.PlainText; text: w.next ? (w.next.time ? w.next.time + " " : "") + w.next.title : w.tip; color: "white"; font { family: Cute.font; pixelSize: 17 } }
+            MouseArea { anchors.fill: parent; enabled: !!w.next || !!w.soon; cursorShape: Qt.PointingHandCursor; onClicked: w.pick(w.next ? Events.iso(w.now) : w.soon.iso) }
+            Text { id: tip; anchors.centerIn: parent; width: Math.min(implicitWidth, 162); elide: Text.ElideRight; textFormat: Text.PlainText
+                text: w.next ? (w.next.time ? w.next.time + " " : "") + w.next.title : w.soon ? (w.soon.n === 1 ? "tmrw: " : "in " + w.soon.n + " days: ") + w.soon.e.title : w.tip
+                color: "white"; font { family: Cute.font; pixelSize: 17 } }
         }
         PixSprite { visible: w.wet; art: "umbrella"; c: 6; x: 218; y: 148; accent: Cute.accent; body: Cute.pink }
-        PixSprite { art: "frog"; c: 6; x: 218; y: 208; body: Cute.frog; mood: w.sky === "clear" && w.day ? "happy" : "awake"; look: w.look; alive: w.shown }
+        PixSprite {
+            id: frog
+            art: "frog"; c: 6; x: 218; y: 208; body: Cute.frog; mood: talk.opacity > 0 || w.sky === "clear" && w.day ? "happy" : "awake"; look: w.look; alive: w.shown
+            transform: Translate { id: frogUp }
+            SequentialAnimation { id: frogHop
+                NumberAnimation { target: frogUp; property: "y"; to: -30; duration: 160; easing.type: Easing.OutQuad }
+                NumberAnimation { target: frogUp; property: "y"; to: 0; duration: 260; easing.type: Easing.OutBounce } }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.sfx("tap"); frogHop.restart(); talk.say(); } }
+        }
+        Item {                                  // what the frog says: ribbit, then the weather tip or what's coming
+            id: talk
+            x: 214; y: 168; width: said.implicitWidth + 20; height: 30
+            opacity: 0; visible: opacity > 0
+            property int n: 0
+            function say() { n++; fade.restart(); }
+            readonly property string line: n % 3 === 1 ? "ribbit!" : n % 3 === 2 ? w.tip : w.today ? "rain " + (w.today.pop || 0) + "% today" : "ribbit ribbit"
+            SequentialAnimation { id: fade; NumberAnimation { target: talk; property: "opacity"; to: 1; duration: 100 } PauseAnimation { duration: 1600 } NumberAnimation { target: talk; property: "opacity"; to: 0; duration: 300 } }
+            PixBox { anchors.fill: parent; radius: 8; u: 4; color: "#fff6fa" }
+            Rectangle { x: 30; y: parent.height; width: 8; height: 4; color: "#fff6fa" }
+            Text { id: said; anchors.centerIn: parent; text: talk.line; color: "#3a2a35"; font { family: Cute.font; pixelSize: 15 } }
+        }
         Row {
             x: 10; y: 288
             Repeater {
@@ -212,10 +255,14 @@ CutePanel {
                 Item {
                     required property var modelData
                     required property int index
+                    id: fday
                     width: 68; height: 90
+                    HoverHandler { id: fh }
+                    PixBox { visible: fh.hovered; x: 2; y: -4; width: 64; height: 96; radius: 10; u: 4; color: Qt.rgba(1, 1, 1, 0.18) }
                     Text { anchors.horizontalCenter: parent.horizontalCenter; text: index ? modelData.day : "today"; color: index ? (Cute.isLight ? Cute.subtext : Qt.alpha("#fff6fa", 0.72)) : w.tint; font { family: Cute.font; pixelSize: 15 } }
                     PixSprite { readonly property int k: modelData.code; anchors.horizontalCenter: parent.horizontalCenter; y: 23; c: 3; art: k <= 1 ? "sun" : k <= 48 ? "cloud" : k >= 95 ? "storm" : k >= 71 && k <= 77 ? "snow" : "rain"; body: "#f1cfe2" }
-                    Text { anchors.horizontalCenter: parent.horizontalCenter; y: 66; text: Math.round(modelData.max) + "°"; color: Cute.isLight ? Cute.text : "#fff6fa"; font { family: Cute.font; pixelSize: 18 } }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; y: 66; text: fh.hovered ? Math.round(modelData.min) + "~" + Math.round(modelData.max) : Math.round(modelData.max) + "°"; color: Cute.isLight ? Cute.text : "#fff6fa"; font { family: Cute.font; pixelSize: fh.hovered ? 14 : 18 } }
+                    Text { visible: fh.hovered; anchors.horizontalCenter: parent.horizontalCenter; y: 84; text: "rain " + (modelData.pop || 0) + "%"; color: "#cfe0ff"; font { family: Cute.font; pixelSize: 11 } }
                 }
             }
         }

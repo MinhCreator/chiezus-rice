@@ -3,6 +3,16 @@
 everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh`, or the **update ♡** button in super + , → me
 
 ## dec 29
+- new kind of top bar: the island! one little box in the middle, hover or click and it opens into a grid. pick it in settings, top bar, style
+- the island has ears, a bunny peeking from under it (pat it), sparkles, and pops out for a new song, a new letter, quiet mode and workspace changes
+- inside the island: a workspace strip with a sliding pill, rain falling in the weather tile, the sun walking across the clock, a beating battery heart, a song bar u can click to jump, picture buttons
+- island layout page: pick what shows small and open, and move the rows around
+- Super + I opens the island
+- the top bar layout page has a live peek of ur bar now, and pieces u drag onto the bar switch on by themselves. bell and tray can be always on too
+- calendar: click the frog, a fish jumps in the pond, sunrise and sunset, whats coming up next, hover a day for low and rain
+- volume: notes float out of the speakers, the little bars use cava, and a mic meter so u know it hears u
+- wifi: live speed and a ufo beam that gets busy when u download
+- screen time has its own little chart icon now
 
 - **a new top bar**: three little windows (left, middle, right) with pixel outlines and cat ears. the song, weather and battery slide out when u hover, all the way up to the top edge
 - **build ur own bar** in super , → top bar: drag pieces between left / middle / right / off, reorder them, and pick looks for everything (pac-man / kitty / bunny workspaces, cat / bunny / bear ears, weather picture or °, bars / hearts / dots dancer, blocks / heart / number battery, song with cover, title or buttons)

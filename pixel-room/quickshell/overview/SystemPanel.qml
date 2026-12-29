@@ -171,7 +171,7 @@ CutePanel {
             CuteIcon { size: 52; icon: Cute.dnd ? "󰂛" : "󰂚"; color: Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("notes")
                 Rectangle { visible: w.notes.length > 0; anchors { right: parent.right; top: parent.top } width: 22; height: 20; color: Cute.accent; Text { anchors.centerIn: parent; text: w.notes.length > 9 ? "9+" : w.notes.length; color: Cute.crust; font { family: Cute.font; pixelSize: 12 } } } }
             CuteIcon { size: 52; icon: "󰐥"; color: Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("power") }
-            CuteIcon { size: 52; icon: "󰔛"; color: Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("time") }
+            CuteIcon { size: 52; icon: "󰄨"; color: Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("time") }
         }
         Row {
             y: 274; width: parent.width; spacing: (width - 7 * 50) / 6

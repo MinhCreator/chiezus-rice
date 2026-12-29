@@ -138,6 +138,7 @@ Scope {
             ["Super W", "change wallpaper"],
             ["Super T", "light or dark theme"],
             ["Super Alt B", "the bar hides by itself, or stays"],
+            ["Super I", "open or close the island bar"],
             ["Fn F7 / F8", "screen brightness"],
             ["Super Ctrl scroll_wheel", "screen brightness (mouse)"],
             ["Super Ctrl Alt R", "emergency: reload the desktop if it acts up"],

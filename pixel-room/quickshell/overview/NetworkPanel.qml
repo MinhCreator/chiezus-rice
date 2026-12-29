@@ -205,6 +205,20 @@ CutePanel {
     }
 
     readonly property real cx: bodyW / 2
+    // ---- live speed (bytes a second, from /proc/net/dev, all but the loopback), read each second while open
+    property var rates: []
+    property var netWas: null
+    readonly property real downF: Math.min(1, Math.log10(1 + (rates[0] || 0) / 1024) / 4)      // 0 … 1, 10 MB/s ≈ full
+    function rate(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB/s" : b >= 1024 ? Math.round(b / 1024) + " kB/s" : Math.round(b) + " B/s"; }
+    FileView { id: netDev; path: "/proc/net/dev"; printErrors: false
+        onLoaded: {
+            let rx = 0, tx = 0;
+            for (let l of text().split("\n").slice(2)) { let p = l.trim().split(/[:\s]+/); if (p.length < 10 || p[0] === "lo") continue; rx += Number(p[1]); tx += Number(p[9]); }
+            let t = Date.now();
+            if (w.netWas) { let dt = Math.max(0.2, (t - w.netWas[2]) / 1000); w.rates = [Math.max(0, (rx - w.netWas[0]) / dt), Math.max(0, (tx - w.netWas[1]) / dt)]; }
+            w.netWas = [rx, tx, t];
+        } }
+    Timer { running: w.shown; repeat: true; interval: 1000; triggeredOnStart: true; onTriggered: netDev.reload() }
     readonly property real cy: 196
     scene: [
         Canvas {                                // sky, moon, roofs
@@ -579,10 +593,28 @@ CutePanel {
                 onPressed: e => { if (e.button === Qt.RightButton && w.here) w.menuAt(w.here, cm, e.x, e.y); }
                 onContainsMouseChanged: if (w.here && !w.note) w.tip = containsMouse ? "right click for more" : "" }
         }
+        Repeater {                              // the tractor beam: little lights fall from the UFO, more when things download fast
+            model: w.power && !w.blue && w.here ? 8 : 0
+            Rectangle {
+                id: beamBit
+                required property int index
+                property real t: index / 8
+                NumberAnimation on t { running: w.shown; loops: Animation.Infinite; from: beamBit.index / 8; to: beamBit.index / 8 + 1; duration: Math.max(500, 2600 - w.downF * 2100) }
+                readonly property real f: t % 1
+                x: Math.round((w.cx - 3 + ((index * 0.618) % 1 - 0.5) * (14 + f * 30)) / 3) * 3; y: Math.round((w.cy - 22 + f * 50) / 3) * 3
+                width: 3; height: 3; color: index % 2 ? Cute.butter : Cute.mint
+                opacity: (0.25 + w.downF * 0.75) * (1 - f)
+            }
+        }
         Column {
             x: w.cx - width / 2; y: w.cy + 34
             Text { anchors.horizontalCenter: parent.horizontalCenter; textFormat: Text.PlainText; width: Math.min(implicitWidth, 210); elide: Text.ElideRight; color: Cute.text; font { family: Cute.font; pixelSize: 19 }
                 text: !w.power ? "sleeping" : w.blue ? "mothership" : w.here ? w.here.name : "not connected" }
+            Row {                               // live speed while connected
+                visible: w.power && !w.blue && !!w.here && w.rates.length > 0
+                anchors.horizontalCenter: parent.horizontalCenter; spacing: 10
+                Text { text: "↓ " + w.rate(w.rates[0] || 0); color: Cute.mint; font { family: Cute.font; pixelSize: 12 } }
+                Text { text: "↑ " + w.rate(w.rates[1] || 0); color: Cute.pink; font { family: Cute.font; pixelSize: 12 } } }
             Text { anchors.horizontalCenter: parent.horizontalCenter; color: Cute.isLight ? Qt.darker(w.hue, 1.9) : w.hue; font { family: Cute.font; pixelSize: 13 }
                 text: w.note || w.tip || (!w.power ? "zzZ" : w.blue ? (w.bt.discovering ? "radar on, looking for ships…" : !w.around.length ? "no ships yet, press the magnifier!" : w.around.filter(d => d.connected).length ? w.around.filter(d => d.connected).length + " docked · hold a ship to undock" : "hold a ship to dock it") : w.here ? "connected · " + Math.round(w.here.signalStrength * 100) + "%" : w.around.length ? "pick a planet!" : "looking around…") }
         }

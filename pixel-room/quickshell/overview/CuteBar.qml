@@ -30,6 +30,8 @@ Scope {
     IpcHandler {
         target: "bar"
         function autohide(): void { bar.autohide = !bar.autohide; conf.setText(JSON.stringify({ on: bar.on, autohide: bar.autohide }) + "\n"); }
+        function island(): void { bar.islandTap++; }
+        function islandNews(kind: string): void { bar.islandSay = ""; bar.islandSay = kind; }      // song | letter | quiet: shows that news on the island, for testing      // opens / closes the island (island mode), like a click
         function look(name: string): void { bar.peek = name; }      // opens a label as if the mouse was there ("" = none), for testing
         function pet(mood: string): string { bar.petTest = mood; return bar.petMood + " (cpu " + Math.round(bar.cpu * 100) + "%)"; }      // show a mood: nap / run / worry / "" = live, for testing
         function quiet(): void { bar.quiet(); }
@@ -39,6 +41,8 @@ Scope {
         function status(): string { return JSON.stringify({ on: bar.on, autohide: bar.autohide, here: bar.here, rooms: bar.rooms, secret: bar.secret, secretOpen: bar.secretOpen }); }
     }
     property string peek: ""
+    property int islandTap: 0               // ipc bar island
+    property string islandSay: ""           // ipc bar islandNews
     signal trayAsk(int n)
     // Super+O: do not disturb on/off; the bell says so for a moment
     property bool ring: false
@@ -167,7 +171,7 @@ Scope {
     property bool eqLive: false
     Process {
         id: eqv
-        running: bar.on && bar.playing && bar.song && !!bar.player && Cute.pref("barSong")
+        running: bar.on && bar.playing && !!bar.player && (Cute.pref("barMode") === "island" ? (Cute.pref("islandMusic") || "add") !== "off" : bar.song && Cute.pref("barSong"))
         // cava-bar.conf with its "bars" set to the chosen number (a copy in the runtime folder)
         command: ["sh", "-c", "c=${XDG_RUNTIME_DIR:-/tmp}/cava-bar-$1.conf; sed \"s/^bars = .*/bars = $1/\" \"$2\" > \"$c\" && exec cava -p \"$c\"", "sh", String(bar.eqBars), Quickshell.env("HOME") + "/.config/quickshell/overview/cava-bar.conf"]
         onCommandChanged: if (running) { running = false; Qt.callLater(() => eqv.running = Qt.binding(() => bar.on && bar.playing && bar.song && !!bar.player && Cute.pref("barSong"))); }     // new number: start again
@@ -266,7 +270,10 @@ Scope {
             id: win
             required property var modelData
             // where each part of the bar lives: left / middle / right (setting: barPlace)
-            readonly property var where: Object.assign({ ws: "middle", sky: "middle", song: "middle", bell: "middle", tray: "middle", bat: "middle" }, Cute.pref("barPlace") || {})
+            // island mode (setting barMode): one little box in the middle that opens into a grid (Island.qml); the usual pieces all rest
+            readonly property bool island: Cute.pref("barMode") === "island"
+            readonly property var scope: bar          // for the island (inside it, "bar" is its own property)
+            readonly property var where: island ? { ws: "off", sky: "off", song: "off", bell: "off", tray: "off", bat: "off" } : Object.assign({ ws: "middle", sky: "middle", song: "middle", bell: "middle", tray: "middle", bat: "middle" }, Cute.pref("barPlace") || {})
             // the order of the pieces (setting: barOrder); each window has 6 spots in a row, a piece takes the spot of its place in the order
             readonly property var order: { let all = ["ws", "sky", "song", "bat", "bell", "tray"]; let o = (Cute.pref("barOrder") || []).filter(k => all.includes(k)); for (let k of all) if (!o.includes(k)) o.push(k); return o; }
             function spots(side) { return side === "left" ? [hL_ws, hL_sky, hL_song, hL_bell, hL_tray, hL_bat] : side === "right" ? [hR_ws, hR_sky, hR_song, hR_bell, hR_tray, hR_bat] : [hM_ws, hM_sky, hM_song, hM_bell, hM_tray, hM_bat]; }
@@ -279,22 +286,26 @@ Scope {
             readonly property bool over: hotAt("sky") || mm.containsMouse || bar.peek === "clock" || Cute.pref("barClock") === "always"
             readonly property color edge: ({ mint: Cute.mint, pink: Cute.accent, butter: Cute.butter, lilac: Cute.mauve, peach: Cute.peach })[Cute.pref("barEdge")] ?? Cute.mint
             readonly property bool plain: Cute.pref("barEdge") === "none"
-            readonly property bool up: !bar.autohide || near.hovered || bar.ring || menu.item !== null || linger.running
+            readonly property bool up: !bar.autohide || near.hovered || bar.ring || menu.item !== null || linger.running || isl.open
             screen: modelData
             WlrLayershell.namespace: "cute-bar"
             WlrLayershell.layer: WlrLayer.Top
             exclusiveZone: bar.autohide ? 0 : 40
             color: "transparent"
             anchors { top: true; left: true; right: true }
-            implicitHeight: 42          // 3px of headroom on top for the weather window's cat ears
+            // island: tall only while it is open or growing / shrinking (a tall window is repainted every frame the dancer moves);
+            // 56 leaves room for the bunny peeking under the small island
+            implicitHeight: !island ? 42 : isl.open || isl.busy || isl.height > 40 ? 380 : 56          // 3px of headroom on top for the weather window's cat ears; tall while the island is open
             // only the pills catch the mouse (and the top edge while hidden), so the focus bunny stays clickable
             mask: Region {
                 Region { x: 0; y: 0; width: bar.autohide ? win.width : 0; height: win.up ? 42 : 2 }
                 Region { x: pL.x; y: 0; width: pL.empty ? 0 : pL.width; height: win.up ? 42 : 0 }
                 Region { x: pM.x; y: 0; width: pM.empty ? 0 : pM.width; height: win.up ? 42 : 0 }
                 Region { x: pR.x; y: 0; width: pR.empty ? 0 : pR.width; height: win.up ? 42 : 0 }
+                Region { x: isl.x; y: 0; width: win.island ? isl.width : 0; height: win.up && win.island ? isl.height + 24 : 0 }
             }
             HoverHandler { id: near; onHoveredChanged: if (!hovered) linger.restart() }
+            HyprlandFocusGrab { active: isl.pinned; windows: [win]; onCleared: isl.shut() }      // a click anywhere else closes a pinned island
             Timer { id: linger; interval: 900 }
             LazyLoader { id: menu; property var entry: null; property real at: 0; active: entry !== null; CuteTrayMenu { entry: menu.entry; at: menu.at; barWindow: win; onGone: menu.entry = null } }
 
@@ -304,7 +315,17 @@ Scope {
                 y: win.up ? 3 : -40
                 Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-                            Pill {                                          // the left window: shows only when something lives in it
+                Island {                                        // island mode: the one box in the middle
+                    id: isl
+                    bar: win.scope
+                    visible: win.island
+                    x: Math.round((parent.width - width) / 2); y: 4
+                    edge: win.edge; plain: win.plain
+                    edgeHot: win.island && win.hovAt(isl)
+                    onVisibleChanged: if (!visible) shut()
+                    Connections { target: bar; function onIslandTapChanged() { if (win.island) isl.toggle(); } }
+                }
+                Pill {                                          // the left window: shows only when something lives in it
                     id: pL
                     hot: win.hovAt(pL)
                     opacity: empty ? 0 : 1; lead: 10
@@ -591,12 +612,12 @@ Scope {
                     Bit { name: "rec"; visible: bar.rec; show: true; icon: "󰑋"; tint: "#e8476f"; label: "REC " + bar.recTime + "  click to stop"; onTapped: bar.stopRec() } }
                 Tuck {                                      // the bell (setting: barBell)
                     parent: win.slot("bell")
-                    want: Cute.pref("barBell") && (win.opened("bell") || bar.ring)
+                    want: Cute.pref("barBell") === "always" || Cute.pref("barBell") && (win.opened("bell") || bar.ring)
                     Bit { name: "letters"; show: bar.ring; icon: Cute.dnd ? "󰂛" : "󰂚"; tint: Cute.butter; lit: !Cute.dnd; label: bar.ring || !bar.letters ? (Cute.dnd ? "notifications muted" : "notifications on") : bar.letters + (bar.letters === 1 ? " notification" : " notifications"); onTapped: Panels.toggle("system"); onOther: bar.quiet() }
                 }
                 Tuck {                                      // the tray icons (setting: barTray)
                     parent: win.slot("tray")
-                    want: Cute.pref("barTray") && win.opened("tray")
+                    want: Cute.pref("barTray") === "always" || Cute.pref("barTray") && win.opened("tray")
                     Repeater {
                         model: SystemTray.items
                         Item {

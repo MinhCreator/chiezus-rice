@@ -2,6 +2,7 @@
 // Below: where sound comes out, the microphone, and apps that are playing.  Keys: ← → volume · M mute · Esc
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 CutePanel {
@@ -48,9 +49,32 @@ CutePanel {
             }
             Repeater { model: 2; PixBox { required property int index; x: index ? 314 : 30; y: 222; width: 32; height: 32; radius: 16; u: 4; color: Cute.surface1; line: Cute.crust; Rectangle { anchors.centerIn: parent; width: 4; height: 12; color: Cute.text; rotation: index ? 45 : -30 } } }
             Repeater { model: 2; Rectangle { required property int index; x: index ? 300 : 40; y: parent.height; width: 36; height: 10; color: Cute.crust } }
+            Repeater {                          // little music notes drift up out of the speakers while sound plays
+                model: 6
+                PixSprite {
+                    id: nt
+                    required property int index
+                    art: index % 3 === 2 ? "love" : "note"; c: 2; body: [Cute.accent, Cute.butter, Cute.mint, Cute.mauve, Cute.pink, Cute.peach][index]; accent: body
+                    readonly property real sx: (index % 2 ? 330 : 36) + (index % 3) * 6
+                    property real t: 0
+                    x: sx + Math.round(Math.sin(t * 6 + index) * 3) * 2; y: 160 - t * 150
+                    opacity: w.beat > 0.08 ? (t < 0.15 ? t / 0.15 : 1 - t) : 0
+                    Behavior on opacity { NumberAnimation { duration: 200 } }
+                    NumberAnimation on t { running: w.shown && !w.off; loops: Animation.Infinite; from: 0; to: 1; duration: 2600 + nt.index * 230 }
+                }
+            }
         }
     ]
     PwNodePeakMonitor { id: peak; node: w.out; enabled: w.open && !!w.out }
+    // the little bars under the number: cava, 13 bars, while the panel is open
+    property var eq: []
+    Process {
+        running: w.open
+        command: ["sh", "-c", "c=${XDG_RUNTIME_DIR:-/tmp}/cava-bar-13.conf; sed \"s/^bars = .*/bars = 13/\" \"$1\" > \"$c\" && exec cava -p \"$c\"", "sh", Quickshell.env("HOME") + "/.config/quickshell/overview/cava-bar.conf"]
+        stdout: SplitParser { onRead: line => { let a = line.split(";").filter(x => x !== ""); if (a.length >= 13) w.eq = a.slice(0, 13).map(x => Math.min(1, Number(x) / 100)); } }
+        onRunningChanged: if (!running) w.eq = []
+    }
+    PwNodePeakMonitor { id: micPeak; node: w.mic; enabled: w.open && !!w.mic }
     property real beat: w.off ? 0 : Math.min(1, peak.peak * 1.4)
     Behavior on beat { NumberAnimation { duration: 90 } }
 
@@ -124,7 +148,7 @@ CutePanel {
         Text { anchors.horizontalCenter: parent.horizontalCenter; y: 206; text: w.off ? "muted" : Math.round(w.vol * 100) + "%"; color: Cute.text; font { family: Cute.font; pixelSize: 41 } }
         Row {                           // little bars that jump with the music
             anchors.horizontalCenter: parent.horizontalCenter; y: 254; height: 20; spacing: 4
-            Repeater { model: 13; Rectangle { required property int index; width: 6; height: 4 + Math.round(w.beat * 4 * (0.3 + 0.7 * Math.abs(Math.sin(index * 2.4 + w.beat * 3)))) * 4; y: 20 - height; color: index % 3 ? w.tint : Cute.mauve } }
+            Repeater { model: 13; Rectangle { required property int index; width: 6; height: 4 + Math.round((w.off ? 0 : (w.eq[index] ?? 0)) * 4) * 4; y: 20 - height; color: index % 3 ? w.tint : Cute.mauve } }
         }
     }
     Text { id: dev; property string over: ""; anchors.horizontalCenter: parent.horizontalCenter; y: 288; text: over || w.nice(w.out); color: Cute.subtext; font { family: Cute.font; pixelSize: 17 } textFormat: Text.PlainText }
@@ -155,6 +179,12 @@ CutePanel {
             off: !!w.mic && !!w.mic.audio && w.mic.audio.muted
             tint: Cute.mauve
             onMoved: v => w.set(w.mic, v); onIconTapped: w.mute(w.mic)
+            Row {                               // does it hear me? lights up as you talk
+                anchors { right: parent.right; rightMargin: 60; top: parent.top; topMargin: 5 } spacing: 2
+                Repeater { model: 10
+                    Rectangle { required property int index; width: 4; height: 8
+                        readonly property real lvl: w.mic && w.mic.audio && w.mic.audio.muted ? 0 : Math.min(1, micPeak.peak * 2.2)
+                        color: index / 10 < lvl ? (index > 7 ? Cute.accent : index > 4 ? Cute.butter : Cute.mint) : Qt.alpha(Cute.text, 0.15) } } }
             CuteIcon { visible: w.mics.length > 1; size: 40; x: parent.width + 6; anchors.bottom: parent.bottom; color: Qt.alpha(Cute.wash, 0.07); icon: "󰓡"; onTapped: Pipewire.preferredDefaultAudioSource = w.mics[(w.mics.indexOf(w.mic) + 1) % w.mics.length] }
         }
         Repeater {

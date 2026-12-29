@@ -1,0 +1,455 @@
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import qs
+
+// The top bar as one little pixel island in the middle (setting barMode: "island").
+// Small: just the workspace number, or only the dancer while music plays.
+// Click it and it grows into a grid of tiles: workspaces, weather / clock / battery, the song, quick buttons.
+Item {
+    id: isl
+    required property var bar                  // CuteBar's Scope: workspaces, weather, battery, player...
+    property color edge: Cute.mint
+    property bool plain: false
+    // it opens when the mouse comes over it, and closes a moment after the mouse leaves;
+    // a click keeps it open ("pinned") until you click somewhere else
+    property bool pinned: false
+    property bool edgeHot: false                // the mouse is in the gap above it, at the very top of the screen (set by CuteBar)
+    readonly property bool hot: hov.hovered || edgeHot
+    onHotChanged: if (!hot) bye.restart(); else bye.stop()
+    readonly property bool open: pinned || hot || bye.running
+    readonly property bool busy: grow.running
+    function toggle() { Cute.click(); pinned = !pinned; }
+    function shut() { pinned = false; bye.stop(); }
+    // the tiles show only once the box has finished growing
+    property bool ready: false
+    onOpenChanged: { ready = false; if (open) { settle.restart(); news = ""; newsT.stop(); } else settle.stop(); }
+    Timer { id: settle; interval: 300; onTriggered: isl.ready = isl.open }
+    HoverHandler { id: hov }
+    Timer { id: bye; interval: 350 }
+
+    // ---- news (setting islandNews): a new song or a new letter widens the small island for a moment, like a real dynamic island
+    readonly property bool newsOn: Cute.pref("islandNews") ?? true
+    property string news: ""                    // "" | song | letter | quiet
+    property string said: ""                    // the last news, kept while it fades away (so it never flashes something else)
+    onNewsChanged: if (news) said = news
+    property var letter: null
+    function tell(k) { if (!newsOn || open) return; news = k; newsT.interval = k === "ws" ? 1400 : 3800; newsT.restart(); }
+    Timer { id: newsT; interval: 3800; onTriggered: isl.news = "" }
+    property int wsWas: bar.here
+    property int wsDir: 1
+    property int wsTick: 0
+    property int wsLast: bar.here
+    Connections { target: isl.bar; function onHereChanged() {       // a new workspace pops out for a moment
+        isl.wsWas = isl.wsLast; isl.wsDir = isl.bar.here >= isl.wsLast ? 1 : -1; isl.wsLast = isl.bar.here; isl.wsTick++;
+        if (isl.news !== "song" && isl.news !== "letter") isl.tell("ws"); } }      // a new workspace pops out for a moment
+    Connections { target: isl.bar
+        function onTrackChanged() { if (isl.bar.track && isl.bar.playing) isl.tell("song"); }
+        function onLettersChanged() { if (isl.bar.letters > isl.seen && !Cute.dnd) { isl.letter = Notes.list[0] ?? null; isl.tell("letter"); } isl.seen = isl.bar.letters; } }
+    Connections { target: Cute; function onDndChanged() { isl.tell("quiet"); } }
+    Connections { target: isl.bar; function onIslandSayChanged() { if (isl.bar.islandSay) { if (isl.bar.islandSay === "letter") isl.letter = Notes.list[0] ?? null; if (isl.bar.islandSay === "ws") { isl.wsWas = isl.bar.here - 1; isl.wsDir = 1; isl.wsTick++; } isl.tell(isl.bar.islandSay); } } }
+    property int seen: bar.letters
+
+    // ---- size: a pill when closed, a card when open
+    readonly property real smallW: (news ? live.implicitWidth : peek.implicitWidth) + 28
+    readonly property real bigW: 452
+    readonly property real bigH: grid.implicitHeight + 28
+    width: open ? bigW : smallW
+    height: open ? bigH : news ? 36 : 32
+    // opening bounces; closing just slides shut (a bounce there looks like a hiccup)
+    Behavior on width { NumberAnimation { id: grow; duration: isl.open ? 300 : 200; easing.type: isl.open ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 1.4 } }
+    Behavior on height { NumberAnimation { duration: isl.open ? 300 : 200; easing.type: isl.open ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 1.2 } }
+
+    property date now: new Date()
+    Timer { interval: 1000; running: true; repeat: true; onTriggered: isl.now = new Date() }
+    function two(n) { return String(n).padStart(2, "0"); }
+    readonly property string time: two(now.getHours()) + ":" + two(now.getMinutes())
+
+    // settings (Super + , → top bar → style)
+    readonly property var smallList: Cute.pref("islandSmall") || ["ws"]                      // ws, time, weather, battery, letters
+    readonly property string musicWay: Cute.pref("islandMusic") || "add"                     // add (the dancer joins), only (the dancer takes over), off
+    readonly property var tileList: Cute.pref("islandTiles") || ["ws", "info", "song", "quick"]
+    readonly property bool dancing: bar.playing && musicWay !== "off"
+    function small(k) { return smallList.includes(k) && !(dancing && musicWay === "only"); }
+    readonly property bool nothing: !["ws", "time", "weather", "battery", "letters"].some(k => smallList.includes(k))
+    function tile(k) { return tileList.includes(k); }
+
+    // ---- the box: stepped pixel corners, soft outline, hard shadow (like the bar's windows)
+    PixBox { x: 0; y: 3; width: parent.width; height: parent.height; radius: isl.open ? 12 : 8; u: 2; color: Qt.alpha(Cute.crust, 0.55); z: -1 }      // its shadow, the same shape
+    PixBox {
+        anchors.fill: parent; radius: isl.open ? 12 : 8; u: 2
+        color: Cute.isLight ? Qt.alpha("#fff6fa", 0.96) : Qt.alpha(Cute.base, 0.96)
+        line: isl.plain ? "transparent" : Cute.isLight ? Qt.alpha(Qt.darker(isl.edge, 1.2), 0.5) : Qt.alpha(isl.edge, 0.4)
+    }
+    Rectangle { x: 10; y: 2; width: parent.width - 20; height: 2; color: Qt.alpha("#ffffff", Cute.isLight ? 0.5 : 0.06) }     // a little shine on top
+    readonly property color line: isl.plain ? Cute.surface1 : Cute.isLight ? Qt.darker(isl.edge, 1.2) : isl.edge
+    Repeater {                                  // ears (settings barEars, barEarStyle); they twitch when the mouse comes by
+        model: Cute.pref("barEars") && (Cute.pref("barEarStyle") || "cat") !== "none" ? [0, 1] : []
+        Item {
+            id: ear
+            required property int modelData
+            readonly property string kind: Cute.pref("barEarStyle") || "cat"
+            x: modelData ? isl.width - 24 : 14; y: -7; width: 10; height: 10
+            transformOrigin: Item.Bottom
+            SequentialAnimation on rotation { id: twitch; running: false
+                NumberAnimation { to: ear.modelData ? 14 : -14; duration: 70 } NumberAnimation { to: ear.modelData ? -6 : 6; duration: 90 } NumberAnimation { to: 0; duration: 110 } }
+            Connections { target: isl; function onHotChanged() { if (isl.hot) twitch.restart(); } }
+            Rectangle { visible: ear.kind === "cat"; x: 4; y: 0; width: 2; height: 2; color: isl.line }
+            Rectangle { visible: ear.kind === "cat"; x: 2; y: 2; width: 6; height: 3; color: isl.line }
+            Rectangle { visible: ear.kind === "cat"; x: 0; y: 5; width: 10; height: 5; color: isl.line }
+            Rectangle { visible: ear.kind === "cat"; x: 4; y: 4; width: 2; height: 4; color: Cute.pink }
+            Rectangle { visible: ear.kind === "bunny"; x: 3; y: 0; width: 4; height: 10; color: isl.line }
+            Rectangle { visible: ear.kind === "bunny"; x: 2; y: 2; width: 6; height: 8; color: isl.line }
+            Rectangle { visible: ear.kind === "bunny"; x: 4; y: 2; width: 2; height: 6; color: Cute.pink }
+            Rectangle { visible: ear.kind === "bear"; x: 2; y: 2; width: 6; height: 8; color: isl.line }
+            Rectangle { visible: ear.kind === "bear"; x: 0; y: 4; width: 10; height: 6; color: isl.line }
+            Rectangle { visible: ear.kind === "bear"; x: 3; y: 5; width: 4; height: 3; color: Cute.pink }
+        }
+    }
+
+    // ---- the pet (setting islandPet): a bunny peeking out from under the island; bobs to music, naps when you're away, pat it for a heart
+    readonly property bool petOn: Cute.pref("islandPet") ?? true
+    Item {
+        id: pet
+        visible: isl.petOn
+        z: -2
+        width: 18; height: 18
+        x: isl.width - 40          // follows the box's own (already animated) width, so it never lags behind
+        readonly property bool bob: isl.bar.playing && isl.bar.tick % 2 === 0
+        y: isl.height - 8 + (bob ? -2 : 0) + (hop.running ? 0 : 0)
+        property bool chew: false
+        Timer { running: pet.visible; repeat: true; interval: 3000 + Math.random() * 3000; onTriggered: { pet.chew = true; unchew.restart(); } }
+        Timer { id: unchew; interval: 500; onTriggered: pet.chew = false }
+        PixSprite { id: bun; art: pet.chew || hop.running ? "bun1" : "bun0"; c: 2; body: Cute.isLight ? "#ffffff" : "#f6eef4"; accent: Cute.pink
+            transform: Translate { id: lift } }
+        SequentialAnimation { id: hop
+            NumberAnimation { target: lift; property: "y"; to: 7; duration: 120; easing.type: Easing.OutQuad }
+            NumberAnimation { target: lift; property: "y"; to: 0; duration: 220; easing.type: Easing.OutBounce } }
+        Text { visible: ScreenTime.away && !hop.running; x: 16; y: 8; text: "z"; color: Cute.mauve; font { family: Cute.font; pixelSize: 11 }
+            SequentialAnimation on y { loops: Animation.Infinite; running: parent.visible; NumberAnimation { to: 14; duration: 900 } NumberAnimation { to: 8; duration: 0 } } }
+        MouseArea { anchors.fill: parent; anchors.margins: -2; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.click(); hop.restart(); love.go(); } }
+        PixSprite { id: heartUp; art: "love"; c: 2; body: Cute.accent; accent: Cute.accent; x: 2; y: 18; opacity: 0
+            function go() {} }
+        ParallelAnimation { id: loveA
+            NumberAnimation { target: heartUp; property: "y"; from: 20; to: 34; duration: 700; easing.type: Easing.OutQuad }
+            SequentialAnimation { NumberAnimation { target: heartUp; property: "opacity"; to: 1; duration: 80 } PauseAnimation { duration: 350 } NumberAnimation { target: heartUp; property: "opacity"; to: 0; duration: 270 } } }
+        QtObject { id: love; function go() { loveA.restart(); } }
+    }
+
+    // ---- sparkles fly out of the corners when it opens
+    Repeater {
+        model: 4
+        PixSprite {
+            id: sp
+            required property int index
+            art: "sparkle"; c: 2; body: [Cute.butter, Cute.pink, Cute.mint, Cute.mauve][index]; accent: body
+            readonly property real sx: index % 2 ? isl.bigW - 10 : -4
+            readonly property real sy: index < 2 ? -4 : isl.bigH - 10
+            x: sx; y: sy; opacity: 0; z: 3
+            Connections { target: isl; function onReadyChanged() { if (isl.ready) fly.restart(); } }
+            ParallelAnimation { id: fly
+                NumberAnimation { target: sp; property: "x"; from: sp.sx; to: sp.sx + (sp.index % 2 ? 12 : -12); duration: 520; easing.type: Easing.OutCubic }
+                NumberAnimation { target: sp; property: "y"; from: sp.sy; to: sp.sy + (sp.index < 2 ? -6 : 12); duration: 520; easing.type: Easing.OutCubic }
+                SequentialAnimation { NumberAnimation { target: sp; property: "opacity"; to: 1; duration: 60 } PauseAnimation { duration: 240 } NumberAnimation { target: sp; property: "opacity"; to: 0; duration: 220 } } }
+        }
+    }
+
+    // ---- closed: the little row
+    Row {
+        id: peek
+        anchors.centerIn: parent; spacing: 8
+        opacity: isl.open || isl.busy || isl.news ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+        visible: opacity > 0
+        // what shows (settings islandSmall, islandMusic): pieces when quiet; while music plays the dancer joins, or takes over
+        Item {                                          // the workspace you're on, in a tiny box
+            visible: isl.small("ws") || (isl.nothing && !isl.dancing)
+            id: wsBox
+            width: 20; height: 20; anchors.verticalCenter: parent.verticalCenter
+            SequentialAnimation on scale { id: wsPop; running: false; NumberAnimation { to: 1.35; duration: 90 } NumberAnimation { to: 0.9; duration: 110 } NumberAnimation { to: 1; duration: 120 } }
+            Connections { target: isl.bar; function onHereChanged() { wsPop.restart(); } }
+            PixBox { anchors.fill: parent; radius: 5; u: 2; color: bar.shout[String(bar.here)] ? Cute.accent : Cute.pink }
+            Text { anchors.centerIn: parent; text: bar.here; color: Cute.crust; font { family: Cute.font; pixelSize: 13 } }
+        }
+        Text { visible: isl.small("time"); anchors.verticalCenter: parent.verticalCenter; text: isl.time; color: Cute.text; font { family: Cute.font; pixelSize: 15 } }
+        Row { visible: isl.small("weather"); anchors.verticalCenter: parent.verticalCenter; spacing: 4
+            PixSprite { anchors.verticalCenter: parent.verticalCenter; art: bar.sky; c: 1; body: bar.sky === "sun" ? Cute.butter : "#d8d0e0"; accent: Cute.accent }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: bar.wx ? Math.round(Number(bar.wx.current_temp)) + "°" : ""; color: Cute.text; font { family: Cute.font; pixelSize: 15 } } }
+        Row { visible: isl.small("battery"); anchors.verticalCenter: parent.verticalCenter; spacing: 4
+            PixSprite { anchors.verticalCenter: parent.verticalCenter; art: "heart"; c: 2; body: bar.plugged ? Cute.mint : bar.charge <= 0.2 ? Cute.warn : Cute.pink; accent: Cute.accent }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: Math.round(bar.charge * 100) + "%"; color: Cute.text; font { family: Cute.font; pixelSize: 15 } } }
+        Item { visible: isl.small("letters"); width: Cute.dnd ? 14 : 6; height: 14; anchors.verticalCenter: parent.verticalCenter
+            Rectangle { visible: !Cute.dnd && bar.letters > 0; anchors.centerIn: parent; width: 6; height: 6; color: Cute.butter }
+            Text { visible: Cute.dnd; anchors.centerIn: parent; text: "󰂛"; color: Cute.mauve; font { family: Cute.font; pixelSize: 13 } } }
+        Row {                                           // the dancer while music plays
+            visible: isl.dancing; anchors.verticalCenter: parent.verticalCenter; spacing: 2; height: 14
+            Repeater { model: 4
+                Rectangle { required property int index; anchors.bottom: parent.bottom; width: 3
+                    height: 2 + Math.round((bar.eqLive ? (bar.eq[index] ?? 0) : [0.5, 0.9, 0.3, 0.7][(index + bar.tick) % 4]) * 5) * 2
+                    color: [Cute.accent, Cute.butter, Cute.mint, Cute.mauve][index] } }
+        }
+    }
+    Row {
+        id: live
+        anchors.centerIn: parent; spacing: 8
+        opacity: isl.news && !isl.open && !isl.busy ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+        visible: opacity > 0 && !!isl.news                    // gone at once when the news ends
+        Item { visible: isl.said === "song"; width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter
+            PixBox { anchors.fill: parent; radius: 5; u: 2; color: Cute.surface1 }
+            Image { anchors { fill: parent; margins: 2 } source: isl.said === "song" && bar.player ? (bar.player.trackArtUrl || "") : ""; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(48, 48); asynchronous: true } }
+        PixSprite { visible: isl.said === "letter"; anchors.verticalCenter: parent.verticalCenter; art: "letter"; c: 2; body: Cute.butter; accent: Cute.accent
+            SequentialAnimation on rotation { running: isl.said === "letter"; loops: 3; NumberAnimation { to: -12; duration: 80 } NumberAnimation { to: 12; duration: 120 } NumberAnimation { to: 0; duration: 80 } } }
+        Item {                                          // workspace news: the number slides into a pink box from the side you went
+            visible: isl.said === "ws"; anchors.verticalCenter: parent.verticalCenter
+            width: 24; height: 24; clip: true
+            PixBox { anchors.fill: parent; radius: 6; u: 2; color: Cute.pink }
+            Text { id: wsOld; anchors.verticalCenter: parent.verticalCenter; width: 24; horizontalAlignment: Text.AlignHCenter; text: isl.wsWas; color: Cute.crust; font { family: Cute.font; pixelSize: 15 } }
+            Text { id: wsNew; anchors.verticalCenter: parent.verticalCenter; width: 24; horizontalAlignment: Text.AlignHCenter; text: bar.here; color: Cute.crust; font { family: Cute.font; pixelSize: 15 } }
+            ParallelAnimation { id: wsSlide
+                NumberAnimation { target: wsNew; property: "x"; from: 24 * isl.wsDir; to: 0; duration: 260; easing.type: Easing.OutBack }
+                NumberAnimation { target: wsOld; property: "x"; from: 0; to: -24 * isl.wsDir; duration: 200; easing.type: Easing.InQuad } }
+            Connections { target: isl; function onWsTickChanged() { wsSlide.restart(); } }
+        }
+        Row {                                           // and the page dots: you're the long pink one, rooms with windows are brighter
+            visible: isl.said === "ws"; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+            Repeater {
+                model: Math.min(10, Math.max(5, Math.max(...bar.mine)))
+                Rectangle {
+                    required property int index
+                    readonly property bool here: index + 1 === bar.here
+                    width: here ? 14 : 4; height: 4
+                    Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+                    color: here ? Cute.pink : (bar.rooms[index + 1] || 0) > 0 ? Qt.alpha(Cute.text, 0.6) : Qt.alpha(Cute.text, 0.2)
+                }
+            }
+        }
+        Text { visible: isl.said === "quiet"; anchors.verticalCenter: parent.verticalCenter; text: Cute.dnd ? "󰂛" : "󰂚"; color: Cute.dnd ? Cute.mauve : Cute.butter; font { family: Cute.font; pixelSize: 15 } }
+        Column { visible: isl.said !== "ws"; anchors.verticalCenter: parent.verticalCenter
+            Text { width: Math.min(implicitWidth, 220); elide: Text.ElideRight; color: Cute.text; font { family: Cute.font; pixelSize: 13 }
+                text: isl.said === "song" ? bar.track : isl.said === "letter" ? "new letter" + (isl.letter && isl.letter.app ? " from " + isl.letter.app : "") : Cute.dnd ? "shh, quiet time" : "letters are back on" }
+            Text { visible: isl.said === "song"; width: Math.min(implicitWidth, 220); elide: Text.ElideRight; color: Cute.subtext; font { family: Cute.font; pixelSize: 11 }
+                text: bar.player ? bar.player.trackArtist || "" : "" } }
+        Row { visible: isl.said === "song"; anchors.verticalCenter: parent.verticalCenter; spacing: 2; height: 14
+            Repeater { model: 4
+                Rectangle { required property int index; anchors.bottom: parent.bottom; width: 3
+                    height: 2 + Math.round((bar.eqLive ? (bar.eq[index] ?? 0) : [0.5, 0.9, 0.3, 0.7][(index + bar.tick) % 4]) * 5) * 2
+                    color: [Cute.accent, Cute.butter, Cute.mint, Cute.mauve][index] } } }
+    }
+    // small island: click = open and stay, scroll = next / previous workspace, right click = quiet mode, middle click = pause the song
+    MouseArea {
+        anchors.fill: parent; enabled: !isl.pinned; z: -0.5; cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        property int sum: 0
+        onClicked: e => {
+            if (e.button === Qt.RightButton) isl.bar.quiet();
+            else if (e.button === Qt.MiddleButton) { if (isl.bar.player) { Cute.click(); isl.bar.player.togglePlaying(); } }
+            else isl.toggle();
+        }
+        onWheel: e => { if (isl.open) return; sum += e.angleDelta.y; if (Math.abs(sum) >= 120) { let n = Math.max(1, Math.min(10, isl.bar.here + (sum > 0 ? -1 : 1))); sum = 0; if (n !== isl.bar.here) isl.bar.go(n); } }
+    }
+
+    // ---- open: the grid of tiles
+    Item { anchors.fill: parent; clip: true          // nothing pokes out of the box while it grows or shrinks
+    Item {
+        id: grid
+        x: 14; y: 14; width: isl.bigW - 28
+        // the rows stack in the order of the setting islandTiles (Super + , → top bar → layout)
+        readonly property int spacing: 8
+        readonly property var rows: ({ ws: wsBar, info: infoRow, song: songT, quick: quickRow })
+        function rowY(k) { let y = 0; for (let r of isl.tileList) { if (r === k) return y; let it = rows[r]; if (it) y += it.height + spacing; } return 0; }
+        implicitHeight: { let h = 0, n = 0; for (let r of isl.tileList) { let it = rows[r]; if (it) { h += it.height; n++; } } return h + Math.max(0, n - 1) * spacing; }
+        opacity: isl.ready ? 1 : 0
+        Behavior on opacity { enabled: isl.ready; NumberAnimation { duration: 140 } }      // fades in; gone at once on closing
+        visible: isl.ready
+
+        // workspaces: a track with every number spaced evenly; a pink pill slides to the one you're on,
+        // a tiny dot under a number = it has windows; one that wants you blinks pink
+        Item {
+            id: wsBar
+            visible: isl.tile("ws"); y: grid.rowY("ws")
+            width: parent.width; height: 34
+            readonly property int count: Math.min(10, Math.max(5, Math.max(...bar.mine)))
+            readonly property real step: width / count
+            PixBox { anchors.fill: parent; radius: 8; u: 2; color: Cute.isLight ? Qt.alpha(Cute.accent, 0.08) : Qt.alpha(Cute.surface1, 0.55) }
+            PixBox {                                    // the pill
+                x: (bar.here - 1) * wsBar.step + 4; y: 4; width: wsBar.step - 8; height: parent.height - 8; radius: 6; u: 2
+                color: Cute.pink; visible: bar.here <= wsBar.count
+                Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
+            }
+            Repeater {
+                model: wsBar.count
+                Item {
+                    id: room
+                    required property int index
+                    readonly property int n: index + 1
+                    readonly property bool here: n === bar.here
+                    readonly property bool used: (bar.rooms[n] || 0) > 0
+                    readonly property bool calls: !!bar.shout[String(n)]
+                    x: index * wsBar.step; width: wsBar.step; height: wsBar.height
+                    Text { anchors.centerIn: parent; anchors.verticalCenterOffset: room.used && !room.here ? -2 : 0; text: room.n
+                        color: room.here ? Cute.crust : room.calls ? Cute.accent : room.used ? Cute.text : Qt.alpha(Cute.text, rm.containsMouse ? 0.6 : 0.3)
+                        font { family: Cute.font; pixelSize: 15 } }
+                    Rectangle { visible: room.used && !room.here; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 9; width: 4; height: 2; color: room.calls ? Cute.accent : Cute.pink }
+                    SequentialAnimation on opacity { running: room.calls && !room.here; loops: Animation.Infinite; NumberAnimation { to: 0.35; duration: 400 } NumberAnimation { to: 1; duration: 400 } }
+                    MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.click(); bar.go(room.n); }
+                        property int sum: 0
+                        onWheel: e => { sum += e.angleDelta.y; if (Math.abs(sum) >= 120) { let m = Math.max(1, Math.min(10, bar.here + (sum > 0 ? -1 : 1))); sum = 0; if (m !== bar.here) bar.go(m); } } }
+                }
+            }
+        }
+
+        // weather, clock, battery
+        Row {
+            id: infoRow
+            visible: isl.tile("info"); y: grid.rowY("info")
+            spacing: 8
+
+            Tile {                                      // weather: it rains / snows / shines inside the tile; click for today's high & low, then tomorrow
+                id: wxT
+                width: 128; height: 84; clip: true
+                tint: bar.sky === "sun" ? Cute.butter : bar.sky === "moon" ? Cute.mauve : "#8fb4e8"
+                property int page: 0
+                onHit: { Cute.click(); page = (page + 1) % 3; }
+                readonly property var day: bar.wx && bar.wx.forecast ? bar.wx.forecast[page === 2 ? 1 : 0] : null
+                Repeater {                              // falling bits
+                    model: ["rain", "storm", "snow"].includes(bar.sky) ? 9 : 0
+                    Rectangle {
+                        required property int index
+                        readonly property bool snow: bar.sky === "snow"
+                        width: 2; height: snow ? 2 : 6; color: Qt.alpha(snow ? "#ffffff" : "#9fc0f0", 0.5)
+                        x: 6 + index * 13 + (index % 2) * 5
+                        NumberAnimation on y { running: isl.ready; loops: Animation.Infinite; from: -10 - index * 7; to: 90; duration: (snow ? 2600 : 900) + (index % 3) * 260 }
+                    }
+                }
+                PixSprite { id: wxPic; x: 12; y: 16; art: bar.sky; c: 3; body: bar.sky === "sun" ? Cute.butter : Cute.isLight ? "#9fb7d9" : "#d8d0e0"; accent: Cute.accent
+                    SequentialAnimation on y { running: isl.ready; loops: Animation.Infinite; NumberAnimation { to: 13; duration: 1100; easing.type: Easing.InOutSine } NumberAnimation { to: 16; duration: 1100; easing.type: Easing.InOutSine } } }
+                Column { x: 62; y: 14; spacing: 1
+                    Text { text: wxT.page === 0 ? (bar.wx ? Math.round(Number(bar.wx.current_temp)) + "°" : "--") : wxT.day ? Math.round(Number(wxT.day.max)) + "°" : "--"; color: Cute.text; font { family: Cute.font; pixelSize: 21 } }
+                    Text { text: wxT.page === 0 ? (({ sun: "sunny", moon: "clear", cloud: "cloudy", rain: "rainy", storm: "storm!", snow: "snowy" })[bar.sky] ?? "") : wxT.day ? "low " + Math.round(Number(wxT.day.min)) + "°" : ""; color: Cute.subtext; font { family: Cute.font; pixelSize: 12 } } }
+                Row { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 } spacing: 4
+                    Repeater { model: 3; Rectangle { required property int index; width: index === wxT.page ? 8 : 4; height: 4; color: index === wxT.page ? Cute.accent : Qt.alpha(Cute.text, 0.25) } } }
+                Text { anchors { right: parent.right; rightMargin: 8; bottom: parent.bottom; bottomMargin: 5 } visible: wxT.page > 0; text: wxT.page === 1 ? "today" : "tmrw"; color: Cute.subtext; font { family: Cute.font; pixelSize: 10 } }
+            }
+
+            Tile {                                      // clock: the sun (or moon) walks across a little sky from sunrise to sunset; click for seconds
+                id: clk
+                width: 152; height: 84
+                tint: Cute.pink
+                property bool secs: false
+                onHit: { Cute.click(); secs = !secs; }
+                function mins(t) { let a = String(t || "").split(":"); return a.length < 2 ? -1 : Number(a[0]) * 60 + Number(a[1]); }
+                readonly property var today: bar.wx && bar.wx.forecast ? bar.wx.forecast[0] : null
+                readonly property real rise: today ? mins(today.sunrise) : 360
+                readonly property real set: today ? mins(today.sunset) : 1080
+                readonly property real nowM: isl.now.getHours() * 60 + isl.now.getMinutes()
+                readonly property bool day: nowM >= rise && nowM < set
+                readonly property real f: day ? (nowM - rise) / (set - rise) : ((nowM - set + 1440) % 1440) / (1440 - (set - rise))
+                Text { anchors.horizontalCenter: parent.horizontalCenter; y: 8; text: isl.time + (clk.secs ? ":" + isl.two(isl.now.getSeconds()) : ""); color: Cute.text; font { family: Cute.font; pixelSize: 24 } }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; y: 37; text: ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][isl.now.getDay()] + " " + isl.now.getDate() + " " + ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"][isl.now.getMonth()]
+                    color: Cute.accent; font { family: Cute.font; pixelSize: 12 } }
+                Item { x: 14; y: 58; width: parent.width - 28; height: 16           // the little sky path
+                    Repeater { model: 16; Rectangle { required property int index; x: index * (parent.width / 16) + 2; y: 12 - Math.round(Math.sin(index / 15 * Math.PI) * 8 / 2) * 2; width: 2; height: 2; color: Qt.alpha(Cute.text, 0.22) } }
+                    PixSprite { x: clk.f * (parent.width - width); y: 12 - Math.round(Math.sin(clk.f * Math.PI) * 8 / 2) * 2 - 5; art: clk.day ? "sun" : "moon"; c: 1; body: clk.day ? Cute.butter : Cute.mauve; accent: Cute.mauve } }
+            }
+
+            Tile {                                      // battery: the heart beats (faster when it's hungry); click for how long it lasts
+                id: batT
+                width: 128; height: 84
+                tint: bar.plugged ? Cute.mint : bar.charge <= 0.2 ? Cute.warn : Cute.peach
+                property bool more: false
+                onHit: { Cute.click(); more = !more; }
+                Item { id: heartBox; x: 14; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28
+                    SequentialAnimation on scale { running: isl.ready; loops: Animation.Infinite
+                        NumberAnimation { to: 1.18; duration: 110 } NumberAnimation { to: 1; duration: 140 } NumberAnimation { to: 1.1; duration: 100 } NumberAnimation { to: 1; duration: 160 }
+                        PauseAnimation { duration: bar.charge <= 0.2 && !bar.plugged ? 250 : 800 } }
+                    PixSprite { art: "heart"; c: 4; body: Cute.surface1; accent: Cute.surface1 }
+                    Item { y: Math.round(28 * (1 - bar.charge) / 4) * 4; width: 28; height: 28 - y; clip: true
+                        PixSprite { y: -parent.y; art: "heart"; c: 4; body: bar.plugged ? Cute.mint : bar.charge <= 0.2 ? Cute.warn : Cute.pink; accent: Cute.accent } } }
+                PixSprite { visible: bar.plugged; x: 36; y: 14; art: "bolt"; c: 2; body: Cute.butter; accent: Cute.butter
+                    SequentialAnimation on opacity { running: bar.plugged && isl.ready; loops: Animation.Infinite; NumberAnimation { to: 0.3; duration: 500 } NumberAnimation { to: 1; duration: 500 } } }
+                Column { x: 54; anchors.verticalCenter: parent.verticalCenter; spacing: 1
+                    readonly property var b: bar.bat
+                    Text { text: Math.round(bar.charge * 100) + "%"; color: Cute.text; font { family: Cute.font; pixelSize: 21 } }
+                    Text { color: Cute.subtext; font { family: Cute.font; pixelSize: 12 }
+                        text: !batT.more ? (bar.plugged ? "charging" : bar.charge <= 0.2 ? "feed me!" : "on battery")
+                            : parent.b && bar.plugged && parent.b.timeToFull ? "full " + bar.span(parent.b.timeToFull) : parent.b && !bar.plugged && parent.b.timeToEmpty ? bar.span(parent.b.timeToEmpty) + " left" : "all good" } }
+            }
+        }
+
+        // the song: the cover bops to the beat; click the bar under it to jump; scroll for louder / softer
+        Tile {
+            id: songT
+            visible: isl.tile("song"); y: grid.rowY("song")
+            width: grid.width; height: 84
+            tint: Cute.mauve
+            onHit: { isl.shut(); Panels.toggle("music"); }
+            onRolled: s => Quickshell.execDetached(["wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", s > 0 ? "5%+" : "5%-"])
+            readonly property var p: bar.player
+            property real pos: 0
+            readonly property real len: p && p.lengthSupported ? Math.max(0, p.length) : 0
+            Timer { running: isl.ready && !!songT.p; repeat: true; interval: 1000; triggeredOnStart: true; onTriggered: songT.pos = songT.p ? songT.p.position : 0 }
+            Item { x: 10; y: 10; width: 50; height: 50
+                scale: 1 + (bar.playing && bar.eqLive ? (bar.eq[0] ?? 0) * 0.08 : 0)
+                PixBox { anchors.fill: parent; radius: 6; u: 2; color: Cute.surface1 }
+                Image { anchors { fill: parent; margins: 3 } source: songT.p ? (songT.p.trackArtUrl || "") : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize: Qt.size(96, 96); visible: status === Image.Ready }
+                PixSprite { anchors.centerIn: parent; visible: !songT.p || !songT.p.trackArtUrl; art: "note"; c: 3; body: Cute.subtext; accent: Cute.subtext } }
+            Column { x: 72; y: 14; width: parent.width - 72 - 120; spacing: 3
+                Text { width: parent.width; elide: Text.ElideRight; text: bar.track || "nothing playing"; color: Cute.text; font { family: Cute.font; pixelSize: 15 } }
+                Text { width: parent.width; elide: Text.ElideRight; text: songT.p ? (songT.p.trackArtist || "") : ""; color: Cute.subtext; font { family: Cute.font; pixelSize: 12 } } }
+            Row { visible: !!songT.p; anchors { right: parent.right; rightMargin: 10 } y: 12; spacing: 6
+                Repeater { model: [["󰒮", "prev"], [bar.playing ? "󰏤" : "󰐊", "play"], ["󰒭", "next"]]
+                    Tile { id: pb; required property var modelData; width: 32; height: 32; hue: modelData[1] === "play" ? Cute.pink : "transparent"
+                        onHit: { if (modelData[1] === "prev") songT.p.previous(); else if (modelData[1] === "next") songT.p.next(); else songT.p.togglePlaying(); }
+                        Text { anchors.centerIn: parent; text: pb.modelData[0]; color: pb.filled ? Cute.crust : Cute.text; font { family: Cute.font; pixelSize: 15 } } } } }
+            Item {                                      // the pixel progress bar: blocks fill up, a heart walks along; click to jump
+                id: track
+                visible: songT.len > 0
+                x: 72; y: 64; width: parent.width - 84; height: 10
+                readonly property int blocks: Math.max(0, Math.floor(width / 6))
+                readonly property real f: songT.len ? Math.min(1, songT.pos / songT.len) : 0
+                Repeater { model: track.blocks
+                    Rectangle { required property int index; x: index * 6; y: 3; width: 4; height: 4
+                        color: index / track.blocks < track.f ? [Cute.accent, Cute.butter, Cute.mint, Cute.mauve][Math.floor(index / 4) % 4] : Qt.alpha(Cute.text, 0.18) } }
+                PixSprite { x: Math.round(track.f * (track.width - 8)); y: -1; art: "love"; c: 1; body: Cute.accent; accent: Cute.accent }
+                MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
+                    onClicked: e => { if (songT.p && songT.p.canSeek && songT.len) { let s = Math.max(0, Math.min(songT.len - 1, (e.x - 4) / track.width * songT.len)); songT.p.position = s; songT.pos = s; Cute.click(); } } }
+            }
+        }
+
+        // quick buttons: just pictures; letters carries a little count
+        Row {
+            id: quickRow
+            visible: isl.tile("quick"); y: grid.rowY("quick")
+            spacing: 6
+            Repeater {
+                model: [
+                    { icon: Cute.dnd ? "󰂛" : "󰂚", c: Cute.butter, on: Cute.dnd, act: "dnd" },
+                    { icon: "󰃭", c: Cute.mint, on: false, act: "calendar" },
+                    { icon: "󰝚", c: Cute.accent, on: false, act: "music" },
+                    { icon: "󰸉", c: "#8fb4e8", on: false, act: "wall" },
+                    { icon: "󰒓", c: Cute.mauve, on: false, act: "workshop" }
+                ]
+                Tile {
+                    id: qb
+                    required property var modelData
+                    width: Math.floor((grid.width - 24) / 5); height: 40; hue: modelData.on ? Cute.mauve : "transparent"; tint: modelData.c
+                    onHit: {
+                        let a = modelData.act;
+                        if (a === "dnd") { bar.quiet(); return; }
+                        isl.shut();
+                        if (a === "workshop") Quickshell.execDetached(["qs", "-c", "overview", "ipc", "call", "workshop", "toggle", "bar"]);
+                        else if (a === "wall") Quickshell.execDetached(["qs", "-c", "overview", "ipc", "call", "workshop", "toggle", "wallpaper"]);
+                        else Panels.toggle(a);
+                    }
+                    Text { anchors.centerIn: parent; text: qb.modelData.icon; color: qb.filled ? Cute.crust : qb.hovered ? qb.modelData.c : Cute.text; font { family: Cute.font; pixelSize: 19 }
+                        scale: qb.hovered ? 1.2 : 1; Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } } }
+                    Rectangle { visible: qb.modelData.act === "dnd" && bar.letters > 0 && !Cute.dnd; anchors { right: parent.right; top: parent.top; margins: 5 }
+                        width: Math.max(14, cnt.implicitWidth + 6); height: 14; color: Cute.accent
+                        Text { id: cnt; anchors.centerIn: parent; text: bar.letters > 99 ? "99" : bar.letters; color: Cute.crust; font { family: Cute.font; pixelSize: 10 } } }
+                }
+            }
+        }
+    }
+    }
+}

@@ -82,6 +82,7 @@ hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("qs -c overview ipc call bar quiet"))
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("qs -c overview ipc call panel toggle volume"))
 hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd("qs -c overview ipc call workshop toggle ''"))  -- my settings workshop (Super + , like "settings" in most apps)
 hl.bind(mainMod .. " + ALT + B", hl.dsp.exec_cmd("qs -c overview ipc call bar autohide"))  -- the bar: hide by itself or stay
+hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("qs -c overview ipc call bar island"))  -- open / close the island (island bar)
 
 for i = 1, 10 do
 	local ws = tostring(i)
