@@ -26,6 +26,8 @@ git pull
 
 anything it replaces gets backed up to `~/.local/state/pinxie-backup/` first, so ur own tweaks aren't lost. ur notes, clipboard and calendar aren't in the repo, so they stay put. log out and back in after so everything reloads <3
 
+what's new? see the [update log](CHANGELOG.md) ♡
+
 ![pixel room](pixel-room/shots/desktop.png)
 
 ▶ [watch me click through everything!!](pixel-room/shots/showcase.mp4) (2 min, sound on!! ♪)
