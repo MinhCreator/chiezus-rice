@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import qs
 
 // The top bar as one little pixel island in the middle (setting barMode: "island").
@@ -45,10 +46,47 @@ Item {
         if (isl.news !== "song" && isl.news !== "letter") isl.tell("ws"); } }      // a new workspace pops out for a moment
     Connections { target: isl.bar
         function onTrackChanged() { if (isl.bar.track && isl.bar.playing) isl.tell("song"); }
-        function onLettersChanged() { if (isl.bar.letters > isl.seen && !Cute.dnd) { isl.letter = Notes.list[0] ?? null; isl.tell("letter"); } isl.seen = isl.bar.letters; } }
+        function onLettersChanged() { if (isl.bar.letters > isl.seen && !Cute.dnd && !isl.own.includes(isl.news)) { isl.letter = Notes.list[0] ?? null; isl.tell("letter"); } isl.seen = isl.bar.letters; } }
     Connections { target: Cute; function onDndChanged() { isl.tell("quiet"); } }
-    Connections { target: isl.bar; function onIslandSayChanged() { if (isl.bar.islandSay) { if (isl.bar.islandSay === "letter") isl.letter = Notes.list[0] ?? null; if (isl.bar.islandSay === "ws") { isl.wsWas = isl.bar.here - 1; isl.wsDir = 1; isl.wsTick++; } isl.tell(isl.bar.islandSay); } } }
+    Connections { target: isl.bar; function onIslandSayChanged() { let k = isl.bar.islandSay, ex = { timer: ["bigstar", Cute.butter, "ding! it's ready", "5:00 is over"], pomo: ["tomato", Cute.warn, "break time", "5 minutes of rest"], event: ["pushpin", Cute.pink, "dentist", "in 10 mins"], low: ["heart", Cute.warn, "feed me!", "15% left"], plug: ["bolt", Cute.butter, "charging", "42%"], update: ["flower", Cute.pink, "pinxie has 3 new things", "super , → me to update"] }[k];
+            if (ex) { isl.tellOwn(k, ex[0], ex[1], ex[2], ex[3]); return; }      // test: bar islandNews timer|pomo|event|low|plug|update
+            if (isl.bar.islandSay) { if (isl.bar.islandSay === "letter") isl.letter = Notes.list[0] ?? null; if (isl.bar.islandSay === "ws") { isl.wsWas = isl.bar.here - 1; isl.wsDir = 1; isl.wsTick++; } isl.tell(isl.bar.islandSay); } } }
     property int seen: bar.letters
+
+    // ---- more news: a calendar thing soon, the oven, the battery, a pinxie update
+    readonly property var own: ["timer", "pomo", "event", "low", "plug", "update"]     // news a letter about the same thing shouldn't push away
+    property string newsTitle: ""
+    property string newsSub: ""
+    property string newsArt: ""
+    property color newsTint: Cute.accent
+    function tellOwn(k, art, tint, title, sub) { if (!newsOn || open || (Cute.dnd && (k === "update" || k === "plug"))) return;      // quiet mode: only what u asked for (timers, events, low battery)
+        newsArt = art; newsTint = tint; newsTitle = title; newsSub = sub; tell(k); newsT.interval = 5200; newsT.restart(); }
+    Connections { target: Kitchen
+        function onDingChanged() { if (Kitchen.ding) isl.tellOwn("timer", "bigstar", Cute.butter, "ding! it's ready", Kitchen.clock(Kitchen.full) + " is over"); }
+        function onPhaseChanged() { isl.tellOwn("pomo", "tomato", Cute.warn, Kitchen.phase === 0 ? "back to work" : "break time", Kitchen.phase === 0 ? Kitchen.plan[0] + " minutes" : Kitchen.plan[Kitchen.phase] + " minutes of rest"); } }
+    property var toldEvents: ({})               // "date title time" -> told, so each thing pops once
+    Timer { interval: 30000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: {
+            let d = new Date(), today = Events.iso(d), mins = d.getHours() * 60 + d.getMinutes();
+            for (let e of Events.on(today)) {
+                if (!e.time) continue;
+                let p = e.time.split(":").map(Number), left = p[0] * 60 + p[1] - mins, key = today + " " + e.time + " " + e.title;
+                if (left > 0 && left <= 10 && !isl.toldEvents[key]) {
+                    let t = Object.assign({}, isl.toldEvents); t[key] = true; isl.toldEvents = t;
+                    isl.tellOwn("event", "pushpin", Cute.pink, e.title, "in " + left + " min" + (left > 1 ? "s" : ""));
+                    break;
+                }
+            }
+        } }
+    property bool toldLow: false
+    Connections { target: isl.bar
+        function onChargeChanged() { if (!isl.bar.plugged && isl.bar.charge <= 0.15 && !isl.toldLow) { isl.toldLow = true; isl.tellOwn("low", "heart", Cute.warn, "feed me!", Math.round(isl.bar.charge * 100) + "% left"); } }
+        function onPluggedChanged() { if (isl.bar.plugged) { isl.toldLow = false; isl.tellOwn("plug", "bolt", Cute.butter, "charging", Math.round(isl.bar.charge * 100) + "%"); } } }
+    property int toldBehind: 0
+    Process { id: updChk; command: ["pinxie-update", "check"]
+        stdout: StdioCollector { onStreamFinished: { let j = {}; try { j = JSON.parse(text); } catch (e) { return; }
+            if (j.repo && j.behind > isl.toldBehind) { isl.toldBehind = j.behind; isl.tellOwn("update", "flower", Cute.pink, "pinxie has " + j.behind + " new thing" + (j.behind > 1 ? "s" : ""), "super , → me to update"); } } } }
+    Timer { interval: 120000; running: true; onTriggered: { updChk.running = true; interval = 6 * 3600000; restart(); } }     // a little after login, then every 6 hours
 
     // ---- size: a pill when closed, a card when open
     readonly property real smallW: (news ? live.implicitWidth : peek.implicitWidth) + 28
@@ -224,12 +262,16 @@ Item {
                 }
             }
         }
+        PixSprite { visible: isl.own.includes(isl.said); anchors.verticalCenter: parent.verticalCenter; art: isl.newsArt || "heart"; c: 2; body: isl.newsTint; accent: Cute.accent
+            transform: Translate { id: newsHop }
+            SequentialAnimation { running: isl.own.includes(isl.said) && !!isl.news; loops: 2
+                NumberAnimation { target: newsHop; property: "y"; to: -4; duration: 120 } NumberAnimation { target: newsHop; property: "y"; to: 0; duration: 220; easing.type: Easing.OutBounce } } }
         Text { visible: isl.said === "quiet"; anchors.verticalCenter: parent.verticalCenter; text: Cute.dnd ? "󰂛" : "󰂚"; color: Cute.dnd ? Cute.mauve : Cute.butter; font { family: Cute.font; pixelSize: 15 } }
         Column { visible: isl.said !== "ws"; anchors.verticalCenter: parent.verticalCenter
             Text { width: Math.min(implicitWidth, 220); elide: Text.ElideRight; color: Cute.text; font { family: Cute.font; pixelSize: 13 }
-                text: isl.said === "song" ? bar.track : isl.said === "letter" ? "new letter" + (isl.letter && isl.letter.app ? " from " + isl.letter.app : "") : Cute.dnd ? "shh, quiet time" : "letters are back on" }
-            Text { visible: isl.said === "song"; width: Math.min(implicitWidth, 220); elide: Text.ElideRight; color: Cute.subtext; font { family: Cute.font; pixelSize: 11 }
-                text: bar.player ? bar.player.trackArtist || "" : "" } }
+                text: isl.own.includes(isl.said) ? isl.newsTitle : isl.said === "song" ? bar.track : isl.said === "letter" ? "new letter" + (isl.letter && isl.letter.app ? " from " + isl.letter.app : "") : Cute.dnd ? "shh, quiet time" : "letters are back on" }
+            Text { visible: isl.said === "song" || (isl.own.includes(isl.said) && !!isl.newsSub); width: Math.min(implicitWidth, 220); elide: Text.ElideRight; color: Cute.subtext; font { family: Cute.font; pixelSize: 11 }
+                text: isl.own.includes(isl.said) ? isl.newsSub : bar.player ? bar.player.trackArtist || "" : "" } }
         Row { visible: isl.said === "song"; anchors.verticalCenter: parent.verticalCenter; spacing: 2; height: 14
             Repeater { model: 4
                 Rectangle { required property int index; anchors.bottom: parent.bottom; width: 3
