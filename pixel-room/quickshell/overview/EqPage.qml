@@ -7,6 +7,7 @@ import Quickshell.Io
 Item {
     id: q
     property color tint: Cute.mauve
+    signal back()                       // the "lyrics" button: show the lyrics again
     property var eq: ({})
     property int held: 0                // column being dragged
     property var b: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -29,7 +30,8 @@ Item {
 
     PixBox { anchors.fill: parent; radius: 20; color: Qt.tint(Cute.base, Qt.alpha(Cute.surface0, 0.45)) }
     Text { x: 22; y: 16; text: "equalizer"; color: Cute.text; font { family: Cute.font; pixelSize: 21 } }
-    Text { anchors { right: parent.right; rightMargin: 22 } y: 20; text: q.eq.preset === "Custom" ? "my own" : q.eq.preset || ""; color: q.tint; font { family: Cute.font; pixelSize: 17 } }
+    CuteChip { id: toLyrics; anchors { right: parent.right; rightMargin: 16 } y: 14; text: "lyrics"; tint: q.tint; onTapped: q.back() }
+    Text { anchors { right: toLyrics.left; rightMargin: 14 } y: 20; text: q.eq.preset === "Custom" ? "my own" : q.eq.preset || ""; color: q.tint; font { family: Cute.font; pixelSize: 17 } }
 
     Row {
         id: cols

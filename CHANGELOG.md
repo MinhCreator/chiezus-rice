@@ -4,6 +4,8 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 
 ## dec 29
 
+- the dance floor in the music panel (super m) is a real visualizer now: the tiles light up with the music, no delay, and the crowd jumps on the bass
+- the equalizer button moved next to romaji on the lyrics sign, with a "lyrics" button to get back
 - the wifi right-click menu is a little piece of the night sky now, with stars and a mint outline (lilac for bluetooth)
 - **update button!** super + , → me → pinxie updates. it checks for new things and installs them for u
 - the mood check-in (super shift e) got its own cozy room: heart wallpaper that turns the colour of ur mood, a wooden floor, and a "this week" row of mochis

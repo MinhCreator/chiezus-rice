@@ -59,7 +59,28 @@ Scope {
             // ---- the DJ booth around it all (card coordinates)
             readonly property real cw: bodyW + 48
             property int beat: 0
-            Timer { running: w.shown && root.playing; repeat: true; interval: 420; onTriggered: w.beat++ }
+            Timer { running: w.shown && root.playing && !w.live; repeat: true; interval: 420; onTriggered: w.beat++ }     // no cava: a pretend beat
+            // ---- the real music, 60 times a second: cava (cava.conf) gives 10 levels, bass first. Only while the panel shows and music plays.
+            property var lv: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            property bool live: false           // cava is talking
+            property real bassAvg: 0
+            property double lastHit: 0
+            Process {
+                id: viz
+                running: w.shown && root.playing
+                command: ["cava", "-p", Quickshell.env("HOME") + "/.config/quickshell/overview/cava.conf"]
+                onRunningChanged: if (!running) { w.live = false; w.lv = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; }
+                stdout: SplitParser {
+                    onRead: line => {
+                        let a = line.split(";"); if (a.length < 10) return;
+                        let v = []; for (let i = 0; i < 10; i++) v.push(Math.min(1, (Number(a[i]) || 0) / 100));
+                        w.lv = v; w.live = true;
+                        let bass = (v[0] + v[1]) / 2, now = Date.now();          // a beat: the bass jumps above its recent average
+                        if (bass > 0.35 && bass > w.bassAvg * 1.3 && now - w.lastHit > 200) { w.beat++; w.lastHit = now; }
+                        w.bassAvg = w.bassAvg * 0.92 + bass * 0.08;
+                    }
+                }
+            }
             scene: [
                 Canvas {                                // studio wall: foam tiles, a stage floor
                     anchors.fill: parent; renderStrategy: Canvas.Immediate
@@ -273,18 +294,17 @@ Scope {
                     MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.click(); w.close(); Quickshell.execDetached(["gtk-launch", "spotify"]); } }
                 }
 
-                Row {                               // bottom: which player, equalizer
+                Row {                               // bottom: which player (only when there's more than one)
                     anchors { bottom: parent.bottom; bottomMargin: 12; horizontalCenter: parent.horizontalCenter }
                     spacing: 6
                     Repeater {
                         model: root.players.length > 1 ? root.players.slice(0, 3) : []
                         CuteChip { required property var modelData; text: String(modelData.identity || "player").slice(0, 12); on: modelData === w.p; tint: w.tint; onTapped: root.picked = modelData }
                     }
-                    CuteChip { text: "equalizer"; on: root.eqOpen; tint: w.tint; onTapped: root.eqOpen = !root.eqOpen }
                 }
             }
 
-            EqPage { visible: root.eqOpen; x: 396; y: 4; width: 404; height: parent.height - 18; tint: w.tint }
+            EqPage { visible: root.eqOpen; x: 396; y: 4; width: 404; height: parent.height - 18; tint: w.tint; onBack: root.eqOpen = false }
             // ---- right: the DJ room. A marquee sign with the lyrics, a dance floor with a little crowd, two sweeping spotlights.
             Item {
                 id: room
@@ -389,7 +409,11 @@ Scope {
                                 NumberAnimation on off { running: !w.lines.length && w.shown; from: 0; to: screen.width + marquee.implicitWidth; duration: 9000; loops: Animation.Infinite }
                             }
                         }
-                        CuteChip { visible: w.lines.some(l => l.r !== ""); anchors { right: parent.right; bottom: parent.bottom; margins: 8 } text: "romaji"; on: root.romaji; tint: w.tint; onTapped: root.setRomaji(!root.romaji) }
+                        Row {                       // the sign's corner: equalizer, romaji
+                            anchors { right: parent.right; bottom: parent.bottom; margins: 8 } spacing: 6
+                            CuteChip { text: "eq"; tint: w.tint; onTapped: root.eqOpen = true }
+                            CuteChip { visible: w.lines.some(l => l.r !== ""); text: "romaji"; on: root.romaji; tint: w.tint; onTapped: root.setRomaji(!root.romaji) }
+                        }
                     }
                 }
                 // ---- the dance floor and the crowd
@@ -406,10 +430,22 @@ Scope {
                             x: Math.round(floor.width / 2 + (c - 5) * tw + 2); y: floor.height - 76 + r * 24
                             width: tw - 4; height: 20
                             Rectangle { visible: false; width: parent.width; height: 3; color: [Cute.accent, Cute.peach, Cute.mauve, Cute.pink][(parent.c + parent.r) % 4]; opacity: 0.55 }
-                            readonly property bool lit: room.go && (c * 7 + r * 3 + w.beat * 5) % 4 === 0
+                            readonly property real th: [0.68, 0.38, 0.1][r]         // front row lights first, the back row only when it's loud
+                            readonly property real level: w.live ? w.lv[c] : 0
+                            readonly property bool lit: room.go && (w.live ? level > th : (c * 7 + r * 3 + w.beat * 5) % 4 === 0)
                             readonly property color calm: { let h = [Cute.accent, Cute.peach, Cute.mauve, Cute.pink][(c + r) % 4]; return Cute.isLight ? Cute.candy(h, 0.4) : h; }      // resting colour (not re-worked every beat)
-                            color: lit ? [Cute.accent, Cute.mint, Cute.butter, Cute.mauve][(c + r + w.beat) % 4] : calm
-                            opacity: lit || Cute.isLight ? 1 : 0.45
+                            color: lit ? (w.live ? [Cute.accent, Cute.pink, Cute.peach, Cute.butter, Cute.mint, Cute.mint, "#9fc4ff", Cute.mauve, Cute.mauve, Cute.pink][c] : [Cute.accent, Cute.mint, Cute.butter, Cute.mauve][(c + r + w.beat) % 4]) : calm
+                            opacity: Cute.isLight ? 1 : lit ? (w.live ? 0.6 + 0.4 * Math.min(1, (level - th) / 0.25) : 1) : 0.45
+                        }
+                    }
+                    Repeater {                          // a sparkle pops over a column when it peaks
+                        model: 10
+                        PixSprite {
+                            required property int index
+                            readonly property real tw: 34
+                            visible: w.live && room.go && w.lv[index] > 0.9
+                            art: "sparkle"; c: 1; body: Cute.butter; accent: Cute.butter
+                            x: Math.round(floor.width / 2 + (index - 5) * tw + tw / 2 - width / 2); y: floor.height - 76 - height - 4 - Math.round((w.lv[index] - 0.9) * 60)
                         }
                     }
                     Repeater {                          // the little crowd: arms go up with the beat, glow sticks
@@ -418,7 +454,7 @@ Scope {
                             id: fan
                             required property int index
                             readonly property color hue: [Cute.pink, Cute.mauve, Cute.butter, Cute.accent, Cute.peach, Cute.mauve][index]
-                            readonly property bool up: room.go && (w.beat + index) % 2 === 0
+                            readonly property bool up: room.go && (w.live ? w.lv[index % 3] > 0.5 : (w.beat + index) % 2 === 0)      // real music: arms up on the bass
                             readonly property color skin: Cute.isLight ? Cute.candy(hue, 0.45) : Cute.surface1
                             x: 26 + index * 62 + (index % 2) * 8; y: floor.height - 112 + (index % 2 ? 10 : 0) - (up && index % 3 === 0 ? 4 : 0)
                             width: 28; height: 52
