@@ -105,6 +105,10 @@ if [ "$HOME" != /home/chiezu ] || [ "$USER" != chiezu ]; then
 fi
 run fc-cache -f >/dev/null
 
+# remember where pinxie lives, for the update button (super + , → me → pinxie updates)
+if (( DRY )); then say "[dry run] remember this folder for updates"
+else mkdir -p "$HOME/.config/cute"; printf '{"repo": "%s"}\n' "$(dirname "$SRC")" > "$HOME/.config/cute/pinxie.json"; fi
+
 # ---------- 3. system bits (asks for your password) ----------
 pink "3. system bits"
 say "Burrow's drive helper: open USB sticks without a password"

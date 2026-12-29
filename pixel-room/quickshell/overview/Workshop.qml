@@ -109,7 +109,19 @@ Pop {
         Cute.sfx("ok"); n.talk("painting..."); colour.command = ["cute-colors", "apply", JSON.stringify({ hue: n.hue, keys: n.picks })]; colour.running = true;
     }
 
-    function refresh() { read.running = false; read.running = true; info.running = false; info.running = true; cs.running = false; cs.running = true; more.running = false; more.running = true; }
+    property var upd: ({ checking: true })     // pinxie updates (pinxie-update check)
+    function checkUpd(say) { n.upd = { checking: true }; upchk.say = !!say; upchk.running = false; upchk.running = true; }
+    Process {
+        id: upchk
+        property bool say: false
+        command: ["pinxie-update", "check"]
+        stdout: StdioCollector { onStreamFinished: {
+            let j = {}; try { j = JSON.parse(text); } catch (e) { j = { repo: "" }; }
+            n.upd = j;
+            if (upchk.say) n.talk(!j.repo ? "you made all of this, there's nothing newer than you!" : j.offline ? "I couldn't reach the internet..." : j.behind ? "ooh, " + j.behind + " new thing" + (j.behind > 1 ? "s" : "") + "!" : "all up to date!");
+        } }
+    }
+    function refresh() { n.checkUpd(false); read.running = false; read.running = true; info.running = false; info.running = true; cs.running = false; cs.running = true; more.running = false; more.running = true; }
     function run(cmd) { Quickshell.execDetached(["setsid", "-f", "bash", "-c", cmd]); }
     function bridge(args, then_) {      // the old savers' words, said to cute-set
         let a = args.slice(), k = a[0], on = x => x === "true" ? "on" : "off";
@@ -476,13 +488,35 @@ Pop {
             }
             Line {
                 visible: !n.choosingPic
-                y: 280; label: "letters font"; hint: "song words and notifications"
+                y: 272; label: "letters font"; hint: "song words and notifications"
                 Row { anchors.verticalCenter: parent.verticalCenter; spacing: 8
                     Chip { text: "soft & round"; on: Cute.pref("softFont") !== "pixel"; onHit: { Cute.setPref("softFont", "soft"); n.talk("soft and round, like a marshmallow."); } }
                     Chip { text: "pixel"; on: Cute.pref("softFont") === "pixel"; onHit: { Cute.setPref("softFont", "pixel"); n.talk("pixels everywhere!"); } } }
             }
-            Text { visible: !n.choosingPic; y: 336; width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 }
+            Text { visible: !n.choosingPic; y: 318; width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 }
                 text: "everything else stays in the pixel font, made for its exact sizes, so it always stays crisp." }
+            Item {                      // pinxie updates: new things from github (pinxie-update)
+                id: upCard
+                visible: !n.choosingPic
+                y: 342; width: parent.width; height: 48
+                readonly property var u: n.upd
+                readonly property bool fresh: !!(u.repo && u.behind > 0)
+                PixBox { anchors.fill: parent; radius: 8; u: 4; color: upCard.fresh ? Qt.alpha(Cute.mint, 0.35) : n.well(0.07); line: upCard.fresh ? n.ink : "transparent" }
+                PixSprite { x: 10; anchors.verticalCenter: parent.verticalCenter; art: upCard.fresh ? "sparkle" : "rocket"; c: 2; body: upCard.fresh ? Cute.butter : Cute.accent; accent: upCard.fresh ? Cute.butter : Cute.accent
+                    visible: !upCard.fresh || n.beat % 2 === 0 }
+                Text { x: 44; y: 6; text: "pinxie updates"; color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 } }
+                Text { x: 44; y: 23; width: parent.width - 44 - upRow.width - 20; elide: Text.ElideRight; color: n.ink; font { family: n.theme.font; pixelSize: 15 }
+                    text: upCard.u.checking ? "looking for new things..." : !upCard.u.repo ? "this is the original pinxie ♡" : upCard.u.offline ? "couldn't reach github"
+                        : upCard.u.behind ? upCard.u.behind + " new thing" + (upCard.u.behind > 1 ? "s" : "") + ": " + (upCard.u.news && upCard.u.news[0] || "") : "you're up to date ♡" }
+                Row {
+                    id: upRow
+                    anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter } spacing: 8
+                    Chip { text: upCard.u.checking ? "checking..." : "check for updates"; on: !upCard.fresh; tint: Cute.pink
+                        onHit: if (!n.upd.checking) n.checkUpd(true) }
+                    Chip { visible: upCard.fresh; text: "update ♡"; tint: "#a3e6da"; on: true
+                        onHit: { Cute.sfx("ok"); n.run("pinxie-update run"); n.talk("a little window opens and does the rest. log out and in after!"); } }
+                }
+            }
         }
     }
 

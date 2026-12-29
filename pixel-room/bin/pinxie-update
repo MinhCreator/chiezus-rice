@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# pinxie-update: new pinxie things from the folder install.sh was run from (it writes ~/.config/cute/pinxie.json).
+#   pinxie-update check   one line of JSON: {"repo":"…","behind":3,"news":["…"]}, {"repo":"…","offline":true} or {"repo":""} (not installed from a clone)
+#   pinxie-update run     opens a terminal: git pull, then ./install.sh (it asks for your password there if it needs it)
+repo=$(jq -r '.repo // ""' ~/.config/cute/pinxie.json 2>/dev/null)
+case "$1" in
+check)
+    [ -n "$repo" ] && [ -d "$repo/.git" ] || { echo '{"repo":""}'; exit 0; }
+    timeout 25 git -C "$repo" fetch -q 2>/dev/null || { jq -cn --arg r "$repo" '{repo: $r, offline: true}'; exit 0; }
+    n=$(git -C "$repo" rev-list --count 'HEAD..@{u}' 2>/dev/null || echo 0)
+    git -C "$repo" log --format=%s -3 'HEAD..@{u}' 2>/dev/null |
+        jq -Rsc --arg r "$repo" --argjson n "$n" '{repo: $r, behind: $n, news: (split("\n") | map(select(length > 0)))}'
+    ;;
+run)
+    [ -n "$repo" ] && [ -d "$repo/.git" ] || { echo "pinxie wasn't installed from a git folder, nothing to update"; exit 1; }
+    flags=; command -v pacman >/dev/null || flags=--no-packages     # other distros: packages are yours to update
+    exec kitty --class pinxie-update --title "pinxie update ♡" bash -c '
+        cd "$1" || exit 1
+        printf "\e[38;2;255;143;177m✿ getting the new things...\e[0m\n"
+        if git pull --ff-only; then echo; ./install.sh $2; else echo; echo "hmm, git could not pull (did you change files in $1?)"; fi
+        echo; read -n1 -rsp "all done! log out and back in so everything reloads ♡  (press any key)"' _ "$repo" "$flags"
+    ;;
+*) sed -n 2,4p "$0" ;;
+esac

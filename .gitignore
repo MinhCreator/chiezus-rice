@@ -15,6 +15,7 @@ __pycache__/
 **/osd.json
 **/focus.json
 **/wall.json
+**/pinxie.json
 # backups
 *.bak*
 *.before-*
