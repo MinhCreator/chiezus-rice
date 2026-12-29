@@ -125,11 +125,9 @@ subprocess.Popen(["notify-send", "-a", "Theme", "Theme",
 print(f"switched to {target}")
 sys.stdout.flush()
 
-# the slow part after: Spotify's CSS, then restart the apps that only read colours at startup
+# the slow part after: Spotify's CSS
 if os.fork() == 0:
     os.setsid()
     subprocess.run([os.path.expanduser("~/.spicetify/spicetify"), "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if target != "light":   # going light: leave them open, they pick up the new colours next time they start
-        restart("spotify", ["spotify"], reuse_args=True)
-        restart("zapzap", ["zapzap"])
+    # spotify + zapzap stay open: they pick up the new colours next time they start
     os._exit(0)

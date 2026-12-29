@@ -4,7 +4,7 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 
 ## dec 29
 
-- switching to light mode doesn't close and reopen spotify + zapzap anymore
+- changing light/dark mode doesn't close and reopen spotify + zapzap anymore
 - **set where u live in settings** (super , → wallpaper → where i live) for the real sun + weather, no file editing
 - `./install.sh --restore` puts ur files from before the last install back
 - the readme has a "first 5 minutes" list of shortcuts and an "if something's wrong" section
