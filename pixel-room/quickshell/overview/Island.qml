@@ -402,16 +402,24 @@ Item {
                     Tile { id: pb; required property var modelData; width: 32; height: 32; hue: modelData[1] === "play" ? Cute.pink : "transparent"
                         onHit: { if (modelData[1] === "prev") songT.p.previous(); else if (modelData[1] === "next") songT.p.next(); else songT.p.togglePlaying(); }
                         Text { anchors.centerIn: parent; text: pb.modelData[0]; color: pb.filled ? Cute.crust : Cute.text; font { family: Cute.font; pixelSize: 15 } } } } }
-            Item {                                      // the pixel progress bar: blocks fill up, a heart walks along; click to jump
+            Item {                                      // the song bar is the visualizer: its blocks dance to the song (cava), the played part in colour; a heart walks along; click to jump
                 id: track
                 visible: songT.len > 0
-                x: 72; y: 64; width: parent.width - 84; height: 10
+                x: 72; y: 52; width: parent.width - 84; height: 24
                 readonly property int blocks: Math.max(0, Math.floor(width / 6))
                 readonly property real f: songT.len ? Math.min(1, songT.pos / songT.len) : 0
+                readonly property int base: 14          // the blocks stand on this line
+                function lvl(i) {                       // spread the few cava bands smoothly along the bar
+                    let k = bar.eqBars, t = i / Math.max(1, blocks - 1) * (k - 1), a = Math.floor(t), b = Math.min(k - 1, a + 1), q = t - a;
+                    let g = j => bar.eqLive ? (bar.eq[j] ?? 0) : [0.5, 0.9, 0.3, 0.7][(j + bar.tick) % 4];
+                    return g(a) * (1 - q) + g(b) * q;
+                }
                 Repeater { model: track.blocks
-                    Rectangle { required property int index; x: index * 6; y: 3; width: 4; height: 4
+                    Rectangle { required property int index
+                        readonly property int hgt: bar.playing ? 4 + Math.round(track.lvl(index) * 5) * 2 : 4
+                        x: index * 6; y: track.base - hgt; width: 4; height: hgt
                         color: index / track.blocks < track.f ? [Cute.accent, Cute.butter, Cute.mint, Cute.mauve][Math.floor(index / 4) % 4] : Qt.alpha(Cute.text, 0.18) } }
-                PixSprite { x: Math.round(track.f * (track.width - 8)); y: -1; art: "love"; c: 1; body: Cute.accent; accent: Cute.accent }
+                PixSprite { x: Math.round(track.f * (track.width - 8)); y: track.base + 2; art: "love"; c: 1; body: Cute.accent; accent: Cute.accent }
                 MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor
                     onClicked: e => { if (songT.p && songT.p.canSeek && songT.len) { let s = Math.max(0, Math.min(songT.len - 1, (e.x - 4) / track.width * songT.len)); songT.p.position = s; songT.pos = s; Cute.click(); } } }
             }

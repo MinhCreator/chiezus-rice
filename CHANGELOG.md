@@ -3,6 +3,7 @@
 everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh`, or the **update ♡** button in super + , → me
 
 ## dec 29
+- the song bar in the island dances to the music now, it's a little visualizer and still a progress bar
 - i edited the key guides in the tools, the shortcut book (super + /) and the mood picker, they're quieter now with little keycaps
 - super tab looks nicer, and tab in there shows every workspace plus the special ones (alt a / x / z), u can jump into those too
 - the mood picker got a glow up: brighter mood cards, a month of little cat tiles, diary cards with face stamps and a week shelf
