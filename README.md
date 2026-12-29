@@ -21,7 +21,7 @@ log out, pick **hyprland (uwsm)**, and try these (super is the windows key):
 - **super /** the book of all my shortcuts, start here!!
 - **super d** open apps · **super enter** terminal · **super e** files (burrow the mole)
 - **super m** music · **super n** wifi + bluetooth · **super v** volume · **super s** calendar
-- **super ,** settings: ur name, picture, colours, wallpaper, and where u live (for the real sun + weather)
+- **super ,** settings: ur name, picture, colours, wallpaper, and where u live (for the real sun + weather). press **/** in there to find any setting
 - **super tab** all ur workspaces · **super 1–9** go to one · **super q** close a window
 - **super shift s** screenshot · **super c** clipboard (it starts off, click the board to turn it on) · **super l** lock
 - **super ctrl alt q** log out of hyprland, if u ever get stuck

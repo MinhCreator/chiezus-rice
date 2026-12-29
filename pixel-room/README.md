@@ -101,6 +101,10 @@ notes, clipboard, calendar and screen time fill up on their own as you use it
 
 - **first, run `pinxie-doctor`:** it checks everything and says how to fix what isn't working. it only looks, it never changes anything
 - **the bar or panels don't show up:** run `qs -c overview` in a terminal, it says what's wrong. most of the time hyprland is older than 0.57 or quickshell older than 0.3
+- **can't find a setting:** in super , press `/` (or ctrl f) and type what u want, like "font" or "refresh". enter takes u right to it
+- **changed something and don't like it:** in super , click **undo changes** (or ctrl z). it puts everything back to how it was when u opened settings
+- **no music bars in the island:** install `cava`, the bars dance to it
+- **the island pops up too much:** super , → top bar → style → island extras, turn off **news pop-ups**
 - **something's stuck:** super ctrl alt r restarts the shell. super ctrl alt q logs u out of hyprland
 - **the desk widgets or lock screen sit in the wrong spot:** i made pinxie on a 16:10 screen (1440x900). other screen shapes are worked out by themselves now, but if something still lands wrong pls open an issue with ur screen size
 - **the cursor is the plain one:** mine isn't in here, put any cursor theme's name in `CURSOR` at the top of `hypr/config/env.lua`

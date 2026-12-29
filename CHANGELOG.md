@@ -3,6 +3,10 @@
 everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh`, or the **update ♡** button in super + , → me
 
 ## dec 29
+- settings has a search now: press / (or click the little magnifier) and type, enter takes u to it and it glows so u see it
+- **undo changes** in settings puts everything back to how it was when u opened it (or ctrl z)
+- the island pops out for more stuff: a calendar thing in 10 min, the timer, pomodoro breaks, low battery, charging and new pinxie updates (quiet mode keeps the update and charging ones quiet)
+- super ctrl alt r restarts the shell again for everyone (a little mistake in the settings file stopped it)
 - the song bar in the island dances to the music now, it's a little visualizer and still a progress bar
 - i edited the key guides in the tools, the shortcut book (super + /) and the mood picker, they're quieter now with little keycaps
 - super tab looks nicer, and tab in there shows every workspace plus the special ones (alt a / x / z), u can jump into those too
