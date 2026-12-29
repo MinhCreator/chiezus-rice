@@ -7,7 +7,7 @@ i wanted my laptop to feel like a little room, so i made almost every part mysel
 a fox that paints, a mole that looks after your files, and mochi the capybara lives in the bar (naps
 when you're away and panics when the battery's low)
 
-![desktop](shots/desktop.png)
+![desktop](shots/desktop-dec29.png)
 
 ## peek inside ♡
 

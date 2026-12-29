@@ -41,7 +41,7 @@ anything it replaces gets backed up to `~/.local/state/pinxie-backup/` first, so
 
 what's new? see the [update log](CHANGELOG.md) ♡
 
-![pixel room](pixel-room/shots/desktop.png)
+![pixel room](pixel-room/shots/desktop-dec29.png)
 
 ▶ [watch me click through everything!!](pixel-room/shots/showcase.mp4) (2 min, sound on!! ♪)
 
