@@ -26,6 +26,73 @@ CAPY = """
 """                          # Mochi the capybara (the bar pet); the frames only differ in the legs
 
 ART = {
+# bun, the welcome's guide (Welcome.qml): standing, talking
+"wbun0": half("""
+..ooo...
+.obabo..
+.obabo..
+.obabo..
+.obabo..
+..obaoo.
+..obbbbo
+.obbbbbb
+obbbbbbb
+obbb123b
+obbb456b
+obkkbbbb
+obkkbbbm
+.obbbbbb
+..oobbbb
+.obdwwww
+obbdwwww
+obbdwwww
+.obbwwww
+..obbbbb
+..oooooo"""),
+"wbunear": full("""
+..ooo...........
+.obabo..........
+.obabo......ooo.
+.obabo.....obbao
+.obabo....obaao.
+..obaoo..oobao..
+..obbbbooobbbo..
+.obbbbbbbbbbbbo.
+obbbbbbbbbbbbbbo
+obbb123bb123bbbo
+obbb456bb456bbbo
+obkkbbbbbbbbkkbo
+obkkbbbmmbbbkkbo
+.obbbbbbbbbbbbo.
+..oobbbbbbbboo..
+.obdwwwwwwwwdbo.
+obbdwwwwwwwwdbbo
+obbdwwwwwwwwdbbo
+.obbwwwwwwwwbbo.
+..obbbbbbbbbbo..
+..oooooooooooo.."""),
+"wbun1": half("""
+..ooo...
+.obabo..
+.obabo..
+.obabo..
+.obabo..
+..obaoo.
+..obbbbo
+.obbbbbb
+obbbbbbb
+obbb123b
+obbb456b
+obkkbbbm
+obkkbbbm
+.obbbbba
+..oobbbb
+.obdwwww
+obbdwwww
+obbdwwww
+.obbwwww
+..obbbbb
+..oooooo"""),
 # the evening check-in's mascots (MoodCheck.qml): kitty mochis, one per feeling (body = the feeling's colour)
 "moodhappy": full("""
 ..ooo......ooo..

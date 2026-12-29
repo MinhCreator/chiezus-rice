@@ -33,3 +33,36 @@ def click(ms, vol):      # camera shutter: two short soft bits of noise
     for i in range(int(SR * ms / 1000)): lp += 0.35 * (random.uniform(-1, 1) - lp); out.append(lp * vol * (1 - i / (SR * ms / 1000)) ** 3)
     return out
 save("snap", seq(click(45, 1), click(70, .7), gap=85), 0.20)
+# the welcome (Welcome.qml): bun talking, hopping, saying hi and cheering
+def slide(f0, f1, ms, vol=1.0):
+    n = int(SR * ms / 1000); out = []; lp = 0.0; a = math.exp(-2 * math.pi * 1500 / SR); ph = 0.0
+    for i in range(n):
+        ph = (ph + (f0 + (f1 - f0) * i / n) / SR) % 1; v = 4 * abs(ph - 0.5) - 1
+        lp = (1 - a) * v + a * lp
+        out.append(lp * vol * min(1, i / (SR * 0.003)) * (1 - i / n) ** 1.6)
+    return out
+save("blip", note(E * 2, 18), 0.05)
+save("hop", slide(C, C2, 90), 0.12)
+save("hello", seq(note(G, 70, .8), note(C2, 70, .9), note(E * 2, 70, .9), note(G * 2, 170), gap=85), 0.18)
+save("yay", seq(note(C, 70, .7), note(E, 70, .8), note(G, 70, .8), note(C2, 90, .9), note(G, 60, .7), note(C2, 220), gap=90), 0.20)
+# the welcome movie: the iris closing/opening between chapters, the title drop
+save("iris", slide(C2, A, 170), 0.10)
+save("irisup", slide(A, C2, 170), 0.10)
+def chord(fs, ms):
+    n = max(len(note(f, ms)) for f in fs); out = [0.0] * n
+    for f in fs:
+        for i, v in enumerate(note(f, ms, 0.5)): out[i] += v
+    return out
+save("title", seq(note(C, 90, .6), note(G, 90, .7), chord([C2, E * 2, G * 2], 520), gap=110), 0.22)
+# the welcome movie's toys: paint splat, a knock, a map pin, the clipboard eating, the piano floor
+def noise(ms, vol=1.0, cut=0.35, power=2.0):
+    out = []; lp = 0.0; n = int(SR * ms / 1000)
+    for i in range(n): lp += cut * (random.uniform(-1, 1) - lp); out.append(lp * vol * (1 - i / n) ** power)
+    return out
+def thump(f, ms, vol=1.0):
+    n = int(SR * ms / 1000); return [math.sin(2 * math.pi * f * (1 - 0.4 * i / n) * i / SR) * vol * (1 - i / n) ** 3 for i in range(n)]
+save("splat", seq(noise(140, 1, 0.25, 1.4), slide(G, A / 2, 160, .5), gap=10), 0.20)
+save("knock", seq(thump(170, 70), thump(160, 70), gap=150), 0.30)
+save("pin", seq(slide(C2 * 1.5, G, 90, .6), thump(220, 60, .8), gap=90), 0.20)
+save("nom", seq(note(E, 45), note(C, 45), note(E, 45), note(C, 70), gap=75), 0.18)
+for i, f in enumerate([C, D, E, G, A * 2, C2, D * 2, E * 2]): save("p%d" % i, note(f, 320), 0.20)
