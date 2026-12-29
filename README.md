@@ -12,6 +12,20 @@ gh repo clone chiezuru/pinxie && cd pinxie
 ./install.sh
 ```
 
+**not on arch?** it works on other distros too!! install the packages urself (the full list is at the top of `install.sh`, names are a bit different per distro), then run `./install.sh --no-packages` and it does the rest. the big ones are **hyprland 0.57+** (the lua config one) and **quickshell 0.3.x**. more in [other distros](pixel-room/#other-distros) :3
+
+## updating
+
+this is my daily drive, so i keep fixing and adding stuff ♡ to get the new things:
+
+```bash
+cd pinxie
+git pull
+./install.sh   # or ./install.sh --no-packages if u're not on arch
+```
+
+anything it replaces gets backed up to `~/.local/state/pinxie-backup/` first, so ur own tweaks aren't lost. ur notes, clipboard and calendar aren't in the repo, so they stay put. log out and back in after so everything reloads <3
+
 ![pixel room](pixel-room/shots/desktop.png)
 
 ▶ [watch me click through everything!!](pixel-room/shots/showcase.mp4) (2 min, sound on!! ♪)
