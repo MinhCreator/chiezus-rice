@@ -112,6 +112,97 @@ Pop {
     property real rainT: 0
     NumberAnimation { id: rain; target: n; property: "rainT"; from: 0; to: 1; duration: 1800 }
     function talk(t) { said = t; }
+
+    // ---- search: every setting's name, read from this file itself, so new settings are found without a list to keep
+    property bool searching: false
+    property string q: ""
+    property int pick: 0
+    property var index: []
+    readonly property var extra: ({         // other words people use
+        colours: "color colour palette theme pink preset share", screens: "monitor refresh rate hz resolution scale display size",
+        screen: "brightness night light dark light mode theme", keys: "shortcut keybind hotkey remap", fonts: "font text size typeface letters",
+        help: "backup export import setup doctor fix restore", profile: "name picture avatar update version", mouse: "touchpad pointer scroll click",
+        wallpaper: "background wall picture", pieces: "widgets desk skins meters", popups: "notifications letters position osd",
+        sounds: "volume sfx sound effects", naps: "sleep idle lock suspend screensaver", windows: "gaps corners blur border animations opacity",
+        barstyle: "island style bar kind", layout: "bar layout order position", barpieces: "workspaces battery weather clock tray" })
+    FileView { path: Quickshell.shellPath("Workshop.qml"); printErrors: false; onLoaded: n.index = n.makeIndex(text()) }
+    readonly property var partOf: ({ me: "profile", help: "help", colours: "colours", windows: "windows", fonts: "fonts", barStyle: "barstyle", barLayout: "layout",
+        barPieces: "barpieces", wall: "wallpaper", pieces: "pieces", pops: "popups", screen: "screen", sounds: "sounds", screens: "screens", input: "mouse", keys: "keys", naps: "naps" })
+    function where(tid) { for (let a = 0; a < pages.length; a++) for (let b = 0; b < pages[a].tabs.length; b++) if (pages[a].tabs[b].id === tid) return [a, b]; return null; }
+    function makeIndex(src) {
+        let out = [];
+        for (let a = 0; a < pages.length; a++) for (let b = 0; b < pages[a].tabs.length; b++) {      // every tab, with the other words people use
+            let t = pages[a].tabs[b];
+            out.push({ label: t.name, where: pages[a].name, page: a, tab: b, line: "", words: (t.name + " " + pages[a].name + " " + (extra[t.id] || "")).toLowerCase() });
+        }
+        let ids = [], re = /\n\s+id: (\w+)Page\b/g, m;          // each page's part of this file: "id: fontsPage" up to the next page
+        while ((m = re.exec(src))) ids.push({ name: m[1], at: m.index });
+        for (let k = 0; k < ids.length; k++) {
+            let w = where(partOf[ids[k].name]); if (!w) continue;
+            let part = src.slice(ids[k].at, k + 1 < ids.length ? ids[k + 1].at : src.length), lr = /label: "([^"]+)"/g, lm, labs = [];
+            while ((lm = lr.exec(part))) labs.push({ text: lm[1], at: lm.index });
+            for (let j = 0; j < labs.length; j++) {           // a setting: its name, plus the words on its hint and buttons
+                let bit = part.slice(labs[j].at, Math.min(labs[j].at + 900, j + 1 < labs.length ? labs[j + 1].at : part.length));
+                let said = (bit.match(/"[^"\\]{2,}"/g) || []).map(x => x.slice(1, -1)).filter(x => !/^[#~\/]|\.json|\.sh$/.test(x)).join(" ");
+                let tb = pages[w[0]].tabs[w[1]];
+                out.push({ label: labs[j].text, where: pages[w[0]].name + " → " + tb.name, page: w[0], tab: w[1], line: labs[j].text, words: (labs[j].text + " " + said + " " + tb.name + " " + (extra[tb.id] || "")).toLowerCase() });
+            }
+        }
+        return out;
+    }
+    readonly property var found: {
+        let w = q.toLowerCase().trim().split(/\s+/).filter(x => x);
+        if (!w.length) return [];
+        let r = [];
+        for (let e of index) {
+            if (!w.every(x => e.words.indexOf(x) >= 0)) continue;
+            let l = e.label.toLowerCase(), sc = 0;
+            for (let x of w) sc += l.startsWith(x) ? 4 : l.indexOf(x) >= 0 ? 3 : 1;
+            if (!e.line) sc += 0.5;
+            r.push({ e: e, sc: sc });
+        }
+        return r.sort((a, b) => b.sc - a.sc || a.e.label.length - b.e.label.length).slice(0, 7).map(x => x.e);
+    }
+    onQChanged: pick = 0
+    function startSearch() { searching = true; q = ""; pick = 0; Cute.sfx("tick"); }
+    function stopSearch() { searching = false; q = ""; keys.forceActiveFocus(); }
+    property string flashLine: ""
+    function jump(e) {
+        if (!e) return;
+        stopSearch(); Cute.sfx("ok");
+        if (e.page !== page) { nextPage = e.page; nextTab = e.tab; hop.go(); swap.restart(); }
+        else if (e.tab !== tab) { nextPage = page; nextTab = e.tab; swap.restart(); }
+        flashLine = ""; flashLine = e.line; findIt.restart();
+    }
+    Timer { id: findIt; interval: 480; onTriggered: n.showLine() }
+    function showLine() {
+        if (!flashLine || !pageLoad.item) return;
+        let hit = null;
+        let walk = it => { if (hit || !it) return; if (it.label !== undefined && it.label === n.flashLine) { hit = it; return; } let ch = it.children || []; for (let i = 0; i < ch.length; i++) walk(ch[i]); };
+        walk(pageLoad.item);
+        if (!hit) return;
+        let y = hit.mapToItem(pageLoad.item, 0, 0).y;
+        pageScroll.contentY = Math.max(0, Math.min(pageScroll.contentHeight - pageScroll.height, y - 40));
+        flash.y = y - 4; flash.height = hit.height + 8; blink.restart();
+    }
+
+    // ---- take it back: how things were when the workshop opened, one click to go back
+    readonly property string undoFile: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/pinxie-undo.pinxie.tar.gz"
+    readonly property string sumCmd: "H=$HOME; s=$(grep -l '\"Visualizer\"' $H/.local/state/quickshell/by-shell/*/skins.json 2>/dev/null | head -1); cat $H/.config/quickshell/overview/me.json $H/.config/quickshell/overview/bar.json $H/.config/cute/modes/custom.json $H/.config/cute/theme.json $H/.config/cute/windows.json $H/.config/cute/fonts.json $H/.config/cute/keys.json $H/.config/quickshell/wall/wall.json $H/.config/quickshell/overview/osd.json $H/.config/cute/settings.json $H/.config/cute/eq.json $H/.config/cute/screens.json $s 2>/dev/null | md5sum | cut -c1-32"
+    property string sumAtOpen: ""
+    property string sumNow: ""
+    readonly property bool changed: sumAtOpen !== "" && sumNow !== "" && sumNow !== sumAtOpen
+    property bool undoing: false
+    onOpenChanged: if (open) { sumAtOpen = ""; sumNow = ""; snap.running = false; snap.running = true; } else { searching = false; q = ""; }
+    Process { id: snap
+        command: ["sh", "-c", "umask 077; pinxie-setup save \"$1\" >/dev/null 2>&1; " + n.sumCmd, "sh", n.undoFile]
+        stdout: StdioCollector { onStreamFinished: n.sumAtOpen = text.trim() } }
+    Process { id: sum; command: ["sh", "-c", n.sumCmd]; stdout: StdioCollector { onStreamFinished: n.sumNow = text.trim() } }
+    Timer { running: n.open && n.sumAtOpen !== "" && !n.undoing; repeat: true; interval: 1500; onTriggered: { sum.running = false; sum.running = true; } }
+    Process { id: unsnap
+        command: ["pinxie-setup", "load", n.undoFile]
+        onExited: { n.undoing = false; n.sumNow = n.sumAtOpen; n.refresh(); n.talk("all back to how it was when u opened me!"); Cute.sfx("ok"); } }
+    function undo() { if (!changed || undoing) return; undoing = true; Cute.sfx("off"); talk("putting it all back..."); unsnap.running = true; }
     property bool typing: false
     // ---- colours: the same sums as cute-colors, so the preview is what you get
     function hex2(c) { let x = Qt.color(c); return "#" + [x.r, x.g, x.b].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join(""); }
@@ -274,7 +365,9 @@ Pop {
             id: keys
             focus: n.open
             Keys.onPressed: e => {
-                if (Vim.key(e, n.typing) === Qt.Key_Escape) n.close();
+                if ((e.key === Qt.Key_F && e.modifiers & Qt.ControlModifier) || (e.key === Qt.Key_Slash && !n.typing)) n.startSearch();
+                else if (e.key === Qt.Key_Z && e.modifiers & Qt.ControlModifier && !n.typing) n.undo();
+                else if (Vim.key(e, n.typing) === Qt.Key_Escape) n.close();
                 else if (Vim.key(e, n.typing) === Qt.Key_Up || Vim.key(e, n.typing) === Qt.Key_Backtab || (Vim.key(e, n.typing) === Qt.Key_Tab && e.modifiers & Qt.ShiftModifier)) n.go(n.page - 1);
                 else if (Vim.key(e, n.typing) === Qt.Key_Down || Vim.key(e, n.typing) === Qt.Key_Tab) n.go(n.page + 1);
                 else if (/^[1-8]$/.test(e.text) && !n.typing) n.go(Number(e.text) - 1);
@@ -398,10 +491,10 @@ Pop {
             x: 244; y: 8; width: scene.width - 244; height: 558
             PixBox { anchors.fill: parent; radius: 10; u: 4; color: n.paper; line: Cute.isLight ? "#e48bb8" : Qt.darker(n.paper, 1.6) }
             PixBox { anchors.horizontalCenter: parent.horizontalCenter; y: -8; width: 90; height: 20; radius: 6; u: 4; color: Cute.subtext }
-            Text { x: 22; y: 22 + Math.round(n.swapY / 2) * 2; opacity: n.swapA; text: n.pages[n.page].name; color: n.ink; font { family: n.theme.font; pixelSize: 21 } }
+            Text { visible: !n.searching; x: 22; y: 22 + Math.round(n.swapY / 2) * 2; opacity: n.swapA; text: n.pages[n.page].name; color: n.ink; font { family: n.theme.font; pixelSize: 21 } }
             Rectangle { x: 22; y: 54; width: parent.width - 44; height: 4; color: n.well(0.15) }
             Row {                                       // the tabs of this category (only when there's more than one)
-                visible: n.tabs.length > 1
+                visible: n.tabs.length > 1 && !n.searching
                 anchors { right: parent.right; rightMargin: 22 } y: 18; spacing: 4
                 Repeater { model: n.tabs
                     Item { id: tb; required property var modelData; required property int index; readonly property bool on: index === n.tab
@@ -411,9 +504,60 @@ Pop {
                         Text { id: tbt; anchors.centerIn: parent; text: tb.modelData.name; color: n.ink; font { family: n.theme.font; pixelSize: 14 } }
                         MouseArea { id: tbm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: n.goTab(tb.index) } } }
             }
+            Row {                                       // search and take-it-back, by the title
+                id: tools
+                x: 22 + ttlW.implicitWidth + 16; y: 20; spacing: 6
+                visible: !n.searching
+                Text { id: ttlW; visible: false; text: n.pages[n.page].name; font { family: n.theme.font; pixelSize: 21 } }
+                Item { width: 34; height: 30
+                    transform: Hop { press: srm.pressed; high: 3 }
+                    PixBox { anchors.fill: parent; radius: 7; u: 3; color: srm.containsMouse ? n.well(0.25) : n.well(0.12) }
+                    Text { anchors.centerIn: parent; text: "󰍉"; color: n.ink; font { family: Cute.font; pixelSize: 16 } }
+                    MouseArea { id: srm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: n.startSearch() } }
+                Item { visible: n.changed || n.undoing; width: ut.implicitWidth + 22; height: 30
+                    transform: Hop { press: um.pressed; high: 3 }
+                    PixBox { anchors.fill: parent; radius: 7; u: 3; color: um.containsMouse ? Cute.butter : n.well(0.12); line: um.containsMouse ? n.ink : "transparent" }
+                    Text { id: ut; anchors.centerIn: parent; text: n.undoing ? "putting back..." : "undo changes"; color: n.ink; font { family: n.theme.font; pixelSize: 13 } }
+                    MouseArea { id: um; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: n.undo() } }
+            }
+            Item {                                      // the search: a field where the title was, the best matches where the page was
+                id: finder
+                visible: n.searching
+                x: 22; y: 14; width: parent.width - 44; height: parent.height - 28
+                onVisibleChanged: if (visible) qIn.forceActiveFocus()
+                PixBox { width: parent.width; height: 40; radius: 8; u: 4; color: "#fff6fa"; line: n.ink }
+                Text { x: 12; y: 10; text: "󰍉"; color: Qt.alpha(n.ink, 0.6); font { family: Cute.font; pixelSize: 17 } }
+                TextInput {
+                    id: qIn
+                    x: 40; y: 10; width: parent.width - 60; color: n.ink; selectionColor: Cute.pink; clip: true
+                    font { family: n.theme.font; pixelSize: 16 }
+                    text: n.q; onTextEdited: n.q = text
+                    Text { visible: !qIn.text; text: "find a setting..."; color: Qt.alpha(n.ink, 0.4); font: qIn.font }
+                    Keys.onPressed: e => {
+                        if (e.key === Qt.Key_Escape) n.stopSearch();
+                        else if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab) n.pick = Math.min(n.found.length - 1, n.pick + 1);
+                        else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab) n.pick = Math.max(0, n.pick - 1);
+                        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) n.jump(n.found[n.pick]);
+                        else return;
+                        e.accepted = true;
+                    }
+                }
+                Column {
+                    y: 52; width: parent.width; spacing: 4
+                    Repeater { model: n.found
+                        Item { id: hitRow; required property var modelData; required property int index
+                            readonly property bool on: index === n.pick
+                            width: parent.width; height: 44
+                            PixBox { anchors.fill: parent; radius: 7; u: 3; color: hitRow.on ? Cute.pink : hm.containsMouse ? n.well(0.2) : n.well(0.08); line: hitRow.on ? n.ink : "transparent" }
+                            Text { x: 14; anchors.verticalCenter: parent.verticalCenter; text: hitRow.modelData.label; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
+                            Text { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } text: hitRow.modelData.where; color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 } }
+                            MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onEntered: n.pick = hitRow.index; onClicked: n.jump(hitRow.modelData) } } }
+                    Text { visible: n.q.trim() !== "" && !n.found.length; topPadding: 6; text: "hmm, nothing called that"; color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 14 } }
+                }
+            }
             Flickable {                                 // every page scrolls when it's taller than the board
                 id: pageScroll
-                x: 22; y: 70 + Math.round(n.swapY / 2) * 2; opacity: n.swapA; width: parent.width - 44; height: parent.height - 88
+                x: 22; y: 70 + Math.round(n.swapY / 2) * 2; opacity: n.searching ? 0 : n.swapA; width: parent.width - 44; height: parent.height - 88
                 clip: true; boundsBehavior: Flickable.StopAtBounds
                 // measured a moment after the page changes size (measuring inside the binding loops)
                 readonly property real want: pageLoad.item ? pageLoad.item.childrenRect.height + 16 : 0
@@ -421,6 +565,14 @@ Pop {
                 onHeightChanged: Qt.callLater(() => pageScroll.contentHeight = Math.max(pageScroll.height, pageScroll.want))
                 Connections { target: n; function onTabChanged() { pageScroll.contentY = 0; } function onPageChanged() { pageScroll.contentY = 0; } }
                 Loader { id: pageLoad; width: pageScroll.width; height: pageScroll.height; sourceComponent: n.tabs[n.tab] ? n.tabs[n.tab].c : null }
+                Rectangle {                             // the setting you searched for glows for a moment
+                    id: flash
+                    x: -8; width: pageScroll.width + 16; radius: 6; color: Qt.alpha(Cute.accent, 0.12); border.width: 3; border.color: Cute.accent; opacity: 0
+                    SequentialAnimation { id: blink
+                        NumberAnimation { target: flash; property: "opacity"; to: 1; duration: 120 } PauseAnimation { duration: 500 }
+                        NumberAnimation { target: flash; property: "opacity"; to: 0.2; duration: 220 } NumberAnimation { target: flash; property: "opacity"; to: 1; duration: 220 }
+                        PauseAnimation { duration: 700 } NumberAnimation { target: flash; property: "opacity"; to: 0; duration: 400 } }
+                }
             }
         }
     }
@@ -851,20 +1003,20 @@ Pop {
                     Repeater {
                         model: ["left", "middle", "right"]
                         Item {
-                            id: pp
+                            id: spotBox
                             required property string modelData
-                            readonly property var here: barSpots.order.filter(k => barSpots.spots[k] === pp.modelData)
+                            readonly property var here: barSpots.order.filter(k => barSpots.spots[k] === spotBox.modelData)
                             visible: here.length > 0
                             width: icons.implicitWidth + 20; height: 26; y: 14
                             x: modelData === "left" ? 14 : modelData === "right" ? peekBar.width - width - 14 : (peekBar.width - width) / 2
                             Behavior on width { NumberAnimation { duration: 160 } }
                             PixBox { anchors.fill: parent; radius: 6; u: 2; color: Cute.base; line: Qt.alpha(Cute.mint, 0.5) }
                             Repeater {                  // the cat ears ride on the window with the weather
-                                model: Cute.pref("barEars") && pp.here.includes("sky") ? [0, 1] : []
-                                Rectangle { required property int modelData; x: modelData ? pp.width - 14 : 6; y: -4; width: 8; height: 4; color: Qt.alpha(Cute.mint, 0.7) }
+                                model: Cute.pref("barEars") && spotBox.here.includes("sky") ? [0, 1] : []
+                                Rectangle { required property int modelData; x: modelData ? spotBox.width - 14 : 6; y: -4; width: 8; height: 4; color: Qt.alpha(Cute.mint, 0.7) }
                             }
                             Row { id: icons; anchors.centerIn: parent; spacing: 8
-                                Repeater { model: pp.here
+                                Repeater { model: spotBox.here
                                     PixSprite { required property string modelData; anchors.verticalCenter: parent.verticalCenter
                                         art: (barSpots.parts.find(p => p[0] === modelData) || [])[2] || "dot"; c: 2
                                         body: ({ ws: Cute.accent, sky: "#f1cfe2", song: Cute.pink, bat: Cute.butter, bell: Cute.butter, tray: Cute.mauve })[modelData]; accent: Cute.accent } } }
@@ -1014,11 +1166,11 @@ Pop {
             Line { label: "outline"
                 Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
                     Repeater { model: [["mint", Cute.mint], ["pink", Cute.accent], ["butter", Cute.butter], ["lilac", Cute.mauve], ["peach", Cute.peach]]
-                        Item { id: sw; required property var modelData; readonly property bool on: Cute.pref("barEdge") === modelData[0]
+                        Item { id: edgeIt; required property var modelData; readonly property bool on: Cute.pref("barEdge") === modelData[0]
                             width: 26; height: 26; anchors.verticalCenter: parent.verticalCenter
-                            transform: Hop { press: swm.pressed; high: 3 }
-                            PixBox { anchors.fill: parent; radius: 6; u: 2; color: sw.modelData[1]; line: sw.on ? n.ink : "transparent" }
-                            MouseArea { id: swm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.setPref("barEdge", sw.modelData[0]); Cute.sfx("tick"); } } } }
+                            transform: Hop { press: edgeM.pressed; high: 3 }
+                            PixBox { anchors.fill: parent; radius: 6; u: 2; color: edgeIt.modelData[1]; line: edgeIt.on ? n.ink : "transparent" }
+                            MouseArea { id: edgeM; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.setPref("barEdge", edgeIt.modelData[0]); Cute.sfx("tick"); } } } }
                     Chip { text: "none"; on: Cute.pref("barEdge") === "none"; onHit: Cute.setPref("barEdge", "none") } } }
             Line { label: "ears"; hint: "on top of the weather"
                 Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6

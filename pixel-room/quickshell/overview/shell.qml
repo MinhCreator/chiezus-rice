@@ -405,6 +405,9 @@ ShellRoot {
     }
     IpcHandler {
         target: "workshop"
+        function find(q: string): void { shopBox.active = true; let w = shopBox.item; if (!w.open) w.show(""); w.startSearch(); w.q = q; }      // opens the search with words in it (for testing)
+        function findGo(q: string): void { find(q); shopBox.item.jump(shopBox.item.found[0]); }      // and jumps to the best match (for testing)
+        function undo(): void { if (shopBox.item) shopBox.item.undo(); }      // undo changes (same as ctrl z in the workshop)
         function toggle(p: string): string {
             let w = shopBox.item;
             if (w && w.open && (!p || p === w.pages[w.page].id)) w.close();
