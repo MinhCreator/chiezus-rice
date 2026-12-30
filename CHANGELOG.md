@@ -2,6 +2,18 @@
 
 everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh`, or the **update ♡** button in super + , → me
 
+## dec 30
+- **everything matches the wallpaper now!!** put on the blue room and the bar, panels, tools, terminal, apps, borders and keyboard lights go night blue with candy colours on top. go back to the pink room and it's all pink again. turn it off in super + , → look → colours → **match my wallpaper**
+- **a second room**: a blue night one with a big window over the city. it follows the real sun and weather too, and the desk widgets move to spots that fit it (it comes with pinxie, credit in the readme)
+- more stuff lives in the room: a cat that naps and wakes up when u come back, a plant, the air con shows the real temperature, a phone that buzzes when u get a letter, lamps, and pc lights that go with the song's colour
+- the visualizer and the flaps on the pc move to the beat, and it's not late anymore
+- focus mode keeps the widgets in the room but they sit still, instead of hiding them
+- **make ur own room**: `cute-room-kit new ur-video.mp4` turns ur own pixel wallpaper into a room. u draw boxes where the window, lights and widgets go
+- new year fireworks in the sky, dec 31 at 6pm till 2am :3
+- **light mode got redone**: cleaner pink, brighter candy colours, and the panels, tools and apps all match
+- fixed: "use these" and "forget changes" in the colours page didn't work
+- fixed: the light and widgets got mixed up when u change wallpaper
+
 ## dec 29
 - settings has a search now: press / (or click the little magnifier) and type, enter takes u to it and it glows so u see it
 - **undo changes** in settings puts everything back to how it was when u opened it (or ctrl z)

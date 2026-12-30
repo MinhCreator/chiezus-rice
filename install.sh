@@ -59,7 +59,7 @@ OFFICIAL=(
     libnotify playerctl brightnessctl cava rclone xdg-utils
     pipewire pipewire-pulse wireplumber rtkit
     networkmanager power-profiles-daemon bluez-utils upower
-    python python-gobject python-pykakasi python-pip
+    python python-gobject python-pykakasi python-pip python-numpy python-pillow
     noto-fonts noto-fonts-cjk matugen
 )
 AUR=(ttf-twemoji)
@@ -95,7 +95,7 @@ put() {   # put SRC_DIR DEST_DIR: copy a folder's files into place, backing up w
                 cp -a "$to/$rel" "$BACKUP/${to#"$HOME"/}/$rel"
             fi
         fi
-        if (( ! DRY )); then mkdir -p "$to/$(dirname "$rel")"; cp -a "$f" "$to/$rel"; fi
+        if (( ! DRY )); then mkdir -p "$to/$(dirname "$rel")"; cp -af "$f" "$to/$rel"; fi
         COPIED+=("$to/$rel")
     done < <(find "$from" \( -type f -o -type l \) -print0)
     say "$(basename "$from") → ${to/#$HOME/\~}  ($n files$( (( r )) && echo ", $r replaced and backed up"))$( (( DRY )) && echo '  [dry run]')"
@@ -108,7 +108,15 @@ put "$SRC/systemd"    "$HOME/.config/systemd/user"
 put "$SRC/kitty"      "$HOME/.config/kitty"
 put "$SRC/fonts"      "$HOME/.local/share/fonts"
 put "$SRC/share"      "$HOME/.local/share"
-put "$SRC/wallpapers" "$HOME/Pictures/Wallpapers"   # the pixel room + the kirby room (credits in the README)
+put "$SRC/wallpapers" "$HOME/Pictures/Wallpapers"   # the two pixel rooms + the kirby room (credits in the README)
+# rooms made with cute-room-kit stay in the list, and the colours start from the new originals
+if (( ! DRY )); then
+    S=.config/cute/daynight/scenes/scenes.json
+    if [ -f "$BACKUP/$S" ] && jq -s '.[0] * .[1]' "$BACKUP/$S" "$HOME/$S" > "$HOME/$S.new" 2>/dev/null; then mv "$HOME/$S.new" "$HOME/$S"; else rm -f "$HOME/$S.new"; fi
+    for m in dark light; do
+        [ -d "$HOME/.config/cute/modes/$m.orig" ] && cp "$SRC/cute/modes/$m/"* "$HOME/.config/cute/modes/$m.orig/"
+    done
+fi
 for f in "$SRC"/bin/*; do run chmod +x "$HOME/.local/bin/$(basename "$f")"; done
 run chmod +x "$HOME/.local/share/cute-cam/shot.sh" "$HOME/.local/share/cute-paint/satty"
 

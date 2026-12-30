@@ -35,8 +35,10 @@ when you're away and panics when the battery's low)
   records :3 the fake stuff lives in `cute/showcase.json`, change it however you like
 - `quickshell/wall`: the room wallpaper. the light follows the real sun and weather (yes it rains in
   there), it gets dim at bedtime, she stretches when you've been on the laptop too long, and the blinds
-  come down in focus mode
-- `quickshell/meter`: tiny widgets drawn right into the room (clock, calendar, pc stats, a sticky note)
+  come down in focus mode. there's a pink room and a blue one
+- `quickshell/meter`: tiny widgets drawn right into the room (clock, calendar, pc stats, a sticky note, a napping cat,
+  a plant, the air con)
+- `quickshell/roomkit`: for turning ur own wallpaper into a room, see [make ur own room](#make-ur-own-room)
 - `quickshell/focus`: super z focus mode. a bunny timer in the bar, do not disturb on, widgets hide,
   and rain sounds if you want them
 - `quickshell/burrow`: burrow, the mole's file manager (super e). it's the file picker for other apps too
@@ -116,12 +118,25 @@ notes, clipboard, calendar and screen time fill up on their own as you use it
 - **an update broke something:** `./install.sh --restore` puts ur files from before the last install back
 - **still broken?** [open an issue](https://github.com/chiezuru/pinxie/issues/new/choose), the form tells u what to send <3. logs are in `qs log -c overview`
 
+## colours follow the wallpaper
+
+pick the blue room in super w and everything turns night blue, pick any other one and it's pink. don't want that? super , → look → colours → turn off **match my wallpaper**. spotify, zapzap and zen show the new colours after u restart them
+
+the blue is in `cute/modes/rooms.json`, u can change it or add colours for ur own room there
+
+## make ur own room
+
+got another pixel art video wallpaper? run `cute-room-kit new ur-video.mp4 myroom`. a window opens where u draw boxes on the picture (the window, the sky, the lights, and where each widget goes), then it makes the day/night light for it. `cute-room-kit mark myroom` opens it again, `cute-room-kit remove myroom` takes it away
+
 ## wallpapers
 
 they come with pinxie and the installer puts them in `~/Pictures/Wallpapers/` for u. they're not mine, all credit goes to the artists ♡
 
 - the pixel room with the girl at her desk (`wallpaper-wallsflow-com.mp4`, from wallsflow)
+- the blue night room (`cat girl blue.mp4`, from wallsflow)
 - the kirby room for the lock screen (`kirby-1-wallsflow-com.mp4`, art by pixel jeff, from wallsflow)
+
+i couldn't find who drew the two girl rooms, so if u know (or it's u!!) pls tell me and i'll put ur name here
 
 the day/night light masks are traced from them so they're in here too
 
