@@ -1,17 +1,14 @@
-# ₊˚⊹ pinxie ⊹˚₊
+# ₊˚⊹ inside the pixel room ⊹˚₊
 
-my pink pixel desktop on arch + hyprland <3
+this is the longer page about pinxie: every part, how to make it urs, and what to do when something breaks. just wanna install it? go [here](../README.md#install) <3
 
-i wanted my laptop to feel like a little room, so i made almost every part myself in
-[quickshell](https://quickshell.outfoxxed.me/). there's a bear that bakes your timers, a piggy calculator,
-a fox that paints, a mole that looks after your files, and mochi the capybara lives in the bar (naps
-when you're away and panics when the battery's low)
-
-![desktop](shots/desktop-dec29.png)
-
-![blue room](shots/blue-room.png)
+**jump to:** [pictures](#peek-inside-) · [what's in it](#whats-in-it) · [make it urs](#make-it-urs) · [make ur own room](#make-ur-own-room) · [something's wrong](#if-somethings-wrong) · [other distros](#other-distros) · [for tinkerers](#for-tinkerers) · [wallpapers](#wallpapers)
 
 ## peek inside ♡
+
+![pink room](shots/desktop-dec29.png)
+
+![blue room](shots/blue-room.png)
 
 | | |
 |---|---|
@@ -24,111 +21,158 @@ when you're away and panics when the battery's low)
 | ![draw](shots/draw.png) | ![workshop](shots/workshop.png) |
 | ![notes](shots/notes.png) | |
 
-## what's what
+## what's in it
 
-- `quickshell/overview`: the main thing! the bar, the launcher (super d), the panels on super b / n / m / s / v,
-  the toolbox (notes fridge, piggy calculator, bear oven, computer aquarium, fox studio), the workshop
-  for settings (super ,), the book of shortcuts, emoji + wallpaper pickers, clipboard history, the puppy
-  screenshot camera with its paint desk, the chameleon colour picker, the quick note typewriter, a little
-  mood check-in at night with kitty mochis (super shift e, it has a pixel calendar of your month + your
-  days written out), and the drip when you close a window
-- showcase mode (super r): for recording! my notes, clipboard, calendar and letters swap to make-believe
-  cute stuff and the keys i press show up as little keycaps at the bottom. it turns on by itself while obs
-  records :3 the fake stuff lives in `cute/showcase.json`, change it however you like
-- `quickshell/wall`: the room wallpaper. the light follows the real sun and weather (yes it rains in
-  there), it gets dim at bedtime, she stretches when you've been on the laptop too long, and the blinds
-  come down in focus mode. there's a pink room and a blue one
-- `quickshell/meter`: tiny widgets drawn right into the room (clock, calendar, pc stats, a sticky note, a napping cat,
-  a plant, the air con)
-- `quickshell/roomkit`: for turning ur own wallpaper into a room, see [make ur own room](#make-ur-own-room)
-- `quickshell/focus`: super z focus mode. a bunny timer in the bar, do not disturb on, widgets hide,
-  and rain sounds if you want them
-- `quickshell/burrow`: burrow, the mole's file manager (super e). it's the file picker for other apps too
-- `quickshell/cutelock`: the lock screen, a kirby room title screen with a bunny. the desktop melts away
-  in pixel columns when you lock hehe
-- `cute-keys`: the helper that shows your keys in showcase mode. it's extra and it reads your keyboard, so
-  it needs `sudo cute-keys/install.sh` (it only listens while showcase mode is on, and hides on password boxes)
-- `plymouth`: the boot splash! a little bunny hops while it wakes up, says brb when you restart, and falls
-  asleep with "good night..." when you shut down. it's extra, run `sudo plymouth/install.sh` if you want it
-  (it adds plymouth + `quiet splash` to grub)
-- `quickshell/idle`, `askpass`: idle stuff, and a little dragon that asks for your sudo password
-- `hypr`: hyprland config (lua, hyprland 0.57)
-- `bin`: the scripts everything calls (`cute-*`, `focus-mode`, `theme-toggle`, `cute-lock`, `burrow`, ...)
-- `cute`: colours (dark + a strawberry milk light mode), sounds, and the day/night shaders
-- `systemd`, `kitty`: services for the keyboard colour and lyrics romaji, and the terminal
+super is the windows key
 
-## you need
+**panels**
 
-arch (or any distro, see "other distros" below), hyprland 0.57+ (the lua config one), quickshell 0.3.x, kitty, grim, slurp, wl-clipboard, jq,
-python-gobject, pipewire (+ rtkit), ffmpeg / qt multimedia
+| press | what opens |
+|---|---|
+| **super m** | music: a cassette player, lyrics with romaji, an equalizer |
+| **super s** | calendar, with a frog and the weather |
+| **super n** | wifi + bluetooth, ur networks are planets around a ufo |
+| **super v** | volume, with a bunny on tv |
+| **super b** | quick settings: battery, brightness and little switches |
 
-optional: asusctl (keyboard colours), localsend (send stuff to your phone), spotify, obsidian (study
-quests + focus log)
+**little helpers**
 
-## install
+| press | what opens |
+|---|---|
+| **super k** | a piggy calculator |
+| **super shift z** | the timer, a bear bakes it (plus a stopwatch and pomodoro) |
+| **super shift d** | draw with a fox |
+| **super shift m** | an aquarium that shows how busy ur computer is |
+| **super shift j** | all ur notes, on a fridge |
+| **super e** | burrow, the mole that looks after ur files |
+| **super c** | everything u copied (it starts off, click the board to turn it on) |
+| **super shift s** | screenshot, a puppy takes it for u |
+| **super shift c** | a chameleon that copies any colour on the screen |
+| **super .** | emoji, it's a claw machine :3 |
+| **super j** | a quick note on a typewriter |
+| **super shift e** | how was today? a little mood check-in with kitty mochis |
 
-from the top of the repo:
+**modes**
 
-```bash
-./install.sh --dry-run   # peek first, it doesn't change anything
-./install.sh             # packages, files, fonts, burrow's usb helper, lyrics romaji, services
-./install.sh --extras    # + the themed apps: spotify w/ spicetify, zen, obsidian, localsend
-```
+| press | what it does |
+|---|---|
+| **super z** | focus mode: a bunny timer, no notifications, and the blinds come down in the pink room |
+| **super t** | light mode or dark mode |
+| **super o** | do not disturb |
+| **super r** | showcase mode for recording: ur notes, clipboard and calendar turn into make-believe ones |
+| **super l** | the lock screen, a kirby room that looks like a game title |
 
-anything it replaces gets backed up to `~/.local/state/pinxie-backup/<date-time>/` first, and it
-swaps my username and paths in the files for yours. where everything goes:
+**in the room:** a clock, a calendar, pc stats, a cat that naps, a plant, and an air con that shows the real temperature. it gets dim at bedtime, and mochi the capybara lives in the bar. it naps when u're away and panics when the battery's low
 
-```
-quickshell/*  -> ~/.config/quickshell/        fonts/*  -> ~/.local/share/fonts/
-hypr/*        -> ~/.config/hypr/
-bin/*         -> ~/.local/bin/                share/*  -> ~/.local/share/
-cute/*        -> ~/.config/cute/              systemd/* -> ~/.config/systemd/user/
-kitty/*       -> ~/.config/kitty/
-```
+## make it urs
 
-### other distros
+it's all in settings (**super ,**). press **/** in there to search for anything
 
-the installer only installs packages on arch, but the rice itself works anywhere! install the packages
-yourself, then run `./install.sh --no-packages` and it does the rest. the big ones are **hyprland 0.57+**
-(the lua config one, a lot of distros still ship older) and **quickshell 0.3.x**. the full list is at the
-top of `install.sh`, names are a bit different per distro. someone already got it running on fedora :3
+| i want to | go to |
+|---|---|
+| set where i live, for the real sun + weather | wallpaper → where i live |
+| change the colours | look → colours |
+| keep my colours when the wallpaper changes | look → colours → turn off **match my wallpaper** |
+| change the font | look → fonts |
+| build my own top bar | top bar |
+| change a shortcut | mouse & keys → keys |
+| fix the size or smoothness of my screen | screen & sound → screens |
+| save my whole setup | me → help & backup |
 
-then it's your turn:
-
-- want the real sun + weather? super , → wallpaper → where i live, type ur lat + lon (until then it guesses from ur timezone)
-- check `~/.config/hypr/config/monitors.lua` fits your screen
-- log out and pick hyprland (uwsm)
-
-notes, clipboard, calendar and screen time fill up on their own as you use it
-
-## if something's wrong
-
-- **first, run `pinxie-doctor`:** it checks everything and says how to fix what isn't working. it only looks, it never changes anything
-- **the bar or panels don't show up:** run `qs -c overview` in a terminal, it says what's wrong. most of the time hyprland is older than 0.57 or quickshell older than 0.3
-- **can't find a setting:** in super , press `/` (or ctrl f) and type what u want, like "font" or "refresh". enter takes u right to it
-- **changed something and don't like it:** in super , click **undo changes** (or ctrl z). it puts everything back to how it was when u opened settings
-- **no music bars in the island:** install `cava`, the bars dance to it
-- **the island pops up too much:** super , → top bar → style → island extras, turn off **news pop-ups**
-- **something's stuck:** super ctrl alt r restarts the shell. super ctrl alt q logs u out of hyprland
-- **the desk widgets or lock screen sit in the wrong spot:** i made pinxie on a 16:10 screen (1440x900). other screen shapes are worked out by themselves now, but if something still lands wrong pls open an issue with ur screen size
-- **the cursor is the plain one:** mine isn't in here, put any cursor theme's name in `CURSOR` at the top of `hypr/config/env.lua`
-- **kitty / apps aren't pink:** run `cute-apptheme`, it colours kitty, gtk and qt apps
-- **the letters look like a normal font:** that's the pixel font, it's not in here (see below). the soft letters are fredoka, it's free on google fonts
-- **icons look like boxes:** run `fc-cache -f` and log out and back in (maple mono nf has the icons, it comes with the installer)
-- **the dance floor doesn't dance to the music:** install `cava`
-- **the sun or weather is wrong:** set where u live in super , → wallpaper
-- **an update broke something:** `./install.sh --restore` puts ur files from before the last install back
-- **still broken?** [open an issue](https://github.com/chiezuru/pinxie/issues/new/choose), the form tells u what to send <3. logs are in `qs log -c overview`
-
-## colours follow the wallpaper
-
-pick the blue room in super w and everything turns night blue, pick any other one and it's pink. don't want that? super , → look → colours → turn off **match my wallpaper**. spotify, zapzap and zen show the new colours after u restart them
-
-the blue is in `cute/modes/rooms.json`, u can change it or add colours for ur own room there
+changed something and don't like it? click **undo changes**. spotify, zapzap and zen show new colours after u restart them
 
 ## make ur own room
 
-got another pixel art video wallpaper? run `cute-room-kit new ur-video.mp4 myroom`. a window opens where u draw boxes on the picture (the window, the sky, the lights, and where each widget goes), then it makes the day/night light for it. `cute-room-kit mark myroom` opens it again, `cute-room-kit remove myroom` takes it away
+got another pixel art video wallpaper? turn it into a room like mine:
+
+1. run `cute-room-kit new ur-video.mp4 myroom`
+2. a window opens. draw boxes on the picture: the window, the sky, the lights, and where each widget goes
+3. done! it makes the day and night light for u
+
+| i want to | run |
+|---|---|
+| change my boxes | `cute-room-kit mark myroom` |
+| take the room away | `cute-room-kit remove myroom` |
+
+wanna give it its own colours too? add them to `~/.config/cute/modes/rooms.json`
+
+## if something's wrong
+
+**run `pinxie-doctor` first.** it checks everything and says how to fix what isn't working. it only looks, it never changes anything
+
+| what's wrong | try this |
+|---|---|
+| the bar or panels don't show up | run `qs -c overview` in a terminal and it says why. most of the time hyprland is older than 0.57 or quickshell is older than 0.3 |
+| something's stuck | **super ctrl alt r** restarts my shell, **super ctrl alt q** logs u out |
+| the letters look like a normal font | that's the pixel font, it's [not in here](#not-in-here-other-peoples-art) |
+| icons look like boxes | run `fc-cache -f`, then log out and back in |
+| kitty or other apps have no colours | run `cute-apptheme` |
+| the sun or weather is wrong | set where u live in settings → wallpaper |
+| nothing dances to the music | install `cava` |
+| the island pops up too much | settings → top bar → style → island extras, turn off **news pop-ups** |
+| the cursor is the plain one | put ur cursor theme's name in `CURSOR` at the top of `~/.config/hypr/config/env.lua` |
+| widgets or the lock screen sit in the wrong spot | open an issue with ur screen size pls, i made it on 1440x900 |
+| an update broke something | `./install.sh --restore` puts ur old files back |
+
+still broken? [open an issue](https://github.com/chiezuru/pinxie/issues/new/choose) and the form tells u what to send <3
+
+## other distros
+
+the installer only gets packages on arch, but pinxie works anywhere! someone already has it on fedora :3
+
+1. install the packages urself. the full list is at the top of `install.sh`, the names are a bit different on each distro
+2. make sure u have **hyprland 0.57+** (a lot of distros still have an older one) and **quickshell 0.3**
+3. run `./install.sh --no-packages`
+
+## for tinkerers
+
+wanna look inside or change things? here's where everything lives
+
+<details>
+<summary><b>what each folder is</b></summary>
+
+| folder | what it is | goes to |
+|---|---|---|
+| `quickshell/overview` | the main thing: bar, panels, launcher, tools, settings | `~/.config/quickshell/` |
+| `quickshell/wall` | the room wallpaper and its light | same |
+| `quickshell/meter` | the widgets in the room | same |
+| `quickshell/burrow` | the file manager, it's the file picker for other apps too | same |
+| `quickshell/cutelock` | the lock screen | same |
+| `quickshell/focus` | focus mode | same |
+| `quickshell/roomkit` | the window where u mark ur own room | same |
+| `quickshell/idle`, `askpass` | idle stuff, and a little dragon that asks for ur password | same |
+| `hypr` | hyprland's settings, in lua | `~/.config/hypr/` |
+| `cute` | colours, sounds and the day/night light | `~/.config/cute/` |
+| `kitty` | the terminal | `~/.config/kitty/` |
+| `bin` | the scripts everything calls | `~/.local/bin/` |
+| `fonts`, `share` | fonts, and the screenshot + drawing helpers | `~/.local/share/` |
+| `systemd` | keyboard lights and lyrics romaji | `~/.config/systemd/user/` |
+
+</details>
+
+<details>
+<summary><b>more ways to install</b></summary>
+
+| run | what it does |
+|---|---|
+| `./install.sh --dry-run` | shows what it would do, changes nothing |
+| `./install.sh --no-packages` | skips the packages |
+| `./install.sh --extras` | also gets the apps i themed: spotify, zen, obsidian, localsend |
+| `./install.sh --restore` | puts ur old files back |
+
+backups are in `~/.local/state/pinxie-backup/`
+
+</details>
+
+<details>
+<summary><b>two extras that need sudo</b></summary>
+
+- **a bunny when ur laptop starts:** `sudo plymouth/install.sh`. it hops while it wakes up and falls asleep when u shut down. it adds plymouth + `quiet splash` to grub
+- **ur keys on screen while recording:** `sudo cute-keys/install.sh`. it reads ur keyboard, but only while showcase mode is on, and it hides on password boxes
+
+run them from the `pixel-room` folder
+
+</details>
 
 ## wallpapers
 
