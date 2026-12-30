@@ -19,7 +19,7 @@ this is the longer page about pinxie: every part, how to make it urs, and what t
 | ![burrow](shots/burrow.png) | ![lock](shots/lock.png) |
 | ![quick settings](shots/panel.png) | ![volume](shots/volume.png) |
 | ![draw](shots/draw.png) | ![workshop](shots/workshop.png) |
-| ![notes](shots/notes.png) | |
+| ![notes](shots/notes.png) | ![mood check-in](shots/mood.png) |
 
 ## what's in it
 
