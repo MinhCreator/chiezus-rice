@@ -43,6 +43,10 @@ ShellRoot {
         id: nap; enabled: r.on("suspend"); timeout: r.secs("suspend"); respectInhibitors: true
         onIsIdleChanged: if (isIdle) r.sh("systemctl suspend")
     }
+    IdleMonitor {                           // away for 3 minutes: the desktop's room notices (the cat wakes when you're back, the lamp goes off)
+        timeout: 180; respectInhibitors: false
+        onIsIdleChanged: r.sh("qs -c meter ipc call meter away " + isIdle)
+    }
     IdleMonitor {                           // on battery only (the script waits while the charger is in)
         enabled: !r.hold && r.s.batterySleep !== false; timeout: 900; respectInhibitors: true
         onIsIdleChanged: r.sh(r.home + "/.local/bin/sleep-on-battery" + (isIdle ? "" : " stop"))

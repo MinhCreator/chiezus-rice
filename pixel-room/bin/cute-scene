@@ -1,0 +1,25 @@
+#!/bin/bash
+# cute-scene FILE [SCREEN]: which painted room this wallpaper is (~/.config/cute/daynight/scenes/scenes.json), so the
+# day/night light and the desktop widgets know where things are. Found by what's in the file, so renaming it is fine.
+# Prints the scene's name (or nothing); with SCREEN it also writes ~/.cache/cute/wallpaper/scene_SCREEN.
+f=$1; S=$HOME/.config/cute/daynight/scenes/scenes.json
+id=""
+if [ -f "$f" ] && [ -f "$S" ]; then
+    sum=$(head -c 1048576 -- "$f" | md5sum | cut -d' ' -f1)
+    name=$(basename -- "$f"); name=${name,,}
+    id=$(jq -r --arg s "$sum" --arg n "$name" '
+        (to_entries | map(select(.value.md5 // [] | index($s))) | .[0].key) //
+        (to_entries | map(select(any(.value.names[]?; . as $k | $n | contains($k | ascii_downcase)))) | .[0].key) // ""' "$S")
+fi
+if [ -n "$2" ]; then d=$HOME/.cache/cute/wallpaper; mkdir -p "$d"; printf "%s" "$id" > "$d/scene_$2"; fi          # written in place, so file watchers keep seeing it
+printf '%s\n' "$id"
+# the pictures baked from the video itself (her room in the morning, the wall without its posters) are made here the first time
+if [ -n "$2" ]; then
+    D=${S%/*}
+    case $id in
+        pink) [ -f "$D/pink/day.png" ] || setsid -f python3 "$D/pink/build-day.py" "$f" >/dev/null 2>&1 ;;
+        blue) [ -f "$D/blue/clean.png" ] || setsid -f sh -c 'python3 "$1/build.py" "$2" && python3 "$1/clean.py"' sh "$D/blue" "$f" >/dev/null 2>&1 ;;
+    esac
+fi
+# the colours of everything follow the room (~/.config/cute/modes/rooms.json); it's quick when nothing changes
+if [ -n "$2" ] && [ -x "$HOME/.local/bin/cute-colors" ]; then setsid -f "$HOME/.local/bin/cute-colors" room "$id" >/dev/null 2>&1; fi

@@ -15,9 +15,9 @@ Item {
     z: 2.5
 
     readonly property string wp: barWindow.currentWallpaperPath
-    // still image rig: any wallpaper whose name contains "neon-pop-rig"
-    readonly property bool still: wp.indexOf("neon-pop-rig") !== -1
-    readonly property bool onVideo: wp.indexOf("neon-pop") !== -1 && barWindow.isVideo(wp)
+    // still image rig: any wallpaper whose name contains "neon-pop-rig" (or "neon pop rig")
+    readonly property bool still: /neon[- ]pop[- ]rig/i.test(wp)
+    readonly property bool onVideo: /neon[- ]pop/i.test(wp) && barWindow.isVideo(wp)
     readonly property bool wanted: still || onVideo
     property bool covered: false   // fullscreen window on the active workspace
     property bool busy: false      // windows open on the active workspace: no idle animation (each wallpaper

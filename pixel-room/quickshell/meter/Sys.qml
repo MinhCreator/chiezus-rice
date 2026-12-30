@@ -13,6 +13,32 @@ Singleton {
     readonly property bool covered: !!Hyprland.focusedWorkspace && !!Hyprland.focusedWorkspace.toplevels
         && Hyprland.focusedWorkspace.toplevels.values.length > 0
     property bool forceRun: false
+    property color songTint: "transparent"   // the playing song's colour (Desk works it out from the cover); transparent = no music
+    // on battery: the music-driven bits run at half speed (the charger: /sys/class/power_supply/ACAD/online)
+    property bool onBattery: false
+    Process { id: acChk; command: ["sh", "-c", "cat /sys/class/power_supply/AC*/online /sys/class/power_supply/ACAD/online 2>/dev/null | head -1"]
+        stdout: StdioCollector { onStreamFinished: s.onBattery = text.trim() === "0" } }
+    Timer { interval: 20000; repeat: true; running: true; triggeredOnStart: true; onTriggered: if (!acChk.running) acChk.running = true }
+    property real bass: 0                 // the music's low end right now, 0..1 (the Visualizer's cava; 0 when quiet)
+    property int beat: 0                  // counts beats: bumps at the START of each kick (a sharp rise), not once it's already loud
+    property real lastBass: 0
+    property double lastBeat: 0
+    onBassChanged: {
+        let now = Date.now(), rise = bass - lastBass;
+        if (rise > 0.14 && bass > 0.28 && now - lastBeat > 140) { lastBeat = now; beat++; }
+        lastBass = bass;
+    }
+    // focus mode (Super+Z tells: ipc meter focus true|false; the file is there when this shell starts in the middle of one).
+    // In a painted room the pieces stay but keep still; on any other wallpaper they hide.
+    property bool focus: false
+    readonly property bool calm: focus && Room.scene !== ""
+    FileView { path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/focus-mode"; printErrors: false; onLoaded: s.focus = true }
+    property bool away: false             // no input for a while (the idle shell tells: ipc meter away true|false)
+    property int wake: 0                  // for testing: ipc meter wake (the cat acts as if you just came back)
+    property int flowers: -1              // for testing: ipc meter flowers N (the plant shows N; -1 = real quests)
+    property int buzz: 0                  // a notification came in (the overview shell pings: ipc meter buzz)
+    property string grabReq: ""            // ipc meter grab SKIN FILE: a picture of one skin (for testing)
+    property string mediaTest: ""         // ipc meter mediaTest COVER: the desk computer plays a make-believe song ("" = off)
 
     property real cpu: 0
     property real mem: 0
@@ -42,6 +68,7 @@ Singleton {
     property var _netPrev: null
     property real _netPrevT: 0
 
+    function panel(name) { Quickshell.execDetached(["qs", "-c", "overview", "ipc", "call", "panel", "open", name]); }     // open one of my panels
     function push(arr, v) {
         let a = arr.slice(arr.length >= s.historyLen ? 1 : 0);
         a.push(v);

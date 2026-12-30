@@ -8,7 +8,8 @@ import qs
 // Late ones are written in red. Hover it to read it whole; click a Burrow one to open it.
 Art {
     id: r
-    aw: 32; ah: 19; ax: 62; ay: 40
+    patch: !!cur
+    aw: 32; ah: Room.blue ? 34 : 19; ax: Room.blue ? 232 : 62; ay: Room.blue ? 57 : 40          // blue room: over the posters left of the monitor
     property var due: ({})
     property var events: []
     property date now: new Date()
@@ -46,12 +47,13 @@ Art {
     }
 
     property int at: 0
+    Connections { target: Sys; function onCalmChanged() { if (Sys.calm) r.at = 0; } }      // focus mode: stay on the nearest one
     readonly property var cur: items.length ? items[at % items.length] : null
     onCurChanged: redraw()
-    Timer { interval: 4000; repeat: true; running: r.items.length > 1 && !Sys.covered && !hover.containsMouse; onTriggered: r.at = (r.at + 1) % r.items.length }
+    Timer { interval: 4000; repeat: true; running: r.items.length > 1 && !Sys.covered && !Sys.calm && !hover.containsMouse; onTriggered: r.at = (r.at + 1) % r.items.length }
     function tag(n) { return n < 0 ? "LATE" : n === 0 ? "TODAY" : n === 1 ? "TMRW" : n + " DAYS"; }
     readonly property int bx: 2
-    readonly property int by: 2
+    readonly property int by: Room.blue ? 4 : 2
     draw: g => {                                        // a yellow sticky note, a strip of tape
         if (!cur) return;
         g.wall(bx);                                    // lean with the wall, like the calendar under it
@@ -60,10 +62,13 @@ Art {
         for (let j = 0; j < 15; j++) g.box(bx, by + j, 27, 1, mix("#6f6040", "#2a1e24", Math.max(0, Math.min(1, (ay + by + j - 40) / 60)) * 0.45));
         g.box(bx, by + 14, 27, 1, "#5d5036");
         g.box(bx + 10, by - 2, 8, 3, "#3d3b40");
-        let name = fit(cur.title, 24);
+        let name = fit(cur.title, 25);
         let ink = cur.n < 0 ? "#5e1622" : "#1c1214";
-        g.text(bx + 2, by + 2, name, ink);
-        g.text(bx + 2, by + 8, tag(cur.n), cur.n <= 1 ? "#5e1622" : "#3a2a22");
+        g.text(bx + (wide(name) > 23 ? 1 : 2), by + 2, name, ink);
+        // "14 DAYS" with a narrow gap, so it stays inside the paper
+        let t = tag(cur.n).split(" "), tc = cur.n <= 1 ? "#5e1622" : "#3a2a22";
+        g.text(bx + 2, by + 8, t[0], tc);
+        if (t[1]) g.text(bx + 4 + wide(t[0]), by + 8, t[1], tc);
         if (items.length > 1) for (let i = 0; i < items.length; i++) g.box(bx + 25 - (items.length - 1 - i) * 2, by + 13, 1, 1, i === at % items.length ? "#3a2a22" : "#5d5036");
     }
     MouseArea {
@@ -71,11 +76,5 @@ Art {
         x: r.bx * r.c; y: r.by * r.c; width: 27 * r.c; height: 15 * r.c
         hoverEnabled: true; cursorShape: r.cur && r.cur.path ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: if (r.cur && r.cur.path) Quickshell.execDetached(["qs", "-c", "burrow", "ipc", "call", "burrow", "open", r.cur.path])
-    }
-    Rectangle { visible: tip.visible; x: tip.x - 4; y: tip.y - 2; width: tip.width + 8; height: tip.height + 4; color: "#120b10" }
-    Text {
-        id: tip; visible: hover.containsMouse && !!r.cur; x: 4; y: r.height - height - 2
-        text: r.cur ? r.cur.title + " · " + r.words(r.cur.n) + (r.cur.time ? " " + r.cur.time : "") : ""
-        color: "#e9dbe2"; font { family: Theme.font; pixelSize: 13 }
     }
 }

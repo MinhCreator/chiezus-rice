@@ -9,7 +9,8 @@ import qs
 // Hover a line to read the part's whole name; click the name side to open the quest in Obsidian.
 Art {
     id: r
-    aw: 30; ah: 34; ax: 64; ay: 62
+    patch: !!q
+    aw: Room.blue ? 28 : 30; ah: Room.blue ? 35 : 34; ax: Room.blue ? 315 : 64; ay: Room.blue ? 93 : 62          // blue room: over the poster under the calendar
     property var list: []
     property var doneToday: []
     property int hot: -1
@@ -18,7 +19,7 @@ Art {
     onAtChanged: redraw()
     onListChanged: redraw()
     onHotChanged: redraw()
-    readonly property var tints: ({ Linux: "#5e1622", Arch: "#1d3550", Neovim: "#173f3c" })        // dark inks, like a pen
+    readonly property var tints: Room.scene === "pink" ? ({ Linux: "#5e1622", Arch: "#2a1650", Neovim: "#4a0a2c" }) : ({ Linux: "#5e1622", Arch: "#1d3550", Neovim: "#173f3c" })        // dark inks, like a pen
 
     Process {
         id: lister; command: [Quickshell.env("HOME") + "/.local/bin/quest-card", "list"]
@@ -29,19 +30,20 @@ Art {
     function tick(q) { if (ticker.running || !q.next) return; ticker.command = [Quickshell.env("HOME") + "/.local/bin/quest-card", "tick", q.file, String(q.next.line)]; ticker.running = true; }
     Timer { interval: 120000; repeat: true; running: !Sys.covered; triggeredOnStart: true; onTriggered: if (!lister.running) lister.running = true }
 
-    Timer { interval: 6000; repeat: true; running: r.list.length > 1 && !Sys.covered && r.hot < 0; onTriggered: r.at = (r.at + 1) % r.list.length }
+    Timer { interval: 6000; repeat: true; running: r.list.length > 1 && !Sys.covered && !Sys.calm && r.hot < 0; onTriggered: r.at = (r.at + 1) % r.list.length }
 
     readonly property int bx: 2
     readonly property int by: 2
-    readonly property int bw: 26
+    readonly property int bw: Room.blue ? 24 : 26
     readonly property int bh: 30
     function lines(name, room) {
         let ls = [""];
         for (let wd of fit(name, 999).split(" ")) {
             let cur = ls[ls.length - 1], t = cur ? cur + " " + wd : wd;
             if (wide(t) <= room) ls[ls.length - 1] = t;
+            else if (!cur) ls[ls.length - 1] = fit(wd, room);          // one long word: no empty line before it
             else if (ls.length < 3) ls.push(fit(wd, room));
-            else { ls[2] = fit(ls[2], room - 4) + ".."; break; }
+            else { if (wide(ls[2] + "..") <= room) ls[2] += ".."; break; }          // more words: dots if they fit, never half a word
         }
         return ls;
     }
@@ -54,14 +56,15 @@ Art {
         for (let j = 0; j < bh; j++) g.box(bx, by + j, bw, 1, mix(paper, "#2a1e24", Math.max(0, Math.min(1, (ay + by + j - 40) / 60)) * 0.45));
         g.box(bx, by + bh - 1, bw, 1, shade); g.box(bx + bw - 1, by + 1, 1, bh - 1, shade);
         g.box(bx + 9, by - 2, 8, 3, "#3d3b40");                                                       // tape
-        g.text(bx + 2, by + 3, fit(q.quest, bw - 10), col);                                           // which quest, in its colour
-        g.box(bx + bw - 7, by + 3, 5, 5, hot === 0 ? col : ink); g.box(bx + bw - 6, by + 4, 3, 3, paper);   // a box to tick
-        g.box(bx + 2, by + 9, bw - 4, 1, shade);                                                     // a line under it
-        lines(q.next ? q.next.name : "ALL DONE", bw - 4).forEach((t, i) => g.text(bx + 2, by + 11 + i * 6, t, hot === 1 ? col : ink));
+        g.text(bx + (Room.blue ? 1 : 2), by + 2, fit(({ Linux: "TUX", Neovim: "VIM" })[q.quest] || q.quest, bw - 9), col);                                           // which quest, in its colour
+        g.map(bx + bw - 7, by + 2, ["#####", "#...#", "#...#", "#...#", "#####"], hot === 0 ? col : ink);   // a box to tick
+        g.box(bx + 2, by + 8, bw - 4, 1, shade);                                                     // a line under it
+        let ls = lines(q.next ? q.next.name.replace(/neovim/gi, "vim") : "ALL DONE", bw - 3), gap = ls.length < 3 ? 7 : 6;          // short ones get a bit more air
+        ls.forEach((t, i) => g.text(bx + 2, by + 10 + i * gap, t, hot === 1 ? col : ink));
         // little ticks for the steps done, then dots for what's left
         let total = Math.min(q.total, 11);
-        for (let i = 0; i < total; i++) g.box(bx + 2 + i * 2, by + bh - 3, 1, 1, i < Math.round(q.done * total / Math.max(1, q.total)) ? col : shade);
-        if (list.length > 1) for (let i = 0; i < list.length; i++) g.box(bx + bw - 3 - (list.length - 1 - i) * 2, by + bh - 3, 1, 1, i === at % list.length ? ink : shade);
+        for (let i = 0; i < total; i++) g.box(bx + 2 + i * 2, by + bh - 2, 1, 1, i < Math.round(q.done * total / Math.max(1, q.total)) ? col : shade);
+        if (list.length > 1) for (let i = 0; i < list.length; i++) g.box(bx + bw - 3 - (list.length - 1 - i) * 2, by + bh - 2, 1, 1, i === at % list.length ? ink : shade);
     }
     MouseArea {                                         // the box: tick it
         x: (r.bx + r.bw - 8) * r.c; y: (r.by + 2) * r.c; width: 7 * r.c; height: 7 * r.c; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

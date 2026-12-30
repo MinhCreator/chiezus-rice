@@ -80,10 +80,30 @@ PanelWindow {
             id: fx
             anchors.fill: parent
             readonly property string p: w.currentWallpaperPath
-            sourceComponent: p.indexOf("wallpaper-wallsflow-com") >= 0 && w.isVideo(p) ? light : p.indexOf("neon-pop") >= 0 ? eyes : null
+            sourceComponent: w.sceneId !== "" && w.isVideo(p) ? light : /neon[- ]pop/i.test(p) ? eyes : null
         }
     }
-    Component { id: light; DayNight { barWindow: w; layerA: layer0; videoLoaderA: media } }
+    Component { id: light; DayNight { barWindow: w; layerA: layer0; videoLoaderA: media; sceneId: w.sceneId } }
+    // which painted room this is (cute-scene: found by what's in the file, so renaming it is fine); also tells the desktop widgets
+    // which painted room this wallpaper is (cute-scene). On a change the room light goes off at once, the new file is
+    // checked by name, and an answer that belongs to an older wallpaper is thrown away (switching fast used to mix them up)
+    property string sceneId: ""
+    property string sceneFor: ""
+    function checkScene() {
+        let p = w.currentWallpaperPath;
+        w.sceneId = "";
+        if (sceneChk.running) { sceneChk.again = true; return; }
+        sceneChk.forPath = p;
+        sceneChk.command = ["sh", "-c", 'exec "$HOME/.local/bin/cute-scene" "$1" "$2"', "sh", p, w.screen.name];
+        sceneChk.running = true;
+    }
+    Process { id: sceneChk
+        property string forPath: ""
+        property bool again: false
+        stdout: StdioCollector { onStreamFinished: if (sceneChk.forPath === w.currentWallpaperPath) { w.sceneFor = sceneChk.forPath; w.sceneId = text.trim(); } }
+        onExited: if (again || forPath !== w.currentWallpaperPath) { again = false; Qt.callLater(w.checkScene); } }
+    onCurrentWallpaperPathChanged: checkScene()
+    Component.onCompleted: checkScene()
     Component { id: eyes; Eyes { barWindow: w; layerA: layer0; videoLoaderA: media } }
     Component {
         id: still

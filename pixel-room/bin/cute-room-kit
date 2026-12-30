@@ -1,0 +1,400 @@
+#!/usr/bin/env python3
+"""cute-room-kit: turn your own pixel-art video wallpaper into a room the desktop knows.
+
+  cute-room-kit new VIDEO [NAME]   add it as a room and open the marking window
+  cute-room-kit mark NAME          open the marking window again
+  cute-room-kit build NAME         make the room from your marks (the marking window does this for you)
+  cute-room-kit list               the rooms there are
+  cute-room-kit remove NAME        take away a room made with this kit
+
+A room lives in ~/.config/cute/daynight/scenes/NAME/: still.png (one picture of the video, 400x225),
+marks.json (what you marked), and what build makes from it: mask.png + light.png (where the sky, the city
+and the lights are, for the day/night light) and spots.json (where each desktop piece goes).
+The video is matched by what's in the file (scenes.json), so renaming it later is fine.
+"""
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile
+
+HOME = os.path.expanduser("~")
+SCENES = f"{HOME}/.config/cute/daynight/scenes"
+LIST = f"{SCENES}/scenes.json"
+W, H = 400, 225
+BUILT_IN = ("pink", "blue")
+
+
+def say(*a):
+    print(*a, flush=True)
+
+
+def load_list():
+    try:
+        return json.load(open(LIST))
+    except Exception:
+        return {}
+
+
+def save_list(j):
+    with open(LIST, "w") as f:          # written in place, so the shells watching it see the change
+        json.dump(j, f, indent=2)
+
+
+def md5_head(path):
+    with open(path, "rb") as f:
+        return hashlib.md5(f.read(1048576)).hexdigest()
+
+
+def frames(video, n=5):
+    """a few frames of the video on the 400x225 pixel grid"""
+    import numpy as np
+    from PIL import Image
+    out = []
+    try:
+        dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video],
+                                   capture_output=True, text=True).stdout.strip() or 0)
+    except ValueError:
+        dur = 0
+    times = [min(dur * (i + 0.5) / n, max(dur - 0.1, 0)) for i in range(n)] if dur > 1 else [0]
+    with tempfile.TemporaryDirectory() as t:
+        for i, ss in enumerate(times):
+            p = f"{t}/{i}.png"
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-ss", f"{ss:.2f}", "-i", video, "-frames:v", "1",
+                            "-vf", f"scale={W}:{H}:flags=neighbor", p], check=True)
+            out.append(np.asarray(Image.open(p).convert("RGB")).astype(int))
+    return out
+
+
+def flood(n, seeds, inside, tol):
+    """pixels reached from seeds, stepping to neighbours (inside) whose colour is within tol of the step before"""
+    import numpy as np
+    from collections import deque
+    hh, ww = inside.shape
+    got = seeds & inside
+    q = deque(zip(*np.nonzero(got)))
+    while q:
+        y, x = q.popleft()
+        c = n[y, x]
+        for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+            if 0 <= yy < hh and 0 <= xx < ww and inside[yy, xx] and not got[yy, xx] and np.abs(n[yy, xx] - c).max() < tol:
+                got[yy, xx] = True
+                q.append((yy, xx))
+    return got
+
+
+def fill_holes(m, inside):
+    """m plus the bits of inside it fully surrounds (stars and the moon in a sky)"""
+    import numpy as np
+    from collections import deque
+    hh, ww = m.shape
+    free = inside & ~m
+    out = np.zeros_like(m)
+    edge = []
+    for y, x in zip(*np.nonzero(free)):
+        if y in (0, hh - 1) or x in (0, ww - 1) or not (inside[y - 1, x] and inside[y + 1, x] and inside[y, x - 1] and inside[y, x + 1]):
+            edge.append((y, x)); out[y, x] = True
+    q = deque(edge)
+    while q:
+        y, x = q.popleft()
+        for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+            if 0 <= yy < hh and 0 <= xx < ww and free[yy, xx] and not out[yy, xx]:
+                out[yy, xx] = True
+                q.append((yy, xx))
+    return m | (free & ~out)
+
+
+def big_parts(m):
+    """m without its small loose bits (less than a tenth of its biggest part)"""
+    import numpy as np
+    from collections import deque
+    hh, ww = m.shape
+    lab = np.zeros(m.shape, int)
+    sizes = [0]
+    for y0, x0 in zip(*np.nonzero(m)):
+        if lab[y0, x0]: continue
+        k = len(sizes); lab[y0, x0] = k; q = deque([(y0, x0)]); c = 0
+        while q:
+            y, x = q.popleft(); c += 1
+            for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= yy < hh and 0 <= xx < ww and m[yy, xx] and not lab[yy, xx]:
+                    lab[yy, xx] = k; q.append((yy, xx))
+        sizes.append(c)
+    if len(sizes) == 1: return m
+    keep = [i for i, c in enumerate(sizes) if i and c >= max(sizes) * 0.1]
+    return np.isin(lab, keep)
+
+def paper_ramp(n, places):
+    """six colours from dark to light in the room's main colour family, taken from the wall round the papers"""
+    import numpy as np
+    hh, ww, _ = n.shape
+    YY, XX = np.mgrid[0:hh, 0:ww]
+    near = np.zeros((hh, ww), bool)
+    for x, y, w, h in places:
+        near |= (XX >= x - 14) & (XX < x + w + 14) & (YY >= y - 14) & (YY < y + h + 14)
+    if near.sum() < 300:
+        near[:] = True
+    f = n.astype(float) / 255
+    mx, mn = f.max(2), f.min(2)
+    sat = (mx - mn) / np.maximum(mx, 1e-6)
+    lum = f[..., 0] * 0.3 + f[..., 1] * 0.59 + f[..., 2] * 0.11
+    d = np.maximum(mx - mn, 1e-6)
+    hue = np.where(mx == f[..., 0], ((f[..., 1] - f[..., 2]) / d) % 6,
+                   np.where(mx == f[..., 1], (f[..., 2] - f[..., 0]) / d + 2, (f[..., 0] - f[..., 1]) / d + 4)) / 6
+    ok = near & (sat > 0.12) & (sat < 0.85) & (lum > 0.05) & (lum < 0.8)
+    if ok.sum() < 50:
+        ok = near
+    bins = (hue * 24).astype(int) % 24
+    hist = np.bincount(bins[ok], minlength=24)
+    top = int((hist + np.roll(hist, 1) + np.roll(hist, -1)).argmax())
+    fam = ok & ((bins == top) | (bins == (top + 1) % 24) | (bins == (top - 1) % 24))
+    pool, pl = n[fam].astype(float), lum[fam]
+    o = np.argsort(pl)
+    stops = [pool[o[int(q * (len(o) - 1))]] for q in (0.04, 0.22, 0.42, 0.62, 0.8, 0.97)]
+    top_l = (stops[-1] * [0.3, 0.59, 0.11]).sum() / 255
+    if top_l < 0.42:                                  # the lightest paper should still read as paper
+        k = 0.42 / max(top_l, 0.05)
+        stops[-1] = np.minimum(255, stops[-1] * k)
+        stops[-2] = np.minimum(255, stops[-2] * (1 + (k - 1) * 0.5))
+    bot_l = (stops[0] * [0.3, 0.59, 0.11]).sum() / 255
+    if bot_l > 0.08:                                  # and the darkest one dark enough to write with
+        stops[0] = stops[0] * (0.08 / bot_l)
+        stops[1] = stops[1] * (1 - (1 - 0.08 / bot_l) * 0.5)
+    return [[round(i * 0.088, 3), [int(v) for v in c]] for i, c in enumerate(stops)]
+
+
+def room_dir(name):
+    return f"{SCENES}/{name}"
+
+
+def slug(s):
+    s = re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+    return s[:32] or "room"
+
+
+# ---------------------------------------------------------------- new / mark
+
+def cmd_new(video, name=None):
+    import numpy as np
+    from PIL import Image
+    video = os.path.abspath(os.path.expanduser(video))
+    if not os.path.isfile(video):
+        sys.exit(f"can't find {video}")
+    j = load_list()
+    s = md5_head(video)
+    for k, v in j.items():
+        if s in (v.get("md5") or []):
+            sys.exit(f"this video is already a room: {k}  (cute-room-kit mark {k} to change it)")
+    name = slug(name or os.path.splitext(os.path.basename(video))[0])
+    if name in j or name in BUILT_IN:
+        sys.exit(f"there's already a room called {name}, pick another name: cute-room-kit new VIDEO NAME")
+    try:
+        w, h = map(int, subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                                        "-of", "csv=p=0", video], capture_output=True, text=True).stdout.strip().split(",")[:2])
+        if abs(w / h - 16 / 9) > 0.02:
+            say(f"heads up: this video is {w}x{h}, not 16:9, so spots may sit a little off")
+    except Exception:
+        pass
+    say("looking at the video...")
+    fr = frames(video)
+    d = room_dir(name)
+    os.makedirs(d, exist_ok=True)
+    still = np.median(np.stack(fr), 0).round().astype("uint8")
+    Image.fromarray(still).save(f"{d}/still.png")
+    if not os.path.exists(f"{d}/marks.json"):
+        json.dump({"video": video}, open(f"{d}/marks.json", "w"), indent=1)
+    j[name] = {"about": "made with cute-room-kit", "kit": True, "md5": [s], "names": [os.path.splitext(os.path.basename(video))[0].lower()],
+               "frag": "../dn-fw2.frag.qsb", "mask": f"{name}/mask.png", "light": f"{name}/light.png",
+               "keys": "kit-keys.json", "pose": False, "blinds": False, "clock": False}
+    kit_keys()
+    cmd_build(name, quiet=True)          # a plain room first (light only, no spots), so it works before you mark anything
+    save_list(j)
+    say(f"added the room {name}. opening the marking window...")
+    refresh(video)
+    cmd_mark(name)
+
+
+def kit_keys():
+    """the light by sun height for kit rooms (scenes/kit-keys.json), made once from the pink room's: gentler, so any room
+    stays clean and colourful by day (the artist's own sky shows) and dark blue at night without going grey"""
+    out = f"{SCENES}/kit-keys.json"
+    if os.path.exists(out):
+        return
+    try:
+        keys = json.load(open(f"{HOME}/.config/cute/daynight/dn-keys.json"))["keys"]
+    except Exception:
+        return
+    for e in keys:
+        if e["e"] >= 8:          # day
+            e.update({"intMul": [1.06, 1.04, 1.02], "intDesat": 0.04, "winAmt": 0.3, "winAdd": "#120a04", "cityDesat": 0.12, "origW": 0.7})
+        elif e["e"] < 0:         # dusk and night
+            e["intDesat"] = round(e.get("intDesat", 0) * 0.4, 3)
+            e["cityDesat"] = round(e.get("cityDesat", 0) * 0.5, 3)
+    json.dump(keys, open(out, "w"), indent=1)
+
+
+def cmd_mark(name):
+    if not os.path.isdir(room_dir(name)):
+        sys.exit(f"no room called {name} (cute-room-kit list)")
+    env = dict(os.environ, CUTE_ROOM=name)
+    subprocess.Popen(["qs", "-c", "roomkit", "-d"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def refresh(video=None):
+    """if this room's video is the wallpaper now, look again, so the room shows right away"""
+    cur = f"{HOME}/.cache/cute/wallpaper"
+    try:
+        for f in os.listdir(cur):
+            if re.fullmatch(r"current_[^_.]+", f):          # current_SCREEN holds the wallpaper's path (not the pictures next to it)
+                p = open(f"{cur}/{f}", errors="replace").read().strip()
+                if video is None or os.path.realpath(p) == os.path.realpath(video):
+                    subprocess.run([f"{HOME}/.local/bin/cute-wall", "set", p], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except FileNotFoundError:
+        pass
+
+
+# ---------------------------------------------------------------- build
+
+# the desktop pieces you can put on a spot: their size on the room's pixel grid (as they are drawn in a room)
+PAPERS = {"Clock": (37, 58), "Homework": (32, 19), "Quests": (30, 34), "Meters": (51, 27), "Network": (32, 31), "Visualizer": (15, 9), "Media": (40, 24)}
+
+
+def cmd_build(name, quiet=False):
+    import numpy as np
+    from PIL import Image, ImageFilter
+    d = room_dir(name)
+    try:
+        marks = json.load(open(f"{d}/marks.json"))
+    except Exception:
+        marks = {}
+    n = np.asarray(Image.open(f"{d}/still.png").convert("RGB")).astype(int)
+    r, g, b = n[..., 0], n[..., 1], n[..., 2]
+    lum = r * 0.3 + g * 0.59 + b * 0.11
+    mx, mn = n.max(2), n.min(2)
+    sat = (mx - mn) / np.maximum(mx, 1)
+    YY, XX = np.mgrid[0:H, 0:W]
+
+    def area(bx):
+        x, y, w, h = bx
+        return (XX >= x) & (XX < x + w) & (YY >= y) & (YY < y + h)
+
+    boxes = lambda k: [bx for bx in (marks.get(k) or []) if len(bx) == 4 and bx[2] > 0 and bx[3] > 0]
+    # the sky: from its main colour, spread over neighbours that are alike (gradients are fine, a frame stops it); stars and
+    # the moon are holes in it, filled. A window: all of it is outside, except what reaches in from the wall around the box
+    def inner(bx):                                   # the box, less the wall reaching in from round it, less loose bits
+        a = area(bx)
+        x, y, w, h = bx
+        ring = area((x - 2, y - 2, w + 4, h + 4)) & ~a
+        return big_parts(a & ~(flood(n, ring, a | ring, 22) & a))
+    sky = np.zeros((H, W), bool)
+    for bx in boxes("sky"): sky |= fill_holes(inner(bx), area(bx))
+    outside = sky.copy()
+    for bx in boxes("window"): outside |= fill_holes(inner(bx), area(bx))
+    city = outside & ~sky
+    # lights out there: bright and colourful bits of the city (they glow at night)
+    lights = city & (lum > np.percentile(lum[city], 80) if city.any() else False) & (sat > 0.25) if city.any() else np.zeros((H, W), bool)
+    mask = np.zeros((H, W, 3), "uint8")
+    mask[..., 0] = sky * 255
+    mask[..., 1] = outside * 255
+    mask[..., 2] = lights * 255
+    Image.fromarray(mask).save(f"{d}/mask.png")
+    # soft light: daylight falls in from the windows, screens glow at night, the city's lights bloom
+    def soft(m, rad):
+        return np.asarray(Image.fromarray((m * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(rad))).astype(float)
+    day = soft(outside, 40)
+    day = np.clip(day / max(day.max(), 1) * 255 * 1.3, 0, 255)
+    glow = np.zeros((H, W), bool)
+    for bx in boxes("screen"): glow |= area(bx)
+    gl = soft(glow, 18)
+    gl = np.clip(gl / max(gl.max(), 1) * 255, 0, 255)
+    bl = soft(lights, 3)
+    bl = np.clip(bl / max(bl.max(), 1) * 255, 0, 255)
+    Image.fromarray(np.dstack([day, gl, bl]).round().astype("uint8")).save(f"{d}/light.png")
+
+    col = lambda x, y: "#%02x%02x%02x" % tuple(int(v) for v in n[y, x])
+    pts = lambda m: [[int(x), int(y)] for y, x in zip(*np.nonzero(m))]
+    spots = {"kit": True, "place": {}}
+    for k, (w, h) in PAPERS.items():
+        p = marks.get(k)
+        if p and len(p) >= 2:
+            spots["place"][k] = [int(p[0]), int(p[1]), w, h]
+    colours = {}
+    # the aircon (or any little display): its digits are the brightest, most colourful pixels in the box
+    bx = (boxes("Aircon") or [None])[0]
+    if bx:
+        a = area(bx)
+        ink = a & (sat > 0.35) & (lum > np.percentile(lum[a], 70))
+        digit = ink.copy()
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)): digit |= np.roll(np.roll(ink, dy, 0), dx, 1)
+        digit &= a
+        plain = {}
+        for x, y in pts(digit):
+            k = 1
+            while x - k > bx[0] and digit[y, x - k]: k += 1
+            plain[f"{x},{y}"] = col(max(x - k, bx[0]), y)
+        ys, xs = np.nonzero(ink) if ink.any() else (np.array([bx[1] + 1]), np.array([bx[0] + 1]))
+        c = n[ink].mean(0) if ink.any() else np.array([90, 160, 230])
+        brighter = "#%02x%02x%02x" % tuple(int(min(255, v * 1.25)) for v in c)
+        spots.update({"airDigits": pts(digit), "airPlain": plain, "airBox": [int(v) for v in bx],
+                      "airText": [int(xs.min()), int(ys.min())], "airStep": 0, "airInk": [brighter, "#%02x%02x%02x" % tuple(int(v) for v in c)]})
+        spots["place"]["Aircon"] = [int(v) for v in bx]
+    # a plant: its green pixels; flowers open on the tops of its leaves
+    bx = (boxes("Plant") or [None])[0]
+    if bx:
+        leaf = area(bx) & (g > r + 8) & (g > b) & (lum > 25)
+        tips = sorted([[int(x), int(y)] for y, x in zip(*np.nonzero(leaf)) if not leaf[y - 1, x - 1:x + 2].any()], key=lambda p: p[1])
+        pick = []
+        for p in tips:
+            if all(abs(p[0] - q[0]) + abs(p[1] - q[1]) > 4 for q in pick): pick.append(p)
+        spots.update({"plant": pts(leaf), "plantTips": pick[:6], "plantBox": [int(v) for v in bx]})
+        for x, y in pts(leaf): colours[f"{x},{y}"] = col(x, y)
+        spots["place"]["Plant"] = [int(v) for v in bx]
+    # lights that take the song's colour: the bright pixels in the box
+    bx = (boxes("Desk") or [None])[0]
+    if bx:
+        a = area(bx)
+        led = a & (lum > max(60, np.percentile(lum[a], 85)))
+        spots.update({"deskled": pts(led), "underled": [], "pcblue": [], "grille": {}, "deskBox": [int(v) for v in bx]})
+        for x, y in pts(led): colours[f"{x},{y}"] = col(x, y)
+        spots["place"]["Desk"] = [int(v) for v in bx]
+    # paper colours: the room's main colour family, dark to light, from the wall round the papers (one clean hue, like posters)
+    spots["ramp"] = paper_ramp(n, list(spots["place"].values()))
+    spots["colours"] = colours
+    json.dump(spots, open(f"{d}/spots.json", "w"))
+    if not quiet:
+        say(f"made the room {name}: sky {int(sky.sum())} px, outside {int(outside.sum())} px, city lights {int(lights.sum())} px, "
+            f"{len(spots['place'])} pieces placed")
+
+
+# ---------------------------------------------------------------- list / remove
+
+def cmd_list():
+    for k, v in load_list().items():
+        say(f"{k:16} {'kit' if v.get('kit') else 'built in'}   {v.get('about', '')}")
+
+
+def cmd_remove(name):
+    j = load_list()
+    if name not in j:
+        sys.exit(f"no room called {name}")
+    if not j[name].get("kit"):
+        sys.exit(f"{name} wasn't made with the kit, so it stays")
+    if sys.stdin.isatty() and input(f"take away the room {name} and its marks? [y/N] ").strip().lower() != "y":
+        sys.exit("kept it")
+    del j[name]
+    save_list(j)
+    shutil.rmtree(room_dir(name), ignore_errors=True)
+    refresh()
+    say(f"took away {name}")
+
+
+def main(a):
+    if not a or a[0] in ("-h", "--help", "help"):
+        print(__doc__.strip()); return
+    c = a[0]
+    if c == "new" and len(a) in (2, 3): cmd_new(*a[1:])
+    elif c == "mark" and len(a) == 2: cmd_mark(a[1])
+    elif c == "build" and len(a) == 2: cmd_build(a[1])
+    elif c == "list": cmd_list()
+    elif c == "remove" and len(a) == 2: cmd_remove(a[1])
+    else: sys.exit(__doc__.strip())
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

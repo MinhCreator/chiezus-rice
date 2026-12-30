@@ -1,0 +1,34 @@
+{
+  "pink": {
+    "about": "the pink sunset room (the girl at her laptop by the window)",
+    "md5": [
+      "d3d6649be7e30601354ec7c94893222b"
+    ],
+    "names": [
+      "wallpaper-wallsflow-com",
+      "cat girl pink"
+    ],
+    "frag": "../dn-milk2.frag.qsb",
+    "mask": "../assets/dn-mask.png",
+    "light": "../assets/dn-light.png",
+    "pose": true,
+    "blinds": true,
+    "clock": true
+  },
+  "blue": {
+    "about": "the blue night room (big window over the city, desk with a computer, wall clock)",
+    "md5": [
+      "0d07700fcad439baa7e84b7b6e38826d"
+    ],
+    "names": [
+      "cat girl blue"
+    ],
+    "frag": "blue/dn-blue-fw2.frag.qsb",
+    "mask": "blue/mask.png",
+    "light": "blue/light.png",
+    "keys": "blue/keys.json",
+    "pose": false,
+    "blinds": false,
+    "clock": true
+  }
+}

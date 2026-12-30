@@ -29,8 +29,13 @@ PanelWindow {
     property string wallNow: ""
     FileView { path: Quickshell.env("HOME") + "/.cache/cute/wallpaper/current_" + (win.screen ? win.screen.name : ""); watchChanges: true; printErrors: false
         onFileChanged: reload(); onLoaded: win.wallNow = text().trim(); onLoadFailed: win.wallNow = "" }
-    readonly property bool inRoom: win.wallNow === "" || win.wallNow.indexOf("wallpaper-wallsflow-com") >= 0
+    // a painted room (pink or blue, found by cute-scene): each skin has its own spot in each room
+    readonly property bool inRoom: Room.scene !== ""
     readonly property bool painted: art && inRoom
+    // a room made with cute-room-kit: each piece goes where it was marked (spots.json "place"), and one with no mark rests
+    readonly property var place: Room.kit ? (Spots.j.place || {})[skin] : undefined
+    Binding { target: loader.item; property: "ax"; value: win.place ? win.place[0] - 20 : 0; when: !!win.place && win.art; restoreMode: Binding.RestoreBindingOrValue }
+    Binding { target: loader.item; property: "ay"; value: win.place ? win.place[1] : 0; when: !!win.place && win.art; restoreMode: Binding.RestoreBindingOrValue }
     readonly property bool freeArt: art && !inRoom
     property real freeX: pos.fx ?? (art ? Math.round(ox + (loader.item.ax + 20) * u) : 0)
     property real freeY: pos.fy ?? (art ? Math.round(oy + loader.item.ay * u) : 0)
@@ -47,15 +52,21 @@ PanelWindow {
     implicitHeight: loader.item ? (art ? Math.ceil(loader.item.ah * u) : loader.item.implicitHeight) : 10
 
     // hide/show-all: fade out, then unmap the layer; fade back in when shown
-    property real shown: Store.hidden ? 0 : 1
+    property real shown: Store.hidden || (Sys.focus && !Sys.calm) ? 0 : 1
     Behavior on shown { NumberAnimation { duration: 260; easing.type: Easing.InOutQuad } }
     // a monitor turned off and on again: the screen list changes and the layer can be left on a screen that's gone,
     // so step away for a moment and come back on the new one
     property bool remap: false
     Connections { target: Quickshell; function onScreensChanged() { win.remap = true; remapT.restart(); } }
     Timer { id: remapT; interval: 400; onTriggered: win.remap = false }
-    visible: shown > 0.001 && !remap && Quickshell.screens.length > 0
+    visible: shown > 0.001 && !remap && Quickshell.screens.length > 0 && !(painted && loader.item.here === false) && !(art && loader.item.roomOnly && !(painted && (loader.item.rooms.indexOf(Room.scene) >= 0 || !!place))) && !(painted && Room.kit && !place)      // no spot in this room: it rests
 
+    Connections { target: Sys; function onGrabReqChanged() { let p = Sys.grabReq.split("|"); if (p[0] === win.skin && loader.item) loader.item.grabToImage(r => r.saveToFile(p[1])); } }
+    // room pieces: a click does their thing
+    readonly property var item: loader.item
+    readonly property bool clickable: painted && !!item && typeof item.click === "function"
+    Region { id: noInput }
+    mask: painted && item && item.passThrough ? noInput : null
     Loader {
         id: loader
         source: "skins/" + win.skin + ".qml"
@@ -69,7 +80,8 @@ PanelWindow {
         anchors.fill: parent
         z: -1                                   // skins' own buttons stay on top
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        cursorShape: Store.locked ? Qt.ArrowCursor : (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
+        cursorShape: win.clickable ? Qt.PointingHandCursor : Store.locked ? Qt.ArrowCursor : (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
+        onClicked: mouse => { if (mouse.button === Qt.LeftButton && win.clickable) win.item.click(); }
         property point start
         property point origin
         onPressed: mouse => {

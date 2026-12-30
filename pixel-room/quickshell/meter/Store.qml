@@ -7,7 +7,7 @@ import Quickshell.Io
 Singleton {
     id: st
 
-    readonly property var allSkins: ["Clock", "Meters", "Media", "Network", "Calendar", "Visualizer", "Homework", "Quests"]
+    readonly property var allSkins: ["Clock", "Meters", "Media", "Network", "Calendar", "Visualizer", "Homework", "Quests", "Aircon", "Desk", "Cat", "Plant", "Phone", "Lamp"]
     readonly property var defaults: ({
         Clock: { enabled: true, x: 136, y: 140 },
         Calendar: { enabled: false, x: 48, y: 282 },
@@ -16,7 +16,9 @@ Singleton {
         Media: { enabled: false, x: 744, y: 444 },
         Visualizer: { enabled: true, x: 548, y: 616 },
         Homework: { enabled: true, x: 248, y: 160 },
-        Quests: { enabled: false, x: 256, y: 248 }
+        Quests: { enabled: false, x: 256, y: 248 },
+        Aircon: { enabled: true, x: 0, y: 0 }, Desk: { enabled: true, x: 0, y: 0 }, Cat: { enabled: true, x: 0, y: 0 },
+        Plant: { enabled: true, x: 0, y: 0 }, Phone: { enabled: true, x: 0, y: 0 }, Lamp: { enabled: true, x: 0, y: 0 }
     })
 
     property var skins: JSON.parse(JSON.stringify(st.defaults))

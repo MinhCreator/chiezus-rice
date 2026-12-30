@@ -1,0 +1,212 @@
+[
+ {
+  "e": -90,
+  "zen": "#1c2f5a",
+  "hor": "#3f6aae",
+  "cShade": "#2a3f6e",
+  "cLit": "#6c9ad8",
+  "origW": 1,
+  "skyMul": [
+   1,
+   1,
+   1
+  ],
+  "stars": 0.7,
+  "cityMul": [
+   1,
+   1,
+   1
+  ],
+  "cityDesat": 0,
+  "lights": 1,
+  "intMul": [
+   1,
+   1,
+   1
+  ],
+  "winAmt": 0,
+  "winAdd": "#000000",
+  "monitor": 1,
+  "intDesat": 0
+ },
+ {
+  "e": -8,
+  "zen": "#1c2f5a",
+  "hor": "#3f6aae",
+  "cShade": "#2a3f6e",
+  "cLit": "#6c9ad8",
+  "origW": 1,
+  "skyMul": [
+   1,
+   1,
+   1
+  ],
+  "stars": 0.6,
+  "cityMul": [
+   1,
+   1,
+   1
+  ],
+  "cityDesat": 0,
+  "lights": 1,
+  "intMul": [
+   1,
+   1,
+   1
+  ],
+  "winAmt": 0,
+  "winAdd": "#000000",
+  "monitor": 1,
+  "intDesat": 0
+ },
+ {
+  "e": -3,
+  "zen": "#2d4688",
+  "hor": "#8c86c8",
+  "cShade": "#5a5c9a",
+  "cLit": "#e2b0d0",
+  "origW": 0.35,
+  "skyMul": [
+   1.05,
+   1.0,
+   1.05
+  ],
+  "stars": 0.1,
+  "cityMul": [
+   1.18,
+   1.12,
+   1.16
+  ],
+  "cityDesat": 0.05,
+  "lights": 0.9,
+  "intMul": [
+   1.14,
+   1.08,
+   1.1
+  ],
+  "winAmt": 0.15,
+  "winAdd": "#0c0814",
+  "monitor": 0.9,
+  "intDesat": 0.03
+ },
+ {
+  "e": 2,
+  "zen": "#4f72c4",
+  "hor": "#f3a8b8",
+  "cShade": "#9a8ac0",
+  "cLit": "#ffd9c8",
+  "origW": 0.05,
+  "skyMul": [
+   1,
+   1,
+   1
+  ],
+  "stars": 0,
+  "cityMul": [
+   1.75,
+   1.55,
+   1.5
+  ],
+  "cityDesat": 0.2,
+  "lights": 0.55,
+  "intMul": [
+   1.85,
+   1.6,
+   1.62
+  ],
+  "winAmt": 0.45,
+  "winAdd": "#341a26",
+  "monitor": 0.7,
+  "intDesat": 0.05
+ },
+ {
+  "e": 8,
+  "zen": "#5b9be6",
+  "hor": "#bfe0f8",
+  "cShade": "#a8c6ea",
+  "cLit": "#f4fbff",
+  "origW": 0,
+  "skyMul": [
+   1,
+   1,
+   1
+  ],
+  "stars": 0,
+  "cityMul": [
+   2.3,
+   2.3,
+   2.0
+  ],
+  "cityDesat": 0.32,
+  "lights": 0.12,
+  "intMul": [
+   2.35,
+   2.3,
+   2.15
+  ],
+  "winAmt": 0.5,
+  "winAdd": "#2a2024",
+  "monitor": 0.5,
+  "intDesat": 0.0
+ },
+ {
+  "e": 20,
+  "zen": "#4e8fe0",
+  "hor": "#a8d2f4",
+  "cShade": "#b6d0ec",
+  "cLit": "#ffffff",
+  "origW": 0,
+  "skyMul": [
+   1,
+   1,
+   1
+  ],
+  "stars": 0,
+  "cityMul": [
+   2.45,
+   2.45,
+   2.15
+  ],
+  "cityDesat": 0.35,
+  "lights": 0,
+  "intMul": [
+   2.55,
+   2.5,
+   2.35
+  ],
+  "winAmt": 0.5,
+  "winAdd": "#262428",
+  "monitor": 0.4,
+  "intDesat": 0.0
+ },
+ {
+  "e": 90,
+  "zen": "#4689e0",
+  "hor": "#a2cff4",
+  "cShade": "#b6d0ec",
+  "cLit": "#ffffff",
+  "origW": 0,
+  "skyMul": [
+   1,
+   1,
+   1
+  ],
+  "stars": 0,
+  "cityMul": [
+   2.5,
+   2.5,
+   2.2
+  ],
+  "cityDesat": 0.36,
+  "lights": 0,
+  "intMul": [
+   2.6,
+   2.55,
+   2.4
+  ],
+  "winAmt": 0.5,
+  "winAdd": "#262428",
+  "monitor": 0.4,
+  "intDesat": 0.0
+ }
+]

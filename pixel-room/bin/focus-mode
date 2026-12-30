@@ -1,5 +1,5 @@
 #!/bin/bash
-# Focus mode (Super+Z): do not disturb on, desktop widgets hidden, screen kept awake, bunny timer in the bar (counts up; click it for pomodoro etc).
+# Focus mode (Super+Z): do not disturb on, desktop widgets calm (in a painted room) or hidden, screen kept awake, bunny timer in the bar (counts up; click it for pomodoro etc).
 #   focus-mode [toggle]   start or end      focus-mode off       end
 #   focus-mode status     what's running    focus-mode restore   put settings back after a crash/reboot (run at login)
 # What was on before is remembered, so ending puts things back exactly as they were. Times: ~/.config/quickshell/focus/focus.json
@@ -9,6 +9,7 @@ running() { qs -c focus ipc call focus status 2>/dev/null | grep '^{'; }
 widgets_hidden() { qs -c meter ipc call meter isHidden 2>/dev/null | grep -o 'true\|false' | head -1; }
 caffeine() { "$S" get awake; }
 restore() {
+    qs -c meter ipc call meter focus false >/dev/null 2>&1
     [ -f "$state" ] || return
     read -r dnd hidden caf < "$state"; rm -f "$state"
     [ "$dnd" = false ] && "$S" dnd off >/dev/null
@@ -25,7 +26,7 @@ start() {
     fi
     "$S" dnd on >/dev/null
     [ "$(caffeine)" = true ] || "$S" awake on >/dev/null
-    qs -c meter ipc call meter hide >/dev/null 2>&1
+    qs -c meter ipc call meter focus true >/dev/null 2>&1      # calm in a painted room, hidden on other wallpapers
     env MALLOC_CONF=background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,narenas:2 __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json qs -c focus -d >/dev/null 2>&1 || { restore; notify-send "Focus mode" "couldn't start"; exit 1; }
 }
 stop() {
