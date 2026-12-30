@@ -42,6 +42,8 @@ if have qs; then
     qv=$(qs --version 2>/dev/null | grep -oP 'Quickshell \K[0-9.]+' | head -1)
     if [ -n "$qv" ] && vge "$qv" 0.3; then add ok "quickshell $qv"
     else add bad "quickshell ${qv:-?} is too old (needs 0.3 or newer)" "update quickshell"; fi
+    n=$(IFS=:; for d in $PATH; do [ -x "$d/qs" ] && realpath "$d/qs"; done | sort -u | wc -l)
+    [ "$n" -gt 1 ] && add warn "there are $n different quickshells here, so shortcuts can get the wrong one" "see them with: which -a qs   (and remove the old one)"
 else add bad "quickshell isn't installed (it draws the whole desktop)" "install quickshell 0.3 or newer"; fi
 for c in jq python3 kitty grim slurp wl-copy playerctl brightnessctl wpctl magick ffmpeg notify-send nmcli; do
     have "$c" || MISSING+=("$c")

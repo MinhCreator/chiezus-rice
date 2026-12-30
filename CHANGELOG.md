@@ -13,6 +13,9 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 - **light mode got redone**: cleaner pink, brighter candy colours, and the panels, tools and apps all match
 - fixed: "use these" and "forget changes" in the colours page didn't work
 - fixed: the light and widgets got mixed up when u change wallpaper
+- fixed: **super ctrl alt q** and the log out button didn't log u out (oops). they do now
+- if the clipboard or the wallpaper picker can't open, it says so on the screen instead of doing nothing
+- pinxie-doctor tells u when there are two quickshells on ur computer, that makes shortcuts go to the wrong one
 
 ## dec 29
 - settings has a search now: press / (or click the little magnifier) and type, enter takes u to it and it glows so u see it

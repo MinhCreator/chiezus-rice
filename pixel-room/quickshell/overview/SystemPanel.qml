@@ -247,7 +247,7 @@ CutePanel {
             y: 150; spacing: 9
             Power { icon: "󰌾"; label: "lock"; cmd: "$HOME/.local/bin/cute-lock"; act: "lock" }
             Power { icon: "󰒲"; label: "sleep"; cmd: "systemctl suspend"; act: "suspend" }
-            Power { icon: "󰍃"; label: "log out"; cmd: "hyprctl dispatch exit"; act: "exit"; hold: true }
+            Power { icon: "󰍃"; label: "log out"; cmd: "hyprctl dispatch 'hl.dsp.exit()'"; act: "exit"; hold: true }
             Power { icon: "󰜉"; label: "restart"; cmd: "systemctl reboot"; act: "reboot"; hold: true }
             Power { icon: "󰐥"; label: "turn off"; cmd: "systemctl poweroff"; act: "poweroff"; hold: true }
         }

@@ -60,7 +60,7 @@ ShellRoot {
             property alias view: b
         }
     }
-    function raise(w) { Quickshell.execDetached(["hyprctl", "dispatch", "focuswindow", "title:^" + w.title.replace(/[\^$.*+?()[\]{}|\\]/g, "\\$&") + "$"]); }
+    function raise(w) { Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ window = " + JSON.stringify("title:^" + w.title.replace(/[\^$.*+?()[\]{}|\\]/g, "\\$&") + "$") + " })"]); }
     IpcHandler {
         target: "burrow"
         function open(path: string): string {
