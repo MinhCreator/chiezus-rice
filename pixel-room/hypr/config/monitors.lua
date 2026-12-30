@@ -1,7 +1,8 @@
--- any screen: its fastest refresh rate and a size that fits it (Hyprland picks the scale)
+-- any screen: its full sharp size at the fastest rate that size can do, and Hyprland picks the scale
+-- (not "highrr": that one goes for speed first, so a 1440p screen could end up blurry at 1080p)
 hl.monitor({
 	output = "",
-	mode = "highrr",
+	mode = "highres",
 	position = "auto",
 	scale = "auto",
 })
@@ -9,7 +10,7 @@ hl.monitor({
 -- my laptop's panel (2880 x 1800): everything twice as big. power-hz.sh switches it between 120 and 60 Hz on the charger
 hl.monitor({
 	output = "desc:Samsung Display Corp. ATNA40CU05-0",
-	mode = "highrr",
+	mode = "highres",
 	position = "auto",
 	scale = 2.0,
 })

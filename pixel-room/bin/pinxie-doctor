@@ -83,9 +83,11 @@ if have hyprctl && hyprctl -j monitors >/dev/null 2>&1; then
         msg="$name: ${w}x${h} @ ${hz%%.*}hz, scale $sc (${lw}x${lh} to draw on)"
         if [ "$r" = 1.60 ]; then add ok "$msg, the shape pinxie was made on"
         else add ok "$msg, not 16:10 but the desk widgets work it out"; fi
-        top=$(hyprctl -j monitors | jq -r --arg n "$name" '.[] | select(.name==$n) | .availableModes[0] // empty')
-        [ -n "$top" ] && [ "${top#*@}" != "${hz%%.*}.00Hz" ] && [ "${top%@*}" = "${w}x${h}" ] && \
-            add warn "$name could run faster (${top#*@})" "super + , → screen & sound → screens"
+        # the fastest rate this size can do (the list isn't sorted by speed), only if it's really faster than now
+        top=$(hyprctl -j monitors | jq -r --arg n "$name" '.[] | select(.name==$n) | "\(.width)x\(.height)@" as $s
+            | ([.availableModes[] | select(startswith($s)) | ltrimstr($s) | rtrimstr("Hz") | tonumber] | max // 0 | round) as $t
+            | select($t > (.refreshRate | round) + 1) | $t')
+        [ -n "$top" ] && add warn "$name could run faster (${top}hz)" "super + , → screen & sound → screens"
         (( lh < 700 )) && add warn "$name is small to draw on (${lw}x${lh}), some pop-ups may not fit" "try a smaller scale in super + , → screens"
     done < <(hyprctl -j monitors | jq -r '.[] | "\(.name)|\(.width)|\(.height)|\(.refreshRate)|\(.scale)"')
     n=$(hyprctl -j monitors | jq length)

@@ -7,7 +7,7 @@ if f then
 	local t = f:read("*a")
 	f:close()
 	for desc, body in t:gmatch('"([^"]+)"%s*:%s*(%b{})') do
-		local mode = body:match('"mode"%s*:%s*"([^"]+)"') or "highrr"
+		local mode = body:match('"mode"%s*:%s*"([^"]+)"') or "highres"
 		local scale = body:match('"scale"%s*:%s*"(auto)"') or tonumber(body:match('"scale"%s*:%s*([%d%.]+)')) or "auto"
 		local place = body:match('"place"%s*:%s*"([%w%-]+)"') or "auto"
 		hl.monitor({ output = "desc:" .. desc, mode = mode, position = place, scale = scale })

@@ -14,6 +14,7 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 - fixed: "use these" and "forget changes" in the colours page didn't work
 - fixed: the light and widgets got mixed up when u change wallpaper
 - fixed: **super ctrl alt q** and the log out button didn't log u out (oops). they do now
+- every monitor starts at its full sharp size and the fastest rate it can do there, and pinxie-doctor checks the speed right
 - if the clipboard or the wallpaper picker can't open, it says so on the screen instead of doing nothing
 - pinxie-doctor tells u when there are two quickshells on ur computer, that makes shortcuts go to the wrong one
 
