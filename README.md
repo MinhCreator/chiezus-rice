@@ -46,6 +46,10 @@ what's new? see the [update log](CHANGELOG.md) ♡
 
 ![pixel room](pixel-room/shots/desktop-dec29.png)
 
+and the blue room, everything turns blue with it ♡
+
+![blue room](pixel-room/shots/blue-room.png)
+
 ▶ [watch me click through everything!!](pixel-room/shots/showcase.mp4) (2 min, sound on!! ♪)
 
 what's in it:

@@ -9,6 +9,8 @@ when you're away and panics when the battery's low)
 
 ![desktop](shots/desktop-dec29.png)
 
+![blue room](shots/blue-room.png)
+
 ## peek inside ♡
 
 | | |
