@@ -28,6 +28,6 @@ Singleton {
     FileView {
         path: Quickshell.env("HOME") + "/.config/cute/colors.json"
         printErrors: false
-        onLoaded: try { let j = JSON.parse(text()); if (j.base) me.c = Object.assign({}, me.c, j); } catch (e) {}
+        onLoaded: try { let j = JSON.parse(text()); if (j.home) j = j.home; if (j.base) me.c = Object.assign({}, me.c, j); } catch (e) {}
     }
 }

@@ -20,6 +20,9 @@ Singleton {
         red: "#ff8fb1", pink: "#ffc8e6", mauve: "#dcbdff", peach: "#ffc39f", yellow: "#fbe5b8", teal: "#a3e6da", maroon: "#ff8a99"
     })
 
+    readonly property bool room: c.room === true            // the wallpaper's room has its own colours (cute-colors room)
+    function k(hex) { return t.c.room ? Candy.tone(hex, t.c) : hex; }      // a pink written by hand, in the room's colours
+    readonly property color oak: room && !isLight ? "#8f9bf0" : c.peach      // what wood is mixed from: peach over the pink shade, indigo in the blue room (peach over navy goes ashy)
     readonly property color base: c.base
     readonly property color crust: c.crust
     readonly property color mantle: c.mantle ?? "#3f2531"
@@ -27,7 +30,14 @@ Singleton {
     readonly property color surface1: c.surface1
     readonly property color surface2: c.surface2 ?? c.surface1
     function candy(c, a) { return Qt.tint("#ffffff", Qt.alpha(c, a)); }      // a clean pastel: colour c at strength a on white (light-mode walls and fills)
-    readonly property color floorLight: candy("#ffa36b", 0.5)                // the apricot floor of every light-mode room
+    readonly property color floorLight: milkDeep      // the apricot floor of every light-mode room
+    // light mode is one family: every panel's walls are this strawberry milk, and its own colour is only for its things
+    readonly property color milk: k("#ffd0df")                 // the wall
+    readonly property color milkLit: k("#ffdfe9")              // its lighter pattern
+    readonly property color milkDeep: k("#f6a9c4")             // floors, ledges
+    readonly property color milkLine: k("#e98bae")             // lines on the floor, skirting (darker() goes dusty)
+    readonly property color rest: isLight ? k("#f4a6c1") : c.surface0      // the unlit part of bars and dials
+    readonly property color rim: isLight ? k("#c4587f") : "transparent"    // a clear edge round the cards
     readonly property color overlay0: c.overlay0
     readonly property color text: c.text
     readonly property color subtext: c.subtext0
@@ -60,6 +70,8 @@ Singleton {
     // a few more settings the panels show (written by Serpantinum, so they follow at once)
     property string avatar: ""
     property bool dnd: false
+    property bool islandOsd: false          // the island (Island.qml) shows the volume / brightness pop-up instead of CuteOsd's card
+    property var osdPing: null              // CuteOsd hands it over here
     // my own tiny sounds; volume and mute switch are Serpantinum's (Settings > sounds)
     property real sfxVolume: 0.22
     readonly property string sfxDir: Quickshell.shellPath("sounds/")      // sounds/make.py

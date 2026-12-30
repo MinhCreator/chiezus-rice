@@ -108,7 +108,7 @@ PanelWindow {
                 Timer { running: w.open; repeat: true; interval: 700 + star.index * 170; onTriggered: star.opacity = star.opacity > 0.3 ? 0.12 : 0.4 }
             }
         }
-        PixBox { anchors.fill: parent; radius: 36; u: 6; color: "transparent"; line: Qt.alpha(w.tint, 0.45) }
+        PixBox { anchors.fill: parent; radius: 36; u: 6; color: "transparent"; line: Cute.isLight ? Cute.rim : Qt.alpha(w.tint, 0.45) }
         MouseArea { anchors.fill: parent; onClicked: body.forceActiveFocus() }      // clicks on the card don't close it
         FocusScope { id: body; focus: true; Keys.onEscapePressed: w.close(); Keys.onTabPressed: Panels.step(1); Keys.onBacktabPressed: Panels.step(-1); x: 24; y: 24; width: parent.width - 48; height: w.bodyH }
     }
@@ -124,7 +124,7 @@ PanelWindow {
         width: tabs.width + 16; height: 56
         opacity: w.f
         PixBox { anchors.fill: parent; anchors.topMargin: 6; anchors.bottomMargin: -6; radius: 16; color: Qt.alpha(Cute.drop, 0.75) }
-        PixBox { anchors.fill: parent; radius: 16; color: Cute.base; line: Qt.alpha(w.tint, 0.45) }
+        PixBox { anchors.fill: parent; radius: 16; color: Cute.base; line: Cute.isLight ? Cute.rim : Qt.alpha(w.tint, 0.45) }
         MouseArea { anchors.fill: parent }
         Row {
             id: tabs

@@ -72,7 +72,7 @@ Scope {
         Item {
             id: wrap_
             anchors.fill: parent
-            Rectangle { anchors.fill: parent; color: Qt.rgba(0.13, 0.06, 0.10, 0.6); opacity: win.f; MouseArea { anchors.fill: parent; enabled: g.on && !g.busy; onClicked: g.cancel() } }
+            Rectangle { anchors.fill: parent; color: Qt.alpha(Cute.k("#210f1a"), 0.6); opacity: win.f; MouseArea { anchors.fill: parent; enabled: g.on && !g.busy; onClicked: g.cancel() } }
             Item {
                 id: card
                 width: 560; height: 404
@@ -84,7 +84,7 @@ Scope {
                 Canvas {                    // a treasure cave: stone wall, coins on the floor
                     anchors { fill: parent; margins: 6 } renderStrategy: Canvas.Immediate
                     onPaint: {
-                        let c = getContext("2d"), W = width, H = height, rock = Qt.tint(Cute.base, Qt.alpha("#6a5a8a", 0.3));
+                        let c = getContext("2d"), W = width, H = height, rock = Qt.tint(Cute.base, Qt.alpha(Cute.k("#6a5a8a"), 0.3));
                         c.clearRect(0, 0, W, H); c.fillStyle = String(rock); c.fillRect(24, 0, W - 48, H); c.fillRect(0, 24, W, H - 48); c.fillRect(8, 8, W - 16, H - 16);
                         c.fillStyle = String(Qt.lighter(rock, 1.1)); for (let y = 0, r = 0; y < H - 70; y += 30, r++) for (let x = r % 2 * 36; x < W; x += 72) { if (y + 28 < 264) c.fillRect(x + 6, y + 6, 60, 22); }
                         c.fillStyle = String(Qt.darker(rock, 1.25)); c.fillRect(8, 264, W - 16, 24);
@@ -97,7 +97,7 @@ Scope {
                 // the door, it opens when the password is right
                 Item {
                     x: 330; y: 78; width: 192; height: 192
-                    Rectangle { x: 12; y: 12; width: 168; height: 168; color: "#1a0f15" }
+                    Rectangle { x: 12; y: 12; width: 168; height: 168; color: Cute.k("#1a0f15") }
                     Repeater { model: g.opened ? 8 : 0; Rectangle { required property int index; x: 24 + index * 18; y: 130 + index * 7 % 40; width: 12; height: 8; color: "#fbd45f" } }
                     PixSprite {
                         art: "door"; c: 12; body: "#a8703f"; accent: Cute.butter
@@ -170,7 +170,7 @@ Scope {
                 }
                 Repeater {                  // smoke when it's wrong
                     model: g.wrong ? 4 : 0
-                    Rectangle { required property int index; x: 282 + index * 12; y: 196 - index * 12 - puff.t * 30; width: 12 - index * 2; height: width; color: "#d8c8d0"; opacity: 0.7 - puff.t * 0.6 }
+                    Rectangle { required property int index; x: 282 + index * 12; y: 196 - index * 12 - puff.t * 30; width: 12 - index * 2; height: width; color: Cute.k("#d8c8d0"); opacity: 0.7 - puff.t * 0.6 }
                 }
                 NumberAnimation { id: puff; property real t: 0; target: puff; property: "t"; from: 0; to: 1; duration: 900; running: g.wrong }
 

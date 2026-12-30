@@ -4,7 +4,7 @@ import QtQuick
 Item {
     id: bu
     property string art: "heart"
-    property color tint: "#ff8fb1"
+    property color tint: Cute.k("#ff8fb1")
     function go() { for (let i = 0; i < 3; i++) bits.itemAt(i).fly.restart(); }
     width: 1; height: 1
     Repeater {

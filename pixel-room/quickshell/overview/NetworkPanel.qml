@@ -226,11 +226,11 @@ CutePanel {
             readonly property string key: [width, height, Cute.base, Cute.isLight].join()
             onKeyChanged: requestPaint()
             onPaint: {
-                let g = getContext("2d"), W = width, H = height, top = Cute.isLight ? Qt.tint("#ffffff", Qt.alpha("#7f76d8", 0.62)) : Qt.tint(Cute.shade, Qt.alpha("#1f2a5a", 0.55)), low = Cute.isLight ? Qt.tint("#ffffff", Qt.alpha("#f38cc4", 0.3)) : Qt.tint(Cute.base, Qt.alpha("#5a4a9a", 0.35));
+                let g = getContext("2d"), W = width, H = height, top = Cute.isLight ? Qt.color(Cute.k("#ffc3d8")) : Qt.tint(Cute.shade, Qt.alpha("#1f2a5a", 0.55)), low = Cute.isLight ? Qt.color(Cute.k("#ffe4ec")) : Qt.tint(Cute.base, Qt.alpha("#5a4a9a", 0.35));
                 g.clearRect(0, 0, W, H);
                 for (let i = 0; i < 8; i++) { g.fillStyle = String(Qt.tint(top, Qt.alpha(low, i / 7))); g.fillRect(0, Math.floor(i * H / 8 / 6) * 6, W, Math.ceil(H / 8 / 6) * 6 + 6); }
-                g.fillStyle = "#fff0c2"; for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { let d = Math.hypot(x - 4, y - 4), e = Math.hypot(x - 6, y - 2.5); if (d <= 4.2 && e > 3.2) g.fillRect(W - 96 + x * 6, 36 + y * 6, 6, 6); }
-                let roof = String(Cute.isLight ? Qt.tint("#ffffff", Qt.alpha("#a173e6", 0.6)) : Qt.tint(Cute.shade, Qt.alpha("#2a1f3f", 0.5))), lit = String(Cute.butter);
+                g.fillStyle = Cute.isLight ? "#ffcf5c" : "#fff0c2"; for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { let d = Math.hypot(x - 4, y - 4), e = Math.hypot(x - 6, y - 2.5); if (d <= 4.2 && e > 3.2) g.fillRect(W - 96 + x * 6, 36 + y * 6, 6, 6); }
+                let roof = String(Cute.isLight ? Cute.milkDeep : Qt.tint(Cute.shade, Qt.alpha(Cute.k("#2a1f3f"), 0.5))), lit = String(Cute.butter);
                 for (let [x, w_, h, p] of [[0, 96, 70, 1], [90, 72, 50, 0], [156, 110, 84, 1], [262, 60, 56, 0], [W - 330, 80, 60, 1], [W - 254, 120, 88, 0], [W - 140, 70, 54, 1], [W - 76, 90, 76, 0]]) {
                     g.fillStyle = roof; g.fillRect(x, H - h, w_, h); for (let j = 0; j < 4; j++) g.fillRect(x + 6 + j * 6, H - h - 6 - j * 6, w_ - 12 - j * 12, 6);
                     if (p) for (let j = 0; j < 2; j++) { g.fillStyle = (x + j) % 3 ? lit : String(Qt.alpha(Cute.butter, 0.4)); g.fillRect(x + 18 + j * 30, H - h + 18, 12, 12); }
@@ -299,7 +299,7 @@ CutePanel {
             layer { enabled: true; smooth: false; textureSize: Qt.size(170, 100) }
             Repeater {
                 model: 72
-                Rectangle { required property int index; readonly property real a: index / 72 * Math.PI * 2; width: 4; height: 4; antialiasing: false; visible: index % 3 > 0; x: Math.round((w.cx + Math.cos(a) * 275) / 4) * 4; y: Math.round((w.cy + Math.sin(a) * 170) / 4) * 4; color: Qt.alpha(w.hue, 0.4) }
+                Rectangle { required property int index; readonly property real a: index / 72 * Math.PI * 2; width: 4; height: 4; antialiasing: false; visible: index % 3 > 0; x: Math.round((w.cx + Math.cos(a) * 275) / 4) * 4; y: Math.round((w.cy + Math.sin(a) * 170) / 4) * 4; color: Qt.alpha(Cute.isLight ? "#a56fe0" : w.hue, 0.4) }
             }
             Repeater {
                 model: 3
@@ -310,7 +310,7 @@ CutePanel {
                     x: w.cx - width / 2; y: w.cy - height / 2
                     width: 250 + 210 * t; height: width * 0.68; radius: height / 2
                     antialiasing: false
-                    color: "transparent"; border { width: 4; color: w.hue }
+                    color: "transparent"; border { width: 4; color: Cute.isLight ? "#b57be8" : w.hue }
                     opacity: w.power ? 0.32 * (1 - t) : 0
                     SequentialAnimation on t {
                         running: w.shown; loops: Animation.Infinite
@@ -613,8 +613,8 @@ CutePanel {
             Row {                               // live speed while connected
                 visible: w.power && !w.blue && !!w.here && w.rates.length > 0
                 anchors.horizontalCenter: parent.horizontalCenter; spacing: 10
-                Text { text: "↓ " + w.rate(w.rates[0] || 0); color: Cute.mint; font { family: Cute.font; pixelSize: 12 } }
-                Text { text: "↑ " + w.rate(w.rates[1] || 0); color: Cute.pink; font { family: Cute.font; pixelSize: 12 } } }
+                Text { text: "↓ " + w.rate(w.rates[0] || 0); color: Cute.isLight ? Qt.darker(Cute.mint, 1.9) : Cute.mint; font { family: Cute.font; pixelSize: 12 } }
+                Text { text: "↑ " + w.rate(w.rates[1] || 0); color: Cute.isLight ? Qt.darker(Cute.pink, 1.9) : Cute.pink; font { family: Cute.font; pixelSize: 12 } } }
             Text { anchors.horizontalCenter: parent.horizontalCenter; color: Cute.isLight ? Qt.darker(w.hue, 1.9) : w.hue; font { family: Cute.font; pixelSize: 13 }
                 text: w.note || w.tip || (!w.power ? "zzZ" : w.blue ? (w.bt.discovering ? "radar on, looking for ships…" : !w.around.length ? "no ships yet, press the magnifier!" : w.around.filter(d => d.connected).length ? w.around.filter(d => d.connected).length + " docked · hold a ship to undock" : "hold a ship to dock it") : w.here ? "connected · " + Math.round(w.here.signalStrength * 100) + "%" : w.around.length ? "pick a planet!" : "looking around…") }
         }
@@ -626,7 +626,7 @@ CutePanel {
         spacing: 10
         Item {
             width: 252; height: 48
-            PixBox { anchors.fill: parent; radius: 16; color: Qt.alpha(Cute.shade, 0.7) }
+            PixBox { anchors.fill: parent; radius: 16; color: Cute.isLight ? "#fff6fa" : Qt.alpha(Cute.shade, 0.7) }
             PixBox { x: w.blue ? 126 : 4; y: 4; width: 122; height: 40; radius: 12; color: w.hue; Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } } }
             Repeater {
                 model: ["Wi-Fi", "Bluetooth"]
@@ -663,7 +663,7 @@ CutePanel {
         FocusScope {
             id: menuCard
             width: 248; height: list.y + list.height + 30
-            readonly property color night: Cute.isLight ? Qt.tint("#ffffff", Qt.alpha("#7f76d8", 0.42)) : Qt.tint(Cute.shade, Qt.alpha("#1f2a5a", 0.72))     // a piece of the sky behind it
+            readonly property color night: Cute.isLight ? Cute.milkLit : Qt.tint(Cute.shade, Qt.alpha("#1f2a5a", 0.72))     // a piece of the sky behind it
             readonly property color hot: Cute.isLight ? Qt.tint(night, Qt.alpha("#ffffff", 0.45)) : Qt.tint(night, Qt.alpha("#7f8fe0", 0.35))
             readonly property bool flipX: w.menuX + width + 8 > menuLayer.width + 24
             readonly property bool flipY: w.menuY + height + 8 > menuLayer.height + 24
@@ -831,7 +831,7 @@ CutePanel {
         x: w.cx - width / 2 + 24; y: 18
         width: digits.implicitWidth + 40; height: 54
         PixBox { anchors.fill: parent; radius: 12; u: 4; color: "#fff6fa"; line: w.hue }
-        Text { id: digits; anchors.centerIn: parent; text: w.code ? w.code.num.split("").join(" ") : ""; color: "#3a1f2b"; font { family: Cute.font; pixelSize: 30 } }
+        Text { id: digits; anchors.centerIn: parent; text: w.code ? w.code.num.split("").join(" ") : ""; color: Cute.k("#3a1f2b"); font { family: Cute.font; pixelSize: 30 } }
         Rectangle { x: parent.width / 2 - 2; y: parent.height; width: 4; height: 30; color: w.hue }
     }
 
@@ -845,8 +845,8 @@ CutePanel {
         rotation: sway ? 2 : -2
         transform: Hop { press: psm.pressed }
         Rectangle { x: 18; y: -14; width: 4; height: 16; color: Cute.butter } Rectangle { x: parent.width - 22; y: -14; width: 4; height: 16; color: Cute.butter }
-        PixBox { anchors.fill: parent; radius: 10; u: 4; color: psm.containsMouse ? Cute.butter : Qt.lighter(Cute.butter, 1.08); line: "#3a1f2b" }
-        Text { id: ps; anchors.centerIn: parent; text: "this Wi-Fi wants you to sign in  ➜"; color: "#3a1f2b"; font { family: Cute.font; pixelSize: 15 } }
+        PixBox { anchors.fill: parent; radius: 10; u: 4; color: psm.containsMouse ? Cute.butter : Qt.lighter(Cute.butter, 1.08); line: Cute.k("#3a1f2b") }
+        Text { id: ps; anchors.centerIn: parent; text: "this Wi-Fi wants you to sign in  ➜"; color: Cute.k("#3a1f2b"); font { family: Cute.font; pixelSize: 15 } }
         MouseArea { id: psm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.click(); w.close(); Quickshell.execDetached(["xdg-open", "http://nmcheck.gnome.org/check_network_status.txt"]); } }
     }
 

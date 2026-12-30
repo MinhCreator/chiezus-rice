@@ -15,6 +15,9 @@ Singleton {
     id: me
     property var c: ({ base: "#482a37", mantle: "#3f2531", crust: "#36202a", surface0: "#5c3647", surface1: "#6d4254", surface2: "#7f4f62", overlay0: "#bd7f93",
                        text: "#fff2f6", subtext0: "#f2c6d3", red: "#ff8fb1", pink: "#ffc8e6", mauve: "#dcbdff", peach: "#ffc39f", yellow: "#fbe5b8", teal: "#a3e6da", maroon: "#ff8a99" })
+    readonly property bool room: c.room === true            // the wallpaper's room has its own colours (cute-colors room)
+    function k(hex) { return me.c.room ? Candy.tone(hex, me.c) : hex; }      // a pink written by hand, in the room's colours
+    readonly property color oak: room && !isLight ? "#8f9bf0" : c.peach      // what wood is mixed from: peach over the pink shade, indigo in the blue room (peach over navy goes ashy)
     readonly property color base: c.base
     readonly property color mantle: c.mantle
     readonly property color crust: c.crust

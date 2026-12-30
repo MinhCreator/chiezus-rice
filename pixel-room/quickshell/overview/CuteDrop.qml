@@ -126,7 +126,7 @@ PanelWindow {
             x: flip ? w.cx - 96 - width : w.cx + 96; y: low ? w.cy - 40 - height + 60 : w.cy - 30
             PixBox { anchors.fill: parent; anchors.topMargin: 8; anchors.bottomMargin: -8; radius: 24; u: 6; color: Qt.alpha(Cute.drop, 0.7) }
             PixBox { anchors.fill: parent; radius: 24; u: 6; color: Cute.base; line: Qt.alpha(Cute.accent, 0.45) }
-            Rectangle { x: card.flip ? 234 : 18; y: 112; width: 108; height: 6; color: Qt.tint("#8a5a3f", Qt.alpha(Cute.shade, 0.3)) }   // its branch
+            Rectangle { x: card.flip ? 234 : 18; y: 112; width: 108; height: 6; color: Qt.tint(Cute.room && !Cute.isLight ? Cute.oak : "#8a5a3f", Qt.alpha(Cute.shade, 0.3)) }   // its branch
             Item {
                 id: cham
                 x: card.flip ? 254 : 18; y: 112 - 64 - (w.zap ? 4 : 0)

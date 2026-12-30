@@ -42,6 +42,10 @@ Scope {
 
     function show(k) {
         if (!on || Panels.current === "volume" && (k === "volume" || k === "mic") || Panels.current === "system" && k === "volume") return;      // the panel shows it already
+        if (Cute.islandOsd && ["volume", "mic", "light", "caps", "quiet"].includes(k)) {      // island mode: it shows in the island (quiet mode has its own news there)
+            if (k !== "quiet") Cute.osdPing = { kind: k, value: k === "volume" ? vol : k === "mic" ? gain : light, off: k === "volume" ? mute : k === "mic" ? hush : false, caps: caps };
+            return;
+        }
         kind = k; alive = true; open = true; bye.restart();
     }
     Timer { id: bye; interval: 1500; onTriggered: { o.open = false; gone.restart(); } }

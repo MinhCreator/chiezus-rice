@@ -89,7 +89,7 @@ Scope {
             ["Super Shift D", "draw"],
             ["Super Z", "focus mode on or off", 11],
             ["Super R", "showcase mode, for recording"]] },
-        { icon: "window", name: "windows", hint: "move, resize, close", tint: "#ff8fb1", rows: [
+        { icon: "window", name: "windows", hint: "move, resize, close", tint: Cute.k("#ff8fb1"), rows: [
             ["Super Q", "close this window", 5],
             ["Super arrow_keys", "focus the next window"],
             ["Super Shift arrow_keys", "move the window"],
@@ -115,7 +115,7 @@ Scope {
             ["Super ~", "back to the last workspace (the ~ key)"],
             ["Alt A / Z / X", "show or hide Discord, WhatsApp, Spotify"],
             ["Super Alt A / Z / X", "tuck this window away there"]] },
-        { icon: "camera", name: "screenshots", hint: "snap, copy, scan", tint: "#ff8fb1", rows: [
+        { icon: "camera", name: "screenshots", hint: "snap, copy, scan", tint: Cute.k("#ff8fb1"), rows: [
             ["Fn F6", "screenshot, drag or click a window", 8],
             ["Ctrl Fn F6", "screenshot, then draw on it"],
             ["Alt Fn F6", "screenshot the whole screen"],
@@ -218,7 +218,7 @@ Scope {
             ["Ctrl h j k l", "move between split windows"],
             ["Space q q", "quit everything"]] }
     ]
-    readonly property var pages: [{ icon: "bigstar", name: "everyday", hint: "the ones u'll use the most", tint: "#ffc8e6",
+    readonly property var pages: [{ icon: "bigstar", name: "everyday", hint: "the ones u'll use the most", tint: Cute.k("#ffc8e6"),
         rows: [].concat(...groups.map(g => g.rows)).filter(r => r[2]).sort((a, b) => a[2] - b[2]) }].concat(groups)
     readonly property string needle: query.trim().toLowerCase()
     readonly property var found: {      // every word has to match something in the keys, the text or the topic
@@ -230,15 +230,15 @@ Scope {
         }));
         return out;
     }
-    readonly property var view: needle ? { icon: "sparkle", name: "search", hint: found.length === 1 ? "1 shortcut" : found.length + " shortcuts", tint: "#ffc8e6", rows: found } : pages[page]
+    readonly property var view: needle ? { icon: "sparkle", name: "search", hint: found.length === 1 ? "1 shortcut" : found.length + " shortcuts", tint: Cute.k("#ffc8e6"), rows: found } : pages[page]
     // each modifier always has the same colour; the last key is the bright one
-    readonly property var modColor: ({ Super: "#ff8fb1", Shift: "#c9a0ff", Ctrl: "#ffb38f", Alt: "#8fdccd", Fn: "#f5dfa8" })
+    readonly property var modColor: ({ Super: Cute.k("#ff8fb1"), Shift: "#c9a0ff", Ctrl: "#ffb38f", Alt: "#8fdccd", Fn: "#f5dfa8" })
     function vivid(c, l) {          // same hue, rich saturation, lightness l: deeper without grey or brown
         let q = Qt.color(c);
         return Qt.hsla(Math.max(0, q.hslHue), Math.min(0.62, q.hslSaturation * 0.3 + 0.35), l, 1);
     }
-    readonly property color paper: "#fff3e2"
-    readonly property color ink: "#4a2233"
+    readonly property color paper: Cute.isLight ? "#fff6fa" : "#fff3e2"      // light: pink-white, cream goes beige on pink
+    readonly property color ink: Cute.k("#4a2233")
 
     PanelWindow {
         id: w
@@ -260,7 +260,7 @@ Scope {
         Rectangle {
             anchors.fill: parent
             opacity: w.fade
-            color: Cute.isLight ? Qt.alpha(Cute.surface0, 0.92) : Qt.rgba(0.15, 0.07, 0.11, 0.66)
+            color: Cute.isLight ? Qt.alpha(Cute.milk, 0.93) : Qt.alpha(Cute.k("#26121c"), 0.66)
             MouseArea { anchors.fill: parent; onClicked: cs.close() }
         }
 
@@ -273,7 +273,7 @@ Scope {
             Rectangle { visible: !parent.or; x: 2; width: parent.width - 4; height: 26; color: cs.ink }
             Rectangle { visible: !parent.or; y: 2; width: parent.width; height: 22; color: cs.ink }
             Rectangle { visible: !parent.or; x: 2; y: 2; width: parent.width - 4; height: 19; color: parent.mod || "#ffffff" }
-            Rectangle { visible: !parent.or; x: 2; y: 21; width: parent.width - 4; height: 3; color: parent.mod ? Qt.darker(parent.mod, 1.35) : "#d9b5c3" }
+            Rectangle { visible: !parent.or; x: 2; y: 21; width: parent.width - 4; height: 3; color: parent.mod ? Qt.darker(parent.mod, 1.35) : Cute.k("#d9b5c3") }
             PixSprite { visible: parent.pic !== ""; anchors.horizontalCenter: parent.horizontalCenter; y: 11 - height / 2; art: parent.pic; c: 2; accent: cs.ink }
             Text { id: ct; visible: !parent.pic; anchors.horizontalCenter: parent.horizontalCenter; y: (parent.or ? 13 : 11) - height / 2; text: parent.or ? "or" : parent.key === "slash" ? "/" : parent.key.replace(/_/g, " "); color: cs.ink; opacity: parent.or ? 0.6 : 1; font { family: cs.theme.font; pixelSize: parent.or ? 12 : 13 } }
         }
@@ -281,7 +281,7 @@ Scope {
             id: sp
             property var row
             property int n: 0
-            property color tint: "#ff8fb1"
+            property color tint: Cute.k("#ff8fb1")
             property bool live: true
             readonly property bool on: live && n === cs.sel
             width: 432; height: 40
@@ -304,14 +304,14 @@ Scope {
             // ---- search, on a paper strip
             Item {
                 x: 700; y: 0; width: 396; height: 40
-                Rectangle { x: 4; y: 4; width: parent.width; height: parent.height; color: Qt.rgba(0.1, 0, 0.05, 0.4) }
+                Rectangle { x: 4; y: 4; width: parent.width; height: parent.height; color: Cute.isLight ? Cute.milkLine : Qt.rgba(0.1, 0, 0.05, 0.4) }
                 Rectangle { anchors.fill: parent; color: cs.paper }
-                Rectangle { width: 6; height: parent.height; color: search.text ? "#ff8fb1" : "#d9b5c3" }
+                Rectangle { width: 6; height: parent.height; color: search.text ? Cute.k("#ff8fb1") : Cute.k("#d9b5c3") }
                 TextInput {
                     id: search
                     anchors.verticalCenter: parent.verticalCenter
                     x: 20; width: parent.width - 36
-                    color: cs.ink; clip: true; selectionColor: "#ff8fb1"
+                    color: cs.ink; clip: true; selectionColor: Cute.k("#ff8fb1")
                     font { family: cs.theme.font; pixelSize: 16 }
                     focus: cs.open
                     onTextEdited: cs.query = text
@@ -333,7 +333,7 @@ Scope {
                     Text { visible: !parent.text; text: "look something up…"; color: Qt.alpha(cs.ink, 0.5); font: parent.font }
                 }
             }
-            Text { x: 196; y: 8; text: "book of shortcuts"; color: "#ffc8e6"; font { family: cs.theme.font; pixelSize: 22 } }
+            Text { x: 196; y: 8; text: "book of shortcuts"; color: Cute.isLight ? Cute.k("#b0326c") : Cute.k("#ffc8e6"); font { family: cs.theme.font; pixelSize: 22 } }
 
             // ---- bookmarks, one per topic
             Repeater {
@@ -359,11 +359,11 @@ Scope {
                 id: book
                 x: 172; y: 54; width: 932; height: 478
                 transform: Scale { origin.x: 466; xScale: 0.15 + 0.85 * w.fade }
-                readonly property color cover: Cute.isLight ? Qt.tint(cs.view.tint, Qt.alpha(Cute.accent, 0.3)) : cs.vivid(cs.view.tint, 0.7)
-                Rectangle { x: 8; y: 10; width: parent.width; height: parent.height; color: Qt.rgba(0.1, 0, 0.05, 0.45) }
+                readonly property color cover: Cute.isLight ? Cute.k("#f0709a") : cs.vivid(cs.view.tint, 0.7)
+                Rectangle { x: 8; y: 10; width: parent.width; height: parent.height; color: Cute.isLight ? Cute.milkLine : Qt.rgba(0.1, 0, 0.05, 0.45) }
                 PixBox { anchors.fill: parent; radius: 16; u: 4; color: book.cover; Behavior on color { ColorAnimation { duration: 200 } } }
                 Repeater { model: 4; Rectangle { required property int index; x: index % 2 ? parent.width - 22 : 4; y: index > 1 ? parent.height - 22 : 4; width: 18; height: 18; color: "#f5dfa8"; opacity: 0.85 } }       // brass corners
-                Repeater { model: 3; Rectangle { required property int index; x: 12 + index * 2; y: 14 + index * 0; width: parent.width - 24 - index * 4; height: parent.height - 22 - index * 3; color: ["#c9a58f", "#e6cdb4", "#d8b99f"][index] } }       // edges of many pages
+                Repeater { model: 3; Rectangle { required property int index; x: 12 + index * 2; y: 14 + index * 0; width: parent.width - 24 - index * 4; height: parent.height - 22 - index * 3; color: (Cute.isLight ? [Cute.k("#e59ab6"), Cute.k("#fbd3e0"), Cute.k("#f3b9cd")] : ["#c9a58f", "#e6cdb4", "#d8b99f"])[index] } }       // edges of many pages
 
                 component Sheet: Rectangle {         // half a spread
                     id: sh
@@ -372,7 +372,7 @@ Scope {
                     property bool live: true
                     readonly property int cut: cs.onLeft(v)
                     width: 448; height: 446; color: cs.paper
-                    Repeater { model: 5; Rectangle { required property int index; x: sh.first ? sh.width - 4 - index * 6 : index * 6 - 2; width: 6; height: sh.height; color: "#8a5a55"; opacity: 0.24 - index * 0.045 } }       // fold
+                    Repeater { model: 5; Rectangle { required property int index; x: sh.first ? sh.width - 4 - index * 6 : index * 6 - 2; width: 6; height: sh.height; color: Cute.isLight ? Cute.k("#d9688f") : "#8a5a55"; opacity: 0.24 - index * 0.045 } }       // fold
                     Item {
                         visible: sh.first; x: 24; y: 18; width: parent.width - 44
                         PixSprite { id: ic; art: sh.v.icon; c: 3; accent: Qt.darker(sh.v.tint, 1.25); body: accent; y: 18 - height / 2 }
@@ -400,8 +400,8 @@ Scope {
                     Repeater { model: 9; Rectangle { required property int index; x: 20; y: 60 + index * 40; width: Math.max(0, flap.width - 60); height: 3; color: cs.ink; opacity: 0.12 } }
                     Rectangle { x: flap.overRight ? parent.width - 4 : 0; width: 4; height: parent.height; color: "#c9a58f" }
                 }
-                Rectangle { x: 620; y: parent.height - 12; width: 20; height: 46; color: "#ff8fb1" }       // ribbon
-                Rectangle { x: 626; y: parent.height + 28; width: 8; height: 6; color: "#2a121d" }
+                Rectangle { x: 620; y: parent.height - 12; width: 20; height: 46; color: Cute.k("#ff8fb1") }       // ribbon
+                Rectangle { x: 626; y: parent.height + 28; width: 8; height: 6; color: Cute.k("#2a121d") }
 
                 Text { anchors.centerIn: parent; visible: cs.needle !== "" && !cs.found.length; width: 380; anchors.horizontalCenterOffset: 224; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; textFormat: Text.PlainText; text: "no spell for “" + cs.query + "”"; color: cs.ink; font { family: cs.theme.font; pixelSize: 16 } }
                 PixSprite {                         // keeper of the book
@@ -426,8 +426,8 @@ Scope {
             Item {
                 id: board
                 x: 258; y: 548; width: 604; height: 168
-                PixBox { x: 4; y: 6; width: parent.width; height: parent.height; radius: 16; u: 4; color: Qt.rgba(0.1, 0, 0.05, 0.45) }
-                PixBox { anchors.fill: parent; radius: 16; u: 4; color: Cute.isLight ? "#e4cdea" : "#e592b4"; line: Cute.isLight ? Cute.crust : "#3a1f2b" }
+                PixBox { x: 4; y: 6; width: parent.width; height: parent.height; radius: 16; u: 4; color: Cute.isLight ? Cute.milkLine : Qt.rgba(0.1, 0, 0.05, 0.45) }
+                PixBox { anchors.fill: parent; radius: 16; u: 4; color: Cute.isLight ? Cute.k("#ff9dbf") : Cute.k("#e592b4"); line: Cute.isLight ? Cute.crust : Cute.k("#3a1f2b") }
                 Column {
                     x: 14; y: 12; spacing: 4
                     Repeater {
@@ -444,8 +444,8 @@ Scope {
                                     readonly property bool down: cs.isDown(modelData)
                                     readonly property color glow: cs.modColor[modelData] || "#fff3e2"
                                     width: ({ "": 14, Esc: 34, Tab: 44, Enter: 74, Shift: 64, Super: 52, Ctrl: 44, Fn: 32, Alt: 40, Space: 176, pwr: 34, vol: 32, mic: 32, play: 36, F7: 32, F8: 32 })[modelData] ?? 28; height: 26
-                                    Rectangle { visible: k.modelData !== ""; y: 3; width: parent.width; height: 23; color: Cute.isLight ? "#d9b3e8" : "#b5577f" }
-                                    Rectangle { visible: k.modelData !== ""; y: k.down ? 3 : 0; width: parent.width; height: 22; color: k.mine ? (k.down ? k.glow : Qt.tint(k.glow, Cute.isLight ? "#66ffffff" : "#40482a37")) : Cute.isLight ? "#fff8fc" : k.modelData.length > 1 || /^[0-9]$/.test(k.modelData) ? (k.modelData === "Space" ? "#f2d48c" : /^[0-9]$/.test(k.modelData) ? "#f5b5d0" : "#c4a6ee") : "#fcd9e7" }
+                                    Rectangle { visible: k.modelData !== ""; y: 3; width: parent.width; height: 23; color: Cute.isLight ? Cute.k("#e07a9f") : Cute.k("#b5577f") }
+                                    Rectangle { visible: k.modelData !== ""; y: k.down ? 3 : 0; width: parent.width; height: 22; color: k.mine ? (k.down ? k.glow : Qt.tint(k.glow, Cute.isLight ? "#66ffffff" : Qt.alpha(Cute.k("#482a37"), 0.25))) : Cute.isLight ? Cute.k("#fff8fc") : k.modelData.length > 1 || /^[0-9]$/.test(k.modelData) ? (k.modelData === "Space" ? "#f2d48c" : /^[0-9]$/.test(k.modelData) ? Cute.k("#f5b5d0") : "#c4a6ee") : Cute.k("#fcd9e7") }
                                     Text { visible: !ka.visible; anchors.horizontalCenter: parent.horizontalCenter; y: 11 - height / 2 + (k.down ? 3 : 0); text: k.modelData; color: Cute.isLight && !k.mine ? Cute.subtext : cs.ink; font { family: cs.theme.font; pixelSize: 11 } }
                                     PixSprite { id: ka; readonly property string pic: ({ "←": "larr", "→": "rarr", "↑": "uarr", "↓": "darr" })[k.modelData] || ""; visible: pic !== ""; art: pic; c: 1; accent: Cute.isLight && !k.mine ? Cute.subtext : cs.ink; anchors.horizontalCenter: parent.horizontalCenter; y: 11 - height / 2 + (k.down ? 3 : 0) }
                                 }
@@ -453,10 +453,10 @@ Scope {
                         }
                     }
                 }
-                Rectangle { x: 494; y: 98; width: 94; height: 56; color: Cute.isLight ? "#d9b3e8" : "#b5577f"; Rectangle { anchors { fill: parent; margins: 3 } color: cs.lit["pad"] ? "#8fdccd" : Cute.isLight ? "#fff8fc" : "#24382f" }       // touchpad
+                Rectangle { x: 494; y: 98; width: 94; height: 56; color: Cute.isLight ? Cute.k("#e07a9f") : Cute.k("#b5577f"); Rectangle { anchors { fill: parent; margins: 3 } color: cs.lit["pad"] ? "#8fdccd" : Cute.isLight ? Cute.k("#fff8fc") : "#24382f" }       // touchpad
                     Repeater { model: 3; Rectangle { required property int index; visible: !!cs.lit["pad"]; x: 14 + index * 14 + cs.beat % 6 * 6; y: 20 + index % 2 * 4; width: 8; height: 12; color: cs.ink } } }
             }
-            PixSprite { art: "mouse"; c: 5; body: cs.isDown("mouse") ? "#ffffff" : cs.lit["mouse"] ? "#ffc8e6" : Cute.isLight ? "#d9b3e8" : "#fcd9e7"; accent: "#e592b4"; x: 890 + (cs.lit["mouse"] && /drag/.test(cs.keysNow) ? cs.beat % 6 * 5 : 0); y: 594 }
+            PixSprite { art: "mouse"; c: 5; body: cs.isDown("mouse") ? "#ffffff" : cs.lit["mouse"] ? "#ffc8e6" : Cute.isLight ? "#e07a9f" : "#fcd9e7"; accent: "#e592b4"; x: 890 + (cs.lit["mouse"] && /drag/.test(cs.keysNow) ? cs.beat % 6 * 5 : 0); y: 594 }
             Column {                             // the little legend: keys + one word each
                 x: 30; y: 562; spacing: 10
                 Repeater { model: [["← →", "flip"], ["↑ ↓", "pick"], ["a b c", "search"], ["Esc", "bye"]]

@@ -35,9 +35,9 @@ CutePanel {
             readonly property string key: [width, height, Cute.base, Cute.shade].join()
             onKeyChanged: requestPaint()
             onPaint: {
-                let g = getContext("2d"), W = width, H = height, wood = Cute.isLight ? Qt.tint("#fffafc", Qt.alpha(Cute.pink, 0.28)) : Qt.tint(Cute.base, Qt.alpha("#8a5a6a", 0.25)), beam = String(Cute.isLight ? Qt.tint("#fffafc", Qt.alpha(Cute.accent, 0.42)) : Qt.tint(Cute.shade, Qt.alpha("#6a3f4a", 0.4)));
+                let g = getContext("2d"), W = width, H = height, wood = Cute.isLight ? Cute.milk : Qt.tint(Cute.base, Qt.alpha(Cute.k("#8a5a6a"), 0.25)), beam = String(Cute.isLight ? Cute.milkDeep : Qt.tint(Cute.shade, Qt.alpha(Cute.k("#6a3f4a"), 0.4)));
                 g.clearRect(0, 0, W, H); g.fillStyle = String(wood); g.fillRect(0, 0, W, H);
-                g.fillStyle = String(Qt.darker(wood, 1.12)); for (let x = 0, i = 0; x < W; x += 48, i++) { g.fillRect(x, 0, 3, H); for (let y = (i * 70) % 130 + 40; y < H; y += 150) g.fillRect(x + 20, y, 4, 4); }
+                g.fillStyle = String(Cute.isLight ? Cute.k("#fbbdd0") : Qt.darker(wood, 1.12)); for (let x = 0, i = 0; x < W; x += 48, i++) { g.fillRect(x, 0, 3, H); for (let y = (i * 70) % 130 + 40; y < H; y += 150) g.fillRect(x + 20, y, 4, 4); }
                 g.fillStyle = beam; for (let i = 0; i < 16; i++) { g.fillRect(0, i * 12, 96 - i * 6, 12); g.fillRect(W - 96 + i * 6, i * 12, 96 - i * 6, 12); }
                 g.fillStyle = "rgba(255,255,255,0.18)"; for (let i = 0; i < 9; i++) { g.fillRect(100 + i * 6, 8 + i * 6, 4, 2); g.fillRect(100, 8 + i * 8, 2, 4); g.fillRect(W - 104 - i * 6, 8 + i * 6, 4, 2); }
                 let cx = W / 2, cy = 112;
@@ -75,7 +75,7 @@ CutePanel {
         signal tapped()
         width: 50; height: 50
         transform: Hop { press: tm.pressed }
-        PixBox { anchors.fill: parent; radius: 16; color: t.on ? t.tint : Qt.alpha(Cute.wash, tm.containsMouse ? 0.16 : 0.08) }
+        PixBox { anchors.fill: parent; radius: 16; color: t.on ? t.tint : Cute.isLight ? (tm.containsMouse ? "#ffffff" : Cute.k("#fff0f5")) : Qt.alpha(Cute.wash, tm.containsMouse ? 0.16 : 0.08) }
         PixIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: tm.pressed ? 2 : 0; icon: t.icon; size: 28; color: t.on ? Cute.crust : Cute.text }
         MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onContainsMouseChanged: hint.over = containsMouse ? t.label + (t.on ? " · on" : " · off") : ""; onClicked: { Cute.sfx(t.on ? "off" : "on"); t.tapped(); hint.over = t.label; } }
     }
@@ -136,7 +136,7 @@ CutePanel {
             SequentialAnimation { id: fade; NumberAnimation { target: boo; property: "opacity"; to: 1; duration: 120 } PauseAnimation { duration: 900 } NumberAnimation { target: boo; property: "opacity"; to: 0; duration: 300 } }
             PixBox { anchors.fill: parent; radius: 8; u: 4; color: "#fff6fa" }
             Rectangle { x: 6; y: parent.height; width: 8; height: 4; color: "#fff6fa" }
-            Text { anchors.centerIn: parent; text: boo.said; color: "#3a2a35"; font { family: Cute.font; pixelSize: 16 } }
+            Text { anchors.centerIn: parent; text: boo.said; color: Cute.k("#3a2a35"); font { family: Cute.font; pixelSize: 16 } }
         }
         Repeater {                          // sparks rising around the ghost while it charges
             model: w.plugged && w.charge < 0.995 ? 6 : 0
@@ -168,10 +168,10 @@ CutePanel {
         }
         Column {
             x: 348; spacing: 10
-            CuteIcon { size: 52; icon: Cute.dnd ? "󰂛" : "󰂚"; color: Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("notes")
+            CuteIcon { size: 52; icon: Cute.dnd ? "󰂛" : "󰂚"; color: Cute.isLight ? Cute.k("#fff0f5") : Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("notes")
                 Rectangle { visible: w.notes.length > 0; anchors { right: parent.right; top: parent.top } width: 22; height: 20; color: Cute.accent; Text { anchors.centerIn: parent; text: w.notes.length > 9 ? "9+" : w.notes.length; color: Cute.crust; font { family: Cute.font; pixelSize: 12 } } } }
-            CuteIcon { size: 52; icon: "󰐥"; color: Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("power") }
-            CuteIcon { size: 52; icon: "󰄨"; color: Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("time") }
+            CuteIcon { size: 52; icon: "󰐥"; color: Cute.isLight ? Cute.k("#fff0f5") : Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("power") }
+            CuteIcon { size: 52; icon: "󰄨"; color: Cute.isLight ? Cute.k("#fff0f5") : Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("time") }
         }
         Row {
             y: 274; width: parent.width; spacing: (width - 7 * 50) / 6

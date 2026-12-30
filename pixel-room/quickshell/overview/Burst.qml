@@ -8,9 +8,10 @@ Item {
     property int k: -1                  // frame
     property real spin: 0
     property real size: 1
+    property int pace: 42                // ms a frame (fireworks go slower)
     visible: k >= 0
     function go(px, py, big) { x = Math.round(px); y = Math.round(py); size = big ? 1.9 : 1; spin = Math.random() * 6; k = 0; beat.restart(); }
-    Timer { id: beat; interval: 42; repeat: true; onTriggered: if (++b.k > 7) { b.k = -1; stop(); } }
+    Timer { id: beat; interval: b.pace; repeat: true; onTriggered: if (++b.k > 7) { b.k = -1; stop(); } }
     Repeater {
         model: 8
         PixSprite {

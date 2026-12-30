@@ -96,7 +96,7 @@ PanelWindow {
                 model: [0, 1, 2, 3]
                 Rectangle {
                     required property int modelData
-                    color: Qt.rgba(0.13, 0.06, 0.10, 0.55)
+                    color: Qt.alpha(Cute.k("#210f1a"), 0.55)
                     x: modelData === 3 ? w.view.x + w.view.width : 0
                     y: modelData === 0 ? 0 : modelData === 1 ? w.view.y + w.view.height : w.view.y
                     width: !w.has ? (modelData ? 0 : wrap_.width) : modelData < 2 ? wrap_.width : modelData === 2 ? w.view.x : wrap_.width - x
@@ -167,7 +167,7 @@ PanelWindow {
                 PixSprite { art: "camera2"; c: 4; body: Cute.mauve; accent: "#e8476f"; x: 122; y: 10 - height + (w.beat % 4 === 0 ? -4 : 0) }
                 Item { x: 200; y: -42; width: tip.implicitWidth + 24; height: 30
                     PixBox { anchors.fill: parent; radius: 8; u: 4; color: "#fff6fa" } Rectangle { x: -4; y: 14; width: 4; height: 8; color: "#fff6fa" }
-                    Text { id: tip; anchors.centerIn: parent; text: ({ photo: "drag, or click a window... say cheese!", edit: "take it, then draw on it", ocr: "drag over some text, I'll copy it", qr: "point me at a QR code", video: "drag, click a window, or Space: the whole screen" })[w.mode]; color: "#3a1f2b"; font { family: w.theme.font; pixelSize: 15 } } }
+                    Text { id: tip; anchors.centerIn: parent; text: ({ photo: "drag, or click a window... say cheese!", edit: "take it, then draw on it", ocr: "drag over some text, I'll copy it", qr: "point me at a QR code", video: "drag, click a window, or Space: the whole screen" })[w.mode]; color: Cute.k("#3a1f2b"); font { family: w.theme.font; pixelSize: 15 } } }
                 PixBox { anchors.fill: parent; radius: 16; u: 4; color: Cute.crust; line: Cute.accent }
                 MouseArea { anchors.fill: parent }
                 Row {
@@ -187,12 +187,12 @@ PanelWindow {
                 y: fits ? w.reel.y + (w.reel.height - height) / 2 : Math.max(20, (parent.height - height) / 2)
                 MouseArea { anchors.fill: parent }
                 PixBox { anchors.fill: parent; anchors.topMargin: 44; anchors.bottomMargin: -8; radius: 18; u: 6; color: Qt.alpha(Cute.drop, 0.6) }
-                PixBox { y: 36; width: parent.width; height: parent.height - 36; radius: 18; u: 6; color: "#2b1b24"; line: Cute.accent }
+                PixBox { y: 36; width: parent.width; height: parent.height - 36; radius: 18; u: 6; color: Cute.k("#2b1b24"); line: Cute.accent }
                 Item {                              // the clapper stick, up while you choose
                     x: 6; y: 6; width: parent.width - 12; height: 30
                     transformOrigin: Item.BottomLeft; rotation: -9
                     Rectangle { anchors.fill: parent; color: "#fff6fa" }
-                    Repeater { model: 9; Rectangle { required property int index; x: 8 + index * 52; y: 0; width: 26; height: 30; color: "#2b1b24"; transform: Matrix4x4 { matrix: Qt.matrix4x4(1, 0.6, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) } } }
+                    Repeater { model: 9; Rectangle { required property int index; x: 8 + index * 52; y: 0; width: 26; height: 30; color: Cute.k("#2b1b24"); transform: Matrix4x4 { matrix: Qt.matrix4x4(1, 0.6, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1) } } }
                 }
                 Rectangle { x: 6; y: 36; width: parent.width - 12; height: 6; color: Cute.accent }
                 PixSprite { art: "puppy"; c: 5; body: "#f0d0a0"; accent: "#ff6f9c"; alive: w.setup; x: parent.width - width - 30; y: 40 - height + 4; mood: "happy"; z: 2 }
@@ -226,7 +226,7 @@ PanelWindow {
                 x: w.reel.x + (w.reel.width - width) / 2; y: w.reel.y + (w.reel.height - height) / 2
                 scale: 1 + (tickAnim.running ? 0.15 * (1 - tickAnim.t) : 0)
                 property real t: 0
-                PixBox { anchors.fill: parent; radius: 36; u: 6; color: Qt.alpha("#2b1b24", 0.92); line: "#e8476f" }
+                PixBox { anchors.fill: parent; radius: 36; u: 6; color: Qt.alpha(Cute.k("#2b1b24"), 0.92); line: "#e8476f" }
                 Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -8; text: w.count; color: "#fff6fa"; font { family: w.theme.font; pixelSize: 72 } }
                 Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 14 } text: "rolling..."; color: Cute.butter; font { family: w.theme.font; pixelSize: 13 } }
                 NumberAnimation { id: tickAnim; property real t: 0; target: tickAnim; property: "t"; from: 0; to: 1; duration: 300 }
@@ -252,7 +252,7 @@ PanelWindow {
             Rectangle { x: -8; y: -4; width: photo.pw + 24; height: photo.ph + 46; color: Qt.rgba(0.1, 0, 0.05, 0.4) }
             Rectangle { x: -12; y: -12; width: photo.pw + 24; height: photo.ph + 50; color: "#fff6fa" }
             Item { width: photo.pw; height: photo.ph; clip: true; Image { source: w.shot ? still.source : ""; smooth: true; width: wrap_.width * photo.z1; height: wrap_.height * photo.z1; x: -photo.from.x * photo.z1; y: -photo.from.y * photo.z1 } }
-            Text { visible: photo.pw > 60; x: 0; y: photo.ph + 10; width: photo.pw; horizontalAlignment: Text.AlignHCenter; text: ({ ocr: "reading...", qr: "looking...", edit: "your turn!" })[w.job] ?? "cheese!"; color: "#3a1f2b"; font { family: w.theme.font; pixelSize: 15 } }
+            Text { visible: photo.pw > 60; x: 0; y: photo.ph + 10; width: photo.pw; horizontalAlignment: Text.AlignHCenter; text: ({ ocr: "reading...", qr: "looking...", edit: "your turn!" })[w.job] ?? "cheese!"; color: Cute.k("#3a1f2b"); font { family: w.theme.font; pixelSize: 15 } }
         }
         SequentialAnimation {
             id: fly

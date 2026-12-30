@@ -8,7 +8,7 @@ Pop {
     tool: "timer"
     title: "timer"
     cardWidth: 780; ears: "#c99066"
-    readonly property color ink: "#3a1f2b"
+    readonly property color ink: Cute.k("#3a1f2b")
     readonly property color steel: "#8fd6cf"
     property string typed: ""           // digits for a new time: 130 = 1:30
     property int beat: 0
@@ -57,7 +57,7 @@ Pop {
 
         // pans on the wall
         Rectangle { x: 14; y: 60; width: 132; height: 6; color: Qt.darker("#c99066", 1.6) }
-        Repeater { model: [[28, "#ff8fb1", 34], [72, "#a3e6da", 28], [112, "#fbe5b8", 22]]; Item { required property var modelData; x: modelData[0]; y: 64; Rectangle { width: 4; height: 26; color: Cute.crust } PixBox { x: 2 - parent.modelData[2] / 2; y: 24; width: parent.modelData[2]; height: width; radius: 12; u: 4; color: parent.modelData[1]; line: Qt.darker(color, 1.9) } } }
+        Repeater { model: [[28, Cute.k("#ff8fb1"), 34], [72, "#a3e6da", 28], [112, "#fbe5b8", 22]]; Item { required property var modelData; x: modelData[0]; y: 64; Rectangle { width: 4; height: 26; color: Cute.crust } PixBox { x: 2 - parent.modelData[2] / 2; y: 24; width: parent.modelData[2]; height: width; radius: 12; u: 4; color: parent.modelData[1]; line: Qt.darker(color, 1.9) } } }
 
         // the bear
         Rectangle { x: 22; y: scene.floor - 4; width: 140; height: 8; color: Qt.rgba(0.1, 0, 0.05, 0.4) }
@@ -103,11 +103,11 @@ Pop {
             Rectangle { x: 38; y: 210; width: 240; height: 166; color: Cute.crust }
             Item {
                 x: 42; y: 214; width: 232; height: 158; clip: true
-                Rectangle { anchors.fill: parent; color: n.hot ? (n.beat % 4 ? "#a8452f" : "#b34f33") : n.ready ? "#d98a4a" : "#4a2a30"; Behavior on color { ColorAnimation { duration: 400 } } }
-                Rectangle { width: parent.width; height: 40; color: n.hot ? "#7a2d2a" : "#36202a"; opacity: 0.5 }
-                Repeater { model: 4; Rectangle { required property int index; x: 20 + index * 52; y: 8; width: 36; height: 4; color: n.hot ? (n.beat % 2 === index % 2 ? "#ffcf6f" : "#ff8f4f") : "#6d4254" } }     // heating
-                Repeater { model: 4; Rectangle { required property int index; x: 20 + index * 52; y: 148; width: 36; height: 4; color: n.hot ? (n.beat % 2 === index % 2 ? "#ff8f4f" : "#ffcf6f") : "#6d4254" } }
-                Rectangle { y: 134; width: parent.width; height: 4; color: "#c8b8c4" } Repeater { model: 12; Rectangle { required property int index; x: 8 + index * 20; y: 130; width: 4; height: 12; color: "#9a8a96" } }
+                Rectangle { anchors.fill: parent; color: n.hot ? (n.beat % 4 ? "#a8452f" : "#b34f33") : n.ready ? "#d98a4a" : Cute.k("#4a2a30"); Behavior on color { ColorAnimation { duration: 400 } } }
+                Rectangle { width: parent.width; height: 40; color: n.hot ? "#7a2d2a" : Cute.k("#36202a"); opacity: 0.5 }
+                Repeater { model: 4; Rectangle { required property int index; x: 20 + index * 52; y: 8; width: 36; height: 4; color: n.hot ? (n.beat % 2 === index % 2 ? "#ffcf6f" : "#ff8f4f") : Cute.k("#6d4254") } }     // heating
+                Repeater { model: 4; Rectangle { required property int index; x: 20 + index * 52; y: 148; width: 36; height: 4; color: n.hot ? (n.beat % 2 === index % 2 ? "#ff8f4f" : "#ffcf6f") : Cute.k("#6d4254") } }
+                Rectangle { y: 134; width: parent.width; height: 4; color: Cute.k("#c8b8c4") } Repeater { model: 12; Rectangle { required property int index; x: 8 + index * 20; y: 130; width: 4; height: 12; color: Cute.k("#9a8a96") } }
 
                 Item {                  // timer: a cake that rises and turns golden
                     id: cake
@@ -120,7 +120,7 @@ Pop {
                     Repeater { model: 4; Rectangle { required property int index; visible: cake.p > 0.2 + index * 0.18; x: 20 + index * 24; y: -14 - cake.tall + index % 2 * 8; width: 8; height: 4; color: Qt.darker(cake.dough, 1.25) } }
                     PixBox { x: -4; y: -24; width: 128; height: 24; radius: 6; u: 4; color: Cute.mauve; line: Qt.darker(Cute.mauve, 1.9) }
                     Item { visible: n.ready; y: -26 - cake.tall
-                        PixBox { x: 8; y: 0; width: 104; height: 16; radius: 8; u: 4; color: "#ffc8e6" } Repeater { model: 5; Rectangle { required property int index; x: 16 + index * 20; y: 12; width: 8; height: 4 + index % 2 * 8; color: "#ffc8e6" } }
+                        PixBox { x: 8; y: 0; width: 104; height: 16; radius: 8; u: 4; color: Cute.k("#ffc8e6") } Repeater { model: 5; Rectangle { required property int index; x: 16 + index * 20; y: 12; width: 8; height: 4 + index % 2 * 8; color: Cute.k("#ffc8e6") } }
                         PixSprite { art: "heart"; c: 3; body: "#e8476f"; x: 48; y: -18 } }
                 }
                 Grid {                  // pomodoro: one tomato for each round
@@ -131,7 +131,7 @@ Pop {
                 Item {                  // stopwatch: a cookie race, one round a minute
                     visible: n.watch; anchors.centerIn: parent; width: 1; height: 1
                     PixBox { x: -72; y: -78; width: 144; height: 144; radius: 60; u: 4; color: "#fff6fa"; line: Cute.crust }
-                    Repeater { model: 12; Rectangle { required property int index; readonly property real a: index / 12 * 2 * Math.PI; x: Math.round(Math.sin(a) * 56 / 4) * 4 - 2; y: Math.round(-Math.cos(a) * 56 / 4) * 4 - 8; width: index % 3 ? 4 : 8; height: width; color: n.part * 12 >= index && Kitchen.watch ? Cute.accent : "#d9c3ce" } }
+                    Repeater { model: 12; Rectangle { required property int index; readonly property real a: index / 12 * 2 * Math.PI; x: Math.round(Math.sin(a) * 56 / 4) * 4 - 2; y: Math.round(-Math.cos(a) * 56 / 4) * 4 - 8; width: index % 3 ? 4 : 8; height: width; color: n.part * 12 >= index && Kitchen.watch ? Cute.accent : Cute.k("#d9c3ce") } }
                     Repeater { model: 9; Rectangle { required property int index; readonly property real a: n.part * 2 * Math.PI; readonly property int r: index * 5; x: Math.round(Math.sin(a) * r / 4) * 4 - 2; y: Math.round(-Math.cos(a) * r / 4) * 4 - 8; width: 4; height: 4; color: Cute.crust } }
                     Rectangle { x: -4; y: -10; width: 8; height: 8; color: Cute.accent }
                 }
@@ -153,7 +153,7 @@ Pop {
                     model: [1, 3, 5, 10, 15, 25, 45, 60]
                     Item { id: pre; required property int modelData; readonly property bool on: Kitchen.full === modelData * 60000; width: 88; height: 48
                         transform: Hop { press: rm.pressed; high: 4 }
-                        PixBox { anchors.fill: parent; radius: 8; u: 4; color: pre.on ? Cute.butter : rm.containsMouse ? "#ffe3ee" : "#f3e2ea" }
+                        PixBox { anchors.fill: parent; radius: 8; u: 4; color: pre.on ? Cute.butter : rm.containsMouse ? Cute.k("#ffe3ee") : Cute.k("#f3e2ea") }
                         Text { anchors.centerIn: parent; text: pre.modelData + " min"; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
                         MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { n.typed = ""; Kitchen.set(pre.modelData * 60000); n.go(); } } }
                 }
@@ -176,7 +176,7 @@ Pop {
                         Text { y: 2; text: row.modelData + (index < 3 ? " (min)" : ""); color: Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 12 } }
                         Rectangle { visible: row.index === Kitchen.phase; x: -8; y: 22; width: 4; height: 24; color: Cute.accent }
                         Text { y: 20; text: Kitchen.plan[row.index]; color: n.ink; font { family: n.theme.font; pixelSize: 25 } }
-                        Repeater { model: [-1, 1]; PixBox { required property int modelData; x: modelData < 0 ? 106 : 148; y: 18; width: 36; height: 30; radius: 8; u: 4; color: pm2.containsMouse ? Cute.butter : "#f3e2ea"; Text { anchors.centerIn: parent; text: parent.modelData < 0 ? "−" : "+"; color: n.ink; font { family: n.theme.font; pixelSize: 19 } }
+                        Repeater { model: [-1, 1]; PixBox { required property int modelData; x: modelData < 0 ? 106 : 148; y: 18; width: 36; height: 30; radius: 8; u: 4; color: pm2.containsMouse ? Cute.butter : Cute.k("#f3e2ea"); Text { anchors.centerIn: parent; text: parent.modelData < 0 ? "−" : "+"; color: n.ink; font { family: n.theme.font; pixelSize: 19 } }
                             MouseArea { id: pm2; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Kitchen.setPlan(row.index, parent.modelData * (row.index === 0 ? 5 : 1)); Cute.sfx("tick"); } } } } }
                 }
             }
@@ -197,14 +197,14 @@ Pop {
 
     back: [
         Canvas {                        // bakery wall, warm wooden floor
-            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint()      // repaint on light/dark switch
+            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint(); readonly property color tinted: Cute.base; onTintedChanged: requestPaint()      // repaint on light/dark switch
             anchors.fill: parent; renderStrategy: Canvas.Immediate
             onPaint: {
-                let g = getContext("2d"), W = width, H = height, D = 53 + 372, wall = Cute.isLight ? Cute.candy("#ff7fa0", 0.36) : Qt.tint("#c98a5a", Qt.alpha(Cute.shade, 0.6)), wood = Cute.isLight ? Cute.floorLight : Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.62)); g.clearRect(0, 0, W, H);      // light: strawberry brick, apricot floor (was beige)
+                let g = getContext("2d"), W = width, H = height, D = 53 + 372, wall = Cute.isLight ? Cute.milk : Qt.tint(Cute.room && !Cute.isLight ? Cute.oak : "#c98a5a", Qt.alpha(Cute.shade, 0.6)), wood = Cute.isLight ? Cute.floorLight : Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.62)); g.clearRect(0, 0, W, H);      // light: strawberry brick, apricot floor (was beige)
                 g.fillStyle = String(wall); g.fillRect(0, 0, W, D);
                 g.fillStyle = String(Qt.lighter(wall, 1.12)); for (let y = 0, r = 0; y < D; y += 24, r++) { g.fillRect(0, y, W, 3); for (let x = r % 2 * 32; x < W; x += 64) g.fillRect(x, y, 3, 24); }
                 g.fillStyle = String(wood); g.fillRect(0, D, W, H - D); g.fillStyle = String(Qt.lighter(wood, 1.2)); g.fillRect(0, D, W, 4);
-                g.fillStyle = String(Qt.darker(wood, 1.16)); for (let y = D + 28, r = 0; y < H; y += 28, r++) { g.fillRect(0, y, W, 3); for (let x = 60 + r % 2 * 90; x < W; x += 180) g.fillRect(x, y - 28, 3, 28); }
+                g.fillStyle = String(Cute.isLight ? Cute.milkLine : Qt.darker(wood, 1.16)); for (let y = D + 28, r = 0; y < H; y += 28, r++) { g.fillRect(0, y, W, 3); for (let x = 60 + r % 2 * 90; x < W; x += 180) g.fillRect(x, y - 28, 3, 28); }
                 for (let j = 0; j < 6; j++) { let k = Math.round(6 - Math.sqrt(36 - (5.5 - j) * (5.5 - j))) * 4; for (let y of [j * 4, H - 4 - j * 4]) { g.clearRect(0, y, k, 4); g.clearRect(W - k, y, k, 4); } }
             }
         }

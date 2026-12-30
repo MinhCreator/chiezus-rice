@@ -33,15 +33,32 @@ function mix(a, b, t) {
     }
     return out;
 }
+// A room with its own colours (cute-colors room, e.g. the blue one): the pinks and plums written into my pixel art follow it.
+// First the exact palette colour, then a blue of the same lightness (the same sums as tone() in cute-colors).
+var WAS = { "#482a37": "base", "#3f2531": "mantle", "#36202a": "crust", "#5c3647": "surface0", "#6d4254": "surface1", "#7f4f62": "surface2", "#bd7f93": "overlay0",
+            "#f2c6d3": "subtext0", "#f8d8e2": "subtext1", "#fff2f6": "text", "#ff8fb1": "red", "#ffc8e6": "pink" };
+function tone(hex, c) {
+    var v = String(hex).toLowerCase();
+    if (WAS[v] && c && c[WAS[v]] && !(c.light && WAS[v] !== "red" && WAS[v] !== "pink")) return String(c[WAS[v]]);
+    var r = parseInt(v.slice(1, 3), 16) / 255, g = parseInt(v.slice(3, 5), 16) / 255, b = parseInt(v.slice(5, 7), 16) / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0, h = hue(v);
+    if (s < 0.06) return hex;
+    if (h >= 285 && h < 358 && s >= 0.5 && l >= 0.4 && l <= 0.845 && (l <= 0.76 || s >= 0.72)) return hex;      // a bright candy pink is an accent: it stays
+    if (h >= 285 && h < 358) return hsl(216 + 6 * (1 - l), l < 0.4 ? Math.min(1, s * 1.2 + 0.08) : s * 0.95, l);
+    if (h >= 255 && h < 285 && s < 0.5) return hsl(230, s, l);
+    return hex;
+}
 function shell(j) {
     if (!j || !j.base) return j;
     var o = {};
-    for (var k in j) o[k] = j[k];
+    for (var k in j) if (k !== "home") o[k] = j[k];
+    o.room = !!j.home;                                         // wearing a room's colours
     o.paper = j.text; o.shade = j.crust; o.light = false;      // paper: text boxes and bubbles; shade: plain backgrounds
     o.drop = j.crust; o.dim = j.crust;                         // drop: hard shadow under cards · dim: the veil behind a pop-up
     if (!light(j.base)) return o;
-    o.paper = "#fffafc"; o.shade = "#fff4f8";
-    o.drop = "#efb2cd"; o.dim = "#4a1638";                 // light: a rose shadow (white shadows vanish) and a plum veil (a white one washes everything out)               // near-white: tints toward it stay clean pastel (pink shade + teal = mud)
+    var K = function (x) { return o.room ? tone(x, null) : x; };
+    o.paper = K("#fffafc"); o.shade = K("#fff4f8");
+    o.drop = K("#efb2cd"); o.dim = K("#4a1638");                 // light: a rose shadow (white shadows vanish) and a plum veil (a white one washes everything out)               // near-white: tints toward it stay clean pastel (pink shade + teal = mud)
     // the apps' light accents are deep inks for text; my pixel art uses the palette's pastel fills (modes/light/colors.json "pastel")
     if (j.pastel) for (var p in j.pastel) if (p in o) o[p] = j.pastel[p];
     delete o.pastel;

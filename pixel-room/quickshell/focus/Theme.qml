@@ -20,6 +20,8 @@ Singleton {
         red: "#ff8fb1", pink: "#ffc8e6", mauve: "#dcbdff", peach: "#ffc39f", yellow: "#fbe5b8", teal: "#a3e6da", maroon: "#ff8a99"
     })
 
+    readonly property bool room: c.room === true            // the wallpaper's room has its own colours (cute-colors room)
+    function k(hex) { return t.c.room ? Candy.tone(hex, t.c) : hex; }      // a pink written by hand, in the room's colours
     readonly property color base: c.base
     readonly property color crust: c.crust
     readonly property color surface0: c.surface0

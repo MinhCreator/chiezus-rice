@@ -994,15 +994,15 @@ FocusScope {
         Rectangle {
             anchors.fill: parent
             color: Cute.isLight ? (({ day: Qt.tint("#ffffff", Qt.alpha("#7fc4ff", 0.42)), golden: Qt.tint("#ffffff", Qt.alpha("#f0b93a", 0.3)),
-                      sunset: Qt.tint("#ffffff", Qt.alpha("#ff8fb1", 0.4)), night: Qt.tint("#ffffff", Qt.alpha("#7f76d8", 0.5)) })[bw.skyPhase] || Qt.tint("#ffffff", Qt.alpha(Cute.mauve, 0.25)))     // light mode: clean pastel skies
+                      sunset: Qt.tint("#ffffff", Qt.alpha(Cute.k("#ff8fb1"), 0.4)), night: Qt.tint("#ffffff", Qt.alpha("#7f76d8", 0.5)) })[bw.skyPhase] || Qt.tint("#ffffff", Qt.alpha(Cute.mauve, 0.25)))     // light mode: clean pastel skies
                  : ({ day: Qt.tint(Cute.base, Qt.alpha("#a6d8ff", 0.34)), golden: Qt.tint(Cute.base, Qt.alpha("#fbe5b8", 0.16)),
-                      sunset: Qt.tint(Cute.base, Qt.alpha("#ff8fb1", 0.20)), night: Qt.darker(Cute.base, 1.35) })[bw.skyPhase] || Qt.tint(Cute.base, Qt.alpha(Cute.mauve, 0.10))
+                      sunset: Qt.tint(Cute.base, Qt.alpha(Cute.k("#ff8fb1"), 0.20)), night: Qt.darker(Cute.base, 1.35) })[bw.skyPhase] || Qt.tint(Cute.base, Qt.alpha(Cute.mauve, 0.10))
             Behavior on color { ColorAnimation { duration: 1500 } }
         }
         Rectangle {                                    // a glow at the horizon around sunset
             visible: bw.skyPhase === "sunset" || bw.skyPhase === "golden"
             y: parent.height - 50; width: parent.width; height: 30
-            gradient: Gradient { GradientStop { position: 0; color: "transparent" } GradientStop { position: 1; color: Qt.alpha(bw.skyPhase === "sunset" ? "#ff8fb1" : "#ffc39f", 0.22) } }
+            gradient: Gradient { GradientStop { position: 0; color: "transparent" } GradientStop { position: 1; color: Qt.alpha(bw.skyPhase === "sunset" ? Cute.k("#ff8fb1") : "#ffc39f", 0.22) } }
         }
         Repeater {                                     // night: twinkling pixel stars
             model: bw.skyPhase === "night" ? 18 : 0
@@ -1024,7 +1024,7 @@ FocusScope {
             onPaint: {
                 let g2 = getContext("2d"); g2.clearRect(0, 0, width, height);
                 let rows = [[8, 20], [4, 24], [0, 28], [0, 28], [0, 28], [4, 24], [8, 20]];
-                g2.fillStyle = phase === "night" ? "#fff1f6" : phase === "day" ? "#fbe5b8" : phase === "golden" ? "#ffc39f" : "#ff8fb1";
+                g2.fillStyle = phase === "night" ? Cute.k("#fff1f6") : phase === "day" ? "#fbe5b8" : phase === "golden" ? "#ffc39f" : Cute.k("#ff8fb1");
                 for (let i = 0; i < rows.length; i++) g2.fillRect(rows[i][0], i * 4, rows[i][1] - rows[i][0], 4);
                 if (phase === "night") { g2.fillStyle = String(Qt.darker(Cute.base, 1.35)); g2.fillRect(14, 0, 14, 4); g2.fillRect(18, 4, 10, 20); g2.fillRect(14, 24, 14, 4); }
             }
@@ -1059,7 +1059,7 @@ FocusScope {
             x: bw.tiny ? 4 : 20; y: surface.height - 96; width: bw.tiny ? 96 : 128; height: 96
             Canvas {
                 anchors.fill: parent
-                property color soil: (Cute.isLight ? Qt.tint("#fdebf3", Qt.alpha(Cute.pink, 0.42)) : Qt.tint(Cute.mantle, Qt.alpha(Cute.peach, 0.18)))
+                property color soil: (Cute.isLight ? Qt.tint(Cute.k("#fdebf3"), Qt.alpha(Cute.pink, 0.42)) : Qt.tint(Cute.mantle, Qt.alpha(Cute.peach, 0.18)))
                 onSoilChanged: requestPaint()
                 onPaint: {
                     let g2 = getContext("2d"); g2.clearRect(0, 0, width, height);
@@ -1153,7 +1153,7 @@ FocusScope {
                     visible: !(modelData.extra && bw.compact)
                     width: bw.tiny ? 38 : 44; height: width; y: (44 - height) / 2
                     opacity: modelData.on ? 1 : 0.4
-                    PixBox { anchors.fill: parent; radius: 8; color: ma.containsMouse && modelData.on ? Cute.peach : Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.35)); line: Qt.darker(Cute.crust, 1.2) }
+                    PixBox { anchors.fill: parent; radius: 8; color: ma.containsMouse && modelData.on ? Cute.peach : Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.35)); line: Qt.darker(Cute.crust, 1.2) }
                     Text { anchors.centerIn: parent; text: bw.g(modelData.g); color: Cute.crust; font { family: Cute.icons; pixelSize: 22 } }
                     MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; enabled: modelData.on; cursorShape: Qt.PointingHandCursor; onClicked: { modelData.act(); bw.grabKeys(); } }
                 }
@@ -1191,7 +1191,7 @@ FocusScope {
         id: pathBox
         property bool editing: false
         y: surface.height; width: parent.width; height: 52
-        Rectangle { anchors.fill: parent; color: Cute.isLight ? Qt.tint("#fdebf3", Qt.alpha(Cute.pink, 0.3)) : Qt.tint(Cute.mantle, Qt.alpha(Cute.peach, 0.12)) }
+        Rectangle { anchors.fill: parent; color: Cute.isLight ? Qt.tint(Cute.k("#fdebf3"), Qt.alpha(Cute.pink, 0.3)) : Qt.tint(Cute.mantle, Qt.alpha(Cute.peach, 0.12)) }
         Flickable {
             visible: !pathBox.editing
             anchors { fill: parent; leftMargin: 16; rightMargin: 16 + (chips.visible ? chips.width + 10 : 0) }
@@ -1224,7 +1224,7 @@ FocusScope {
                             readonly property bool last: index === crumbs.parts.length - 1
                             Rectangle { x: parent.width / 2 - 3; y: 28; width: 6; height: 12; color: Qt.darker(Cute.peach, 1.8) }
                             PixBox { width: parent.width; height: 30; radius: 6
-                                color: cdz.containsDrag ? Cute.mint : parent.last ? (modelData.search ? Cute.pink : Cute.peach) : cm.containsMouse ? Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.15)) : Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.45))
+                                color: cdz.containsDrag ? Cute.mint : parent.last ? (modelData.search ? Cute.pink : Cute.peach) : cm.containsMouse ? Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.15)) : Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.45))
                                 line: Qt.darker(Cute.crust, 1.2) }
                             Rectangle { x: 6; y: 6; width: 3; height: 3; color: Qt.alpha(Cute.shade, 0.5) }
                             Rectangle { x: parent.width - 9; y: 6; width: 3; height: 3; color: Qt.alpha(Cute.shade, 0.5) }
@@ -1289,14 +1289,14 @@ FocusScope {
 
         Canvas {
             anchors.fill: parent
-            property color soil: Cute.isLight ? "#fdebf3" : Cute.mantle       // light: a crisp blush floor
+            property color soil: Cute.isLight ? Cute.k("#fdebf3") : Cute.mantle       // light: a crisp blush floor
             onSoilChanged: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
             onPaint: {
                 let g2 = getContext("2d"); g2.fillStyle = String(soil); g2.fillRect(0, 0, width, height);
                 let seed = 7, rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-                let peb = Cute.isLight ? ["#fffafc", Qt.tint(soil, Qt.alpha(Cute.pink, 0.4)), Qt.tint(soil, Qt.alpha(Cute.peach, 0.3))] : [Qt.lighter(soil, 1.18), Qt.darker(soil, 1.15), Qt.tint(soil, Qt.alpha(Cute.peach, 0.2))];   // light: no darkening, it greys pastels
+                let peb = Cute.isLight ? [Cute.k("#fffafc"), Qt.tint(soil, Qt.alpha(Cute.pink, 0.4)), Qt.tint(soil, Qt.alpha(Cute.peach, 0.3))] : [Qt.lighter(soil, 1.18), Qt.darker(soil, 1.15), Qt.tint(soil, Qt.alpha(Cute.peach, 0.2))];   // light: no darkening, it greys pastels
                 for (let k = 0; k < width * height / 2600; k++) {
                     g2.fillStyle = String(peb[k % 3]); let x = Math.floor(rnd() * width / 4) * 4, y = Math.floor(rnd() * height / 4) * 4;
                     g2.fillRect(x, y, rnd() < 0.5 ? 4 : 8, 4);
@@ -1485,7 +1485,7 @@ FocusScope {
     Item {
         visible: bw.picking
         y: parent.height - 68; width: parent.width; height: 68
-        Rectangle { anchors.fill: parent; color: Cute.isLight ? Qt.tint("#fdebf3", Qt.alpha(Cute.pink, 0.3)) : Qt.tint(Cute.mantle, Qt.alpha(Cute.peach, 0.12)) }
+        Rectangle { anchors.fill: parent; color: Cute.isLight ? Qt.tint(Cute.k("#fdebf3"), Qt.alpha(Cute.pink, 0.3)) : Qt.tint(Cute.mantle, Qt.alpha(Cute.peach, 0.12)) }
         Rectangle { width: parent.width; height: 4; color: Qt.darker(Cute.peach, 1.9) }
         Row {
             id: pickLeft

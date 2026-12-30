@@ -36,7 +36,7 @@ with open(tmp, "w") as f:
 os.replace(tmp, SETTINGS)
 os.makedirs(H + "/.config/cute", exist_ok=True)
 with open(H + "/.config/cute/colors.json", "w") as f:  # my own shell reads this (+ its pastel fills in light mode)
-    json.dump(dict(theme["colors"], **({"pastel": preset["pastel"]} if preset.get("pastel") else {})), f, indent=2)
+    json.dump(dict(theme["colors"], **{k: preset[k] for k in ("pastel", "home") if preset.get(k)}), f, indent=2)
 subprocess.run([H + "/.local/bin/cute-apptheme"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)   # kitty, gtk, qt, zen... from the new colours
 
 for name, live in FILES.items():

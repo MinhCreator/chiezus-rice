@@ -9,7 +9,7 @@ import "pixelui" // PIXEL
 Pop {
     id: m
     title: "how was today?"
-    cardWidth: 700; ears: pick ? colour(pick) : "#ffc8e6"
+    cardWidth: 700; ears: pick ? colour(pick) : Cute.k("#ffc8e6")
     art: pick ? artOf(pick) : "moodunsure"; artBody: pick ? colour(pick) : "#ffc8e6"
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/cute-mood"
     readonly property var feelings: [
@@ -46,7 +46,7 @@ Pop {
         id: lister
         stdout: StdioCollector { onStreamFinished: { try { let j = JSON.parse(text); if (j.month === m.ym) m.entries = j.entries || []; } catch (e) { m.entries = []; } } }
     }
-    function colour(n) { let x = feelings.find(y => y.n === n); return x ? x.c : "#d9c2cf"; }
+    function colour(n) { let x = feelings.find(y => y.n === n); return x ? x.c : Cute.k("#d9c2cf"); }
     function artOf(n) { return "mood" + String(n).toLowerCase().replace("not sure", "unsure"); }
     readonly property var byDay: { let o = {}; for (let e of entries) (o[e.d] = o[e.d] || []).push(e); return o; }
     readonly property var counts: { let o = {}; for (let e of entries) o[e.f] = (o[e.f] || 0) + 1; return feelings.filter(x => o[x.n]).map(x => ({ n: x.n, c: x.c, k: o[x.n] })).sort((p, q) => q.k - p.k); }
@@ -162,11 +162,11 @@ Pop {
                         opacity: m.pick && !f.on && !fm.containsMouse ? 0.6 : 1
                         Behavior on opacity { NumberAnimation { duration: 160 } }
                         transform: Translate { y: f.on ? -6 : 0; Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutBack } } }
-                        PxRect { x: 0; y: 5; width: parent.width; height: parent.height; radius: 14; color: Qt.rgba(0.08, 0.03, 0.07, f.on ? 0.5 : 0.3) }
+                        PxRect { x: 0; y: 5; width: parent.width; height: parent.height; radius: 14; color: Cute.isLight ? (f.on ? Cute.k("#d9688f") : Cute.milkLine) : Qt.alpha(Cute.k("#140812"), f.on ? 0.5 : 0.3) }
                         PxRect {
                             anchors.fill: parent; radius: 14
-                            color: f.on ? f.modelData.c : Qt.tint(m.theme.cCard, Qt.alpha(f.modelData.c, fm.containsMouse ? 0.5 : 0.32))
-                            border.width: 3; border.color: f.on ? "#3a1f2b" : f.modelData.c
+                            color: f.on ? f.modelData.c : Cute.isLight ? Cute.candy(f.modelData.c, fm.containsMouse ? 0.55 : 0.34) : Qt.tint(m.theme.cCard, Qt.alpha(f.modelData.c, (fm.containsMouse ? 0.5 : 0.32) * (Cute.room ? 0.4 : 1)))
+                            border.width: 3; border.color: f.on ? Cute.k("#3a1f2b") : f.modelData.c
                             Behavior on color { ColorAnimation { duration: 140 } }
                             Rectangle { x: 6; y: 4; width: parent.width - 12; height: 3; color: "#ffffff"; opacity: f.on ? 0.5 : 0.18 }      // a little shine on top
                         }
@@ -201,18 +201,18 @@ Pop {
                         }
                         MoodBurst { id: hearts; anchors.horizontalCenter: parent.horizontalCenter; y: 6; tint: Qt.darker(f.modelData.c, 1.15) }
                         Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 } text: f.modelData.n.toLowerCase()
-                            color: f.on ? "#3a1f2b" : m.theme.cText; font { family: m.theme.font; pixelSize: 13 } }
+                            color: f.on ? Cute.k("#3a1f2b") : m.theme.cText; font { family: m.theme.font; pixelSize: 13 } }
                         MouseArea { id: fm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { m.pick = f.modelData.n; what.forceActiveFocus(); Cute.sfx("tick", 0.7); } }
                     }
                 }
             }
             PxRect {                                    // what happened (optional)
                 width: parent.width; height: 92; radius: 12
-                color: "#fff3e2"; border.width: 3; border.color: "#3a1f2b"
+                color: Cute.isLight ? "#fff6fa" : "#fff3e2"; border.width: 3; border.color: Cute.isLight ? Cute.rim : Cute.k("#3a1f2b")
                 FontMetrics { id: lines; font: what.font }
                 Repeater {                              // notebook lines
                     model: 3
-                    Rectangle { required property int index; x: 12; width: parent.width - 24; height: 2; color: Qt.alpha("#ff8fb1", 0.28)
+                    Rectangle { required property int index; x: 12; width: parent.width - 24; height: 2; color: Qt.alpha(Cute.k("#ff8fb1"), 0.28)
                         y: 12 + lines.lineSpacing * (index + 1) + 1 }
                 }
                 Flickable {
@@ -221,7 +221,7 @@ Pop {
                     TextEdit {
                         id: what
                         width: parent.width; wrapMode: TextEdit.Wrap
-                        color: "#3a1f2b"; selectionColor: "#ff8fb1"
+                        color: Cute.k("#3a1f2b"); selectionColor: Cute.k("#ff8fb1")
                         font { family: m.theme.font; pixelSize: 15 }
                         Keys.onPressed: e => {
                             if (e.key === Qt.Key_Escape) { m.close(); e.accepted = true; }
@@ -230,7 +230,7 @@ Pop {
                             else if (e.key >= Qt.Key_1 && e.key <= Qt.Key_7 && !what.text) { m.pick = m.feelings[e.key - Qt.Key_1].n; e.accepted = true; }
                         }
                     }
-                    Text { visible: !what.text; text: m.pick ? m.asks[m.pick] : "what happened?"; color: Qt.alpha("#3a1f2b", 0.45); font: what.font }
+                    Text { visible: !what.text; text: m.pick ? m.asks[m.pick] : "what happened?"; color: Qt.alpha(Cute.k("#3a1f2b"), 0.45); font: what.font }
                 }
             }
             Item {
@@ -241,20 +241,20 @@ Pop {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     spacing: 8
                     Repeater {
-                        model: [{ t: "not today", c: "#d9c2cf", a: () => { m.run(["done"]); m.close(); } },
+                        model: [{ t: "not today", c: Cute.isLight ? Cute.k("#fff0f5") : Cute.k("#d9c2cf"), a: () => { m.run(["done"]); m.close(); } },
                                 { t: "later", c: "#8fdccd", a: () => { m.run(["snooze", "60"]); m.close(); } },
                                 { t: "write more", c: "#c9a0ff", a: () => m.save(true) },
-                                { t: "save", c: "#ff8fb1", a: () => m.save(false) }]
+                                { t: "save", c: Cute.k("#ff8fb1"), a: () => m.save(false) }]
                         PxRect {
                             id: b
                             required property var modelData
                             readonly property bool needsPick: modelData.t === "save" || modelData.t === "write more"
                             width: bt.width + 28; height: 36; radius: 12
                             color: bm.containsMouse ? Qt.lighter(modelData.c, 1.08) : modelData.c
-                            border.width: 2; border.color: "#3a1f2b"
+                            border.width: 2; border.color: Cute.k("#3a1f2b")
                             transform: Translate { y: bm.pressed ? 2 : bm.containsMouse ? -2 : 0; Behavior on y { NumberAnimation { duration: 90 } } }
                             opacity: needsPick && !m.pick ? 0.4 : 1
-                            Text { id: bt; anchors.centerIn: parent; text: b.modelData.t; color: "#3a1f2b"; font { family: m.theme.font; pixelSize: 14; styleName: "Medium" } }
+                            Text { id: bt; anchors.centerIn: parent; text: b.modelData.t; color: Cute.k("#3a1f2b"); font { family: m.theme.font; pixelSize: 14; styleName: "Medium" } }
                             MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.modelData.a() }
                         }
                     }
@@ -285,7 +285,7 @@ Pop {
                                 visible: wd.got.length > 0
                                 anchors.horizontalCenter: parent.horizontalCenter; y: Math.round((parent.height - 4 - height) / 2)
                                 art: wd.got.length ? m.artOf(wd.got[wd.got.length - 1].f) : "moodunsure"; c: 2
-                                body: wd.got.length ? m.colour(wd.got[wd.got.length - 1].f) : "#ffc8e6"
+                                body: wd.got.length ? m.colour(wd.got[wd.got.length - 1].f) : Cute.k("#ffc8e6")
                                 scale: 0
                                 SequentialAnimation {
                                     id: wpop
@@ -347,12 +347,12 @@ Pop {
                         readonly property bool now: day.iso === monthTab.today
                         PxRect {                        // a little tile: solid, with a darker lip, so the wallpaper hearts stay behind it
                             anchors.fill: parent; radius: 10
-                            color: Qt.tint(m.theme.cCard, Qt.alpha("#1a0c16", 0.35))
+                            color: Cute.isLight ? Cute.milkLine : Qt.tint(m.theme.cCard, Qt.alpha(Cute.k("#1a0c16"), 0.35))
                         }
                         PxRect {
                             width: parent.width; height: parent.height - 4; radius: 10
                             opacity: day.iso > monthTab.today ? 0.5 : 1
-                            color: day.now && !day.list.length ? Qt.tint(m.theme.cCard, Qt.alpha(m.theme.cAccent, 0.45)) : Qt.tint(m.theme.cCard, Qt.alpha("#ffffff", 0.1))
+                            color: day.now && !day.list.length ? Qt.tint(m.theme.cCard, Qt.alpha(m.theme.cAccent, 0.45)) : Cute.isLight ? Cute.k("#ffeaf1") : Qt.tint(m.theme.cCard, Qt.alpha("#ffffff", 0.1))
                         }
                         Row {                           // the feelings of that day, side by side
                             x: 0; y: 0; width: parent.width; height: parent.height - 4
@@ -376,7 +376,7 @@ Pop {
                                 onRunningChanged: if (!running) ring.scale = 1
                             }
                         }
-                        Text { x: 6; y: 3; text: day.n; color: day.list.length ? "#3a1f2b" : day.now ? m.theme.cText : Qt.alpha(m.theme.cText, 0.6); font { family: m.theme.font; pixelSize: 12; bold: day.now } }
+                        Text { x: 6; y: 3; text: day.n; color: day.list.length ? Cute.k("#3a1f2b") : day.now ? m.theme.cText : Qt.alpha(m.theme.cText, 0.6); font { family: m.theme.font; pixelSize: 12; bold: day.now } }
                         MouseArea { anchors.fill: parent; hoverEnabled: true; cursorShape: day.list.length ? Qt.PointingHandCursor : Qt.ArrowCursor
                             onEntered: m.at = day.iso; onClicked: m.openDay(day.iso) }
                     }
@@ -504,7 +504,7 @@ Pop {
                     Component.onCompleted: arrive.start()
                     Connections { target: m; function onBeatChanged() { if (m.tab === 2) arrive.restart(); } }
                     readonly property color hue: m.colour(card.modelData.f)
-                    PxRect { anchors.fill: parent; radius: 12; color: Qt.tint(m.theme.cCard, Qt.alpha("#1a0c16", 0.4)) }        // the lip
+                    PxRect { anchors.fill: parent; radius: 12; color: Cute.isLight ? Cute.milkLine : Qt.tint(m.theme.cCard, Qt.alpha(Cute.k("#1a0c16"), 0.4)) }        // the lip
                     PxRect { width: parent.width; height: parent.height - 4; radius: 12
                         color: card.on ? Qt.tint(Qt.lighter(m.theme.cCard, 1.18), Qt.alpha(m.theme.cAccent, 0.2)) : Qt.lighter(m.theme.cCard, cm.containsMouse ? 1.26 : 1.16)      // one clean shade: the stamp carries the colour
                         border.width: card.on ? 3 : 0; border.color: m.theme.cAccent
@@ -549,7 +549,7 @@ Pop {
     back: [
         Canvas {                    // a cozy bedroom: heart wallpaper that takes the colour of the picked feeling, a wooden floor and a rug
             id: room
-            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint()      // repaint on light/dark switch
+            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint(); readonly property color tinted: Cute.base; onTintedChanged: requestPaint()      // repaint on light/dark switch
             readonly property string mood: m.pick; onMoodChanged: requestPaint()
             readonly property bool up: m.open; onUpChanged: Qt.callLater(requestPaint)
             readonly property int tabNow: m.tab; onTabNowChanged: requestPaint()
@@ -560,26 +560,26 @@ Pop {
             Timer { id: settle; interval: 450; onTriggered: room.requestPaint() }                 // once the pop-in has landed
             onPaint: {
                 let g = getContext("2d"), W = width, H = height; g.clearRect(0, 0, W, H);
-                let hue = m.pick ? m.colour(m.pick) : "#c98bb5";
-                let wall = Cute.isLight ? Cute.candy(hue, 0.3) : Qt.tint(hue, Qt.alpha(Cute.shade, 0.66));
-                let wood = Cute.isLight ? Cute.floorLight : Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.64));
+                let hue = m.pick ? m.colour(m.pick) : Cute.k("#c98bb5");
+                let wall = Cute.isLight ? Cute.milk : Qt.tint(Cute.room && (!m.pick || Qt.color(hue).hslHue > 0.04 && Qt.color(hue).hslHue < 0.25) ? Cute.oak : hue, Qt.alpha(Cute.shade, 0.66));      // butter or peach over navy goes grey, so indigo there
+                let wood = Cute.isLight ? Cute.floorLight : Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.64));
                 let D = m.tab === 0 ? Math.round((weekRow.mapToItem(room, 0, 0).y - 10) / 4) * 4 : H + 1;     // the floor, under this week's strip
                 g.fillStyle = String(wall); g.fillRect(0, 0, W, Math.min(D, H));
                 // wallpaper: little pixel hearts and four-point stars, staggered
-                g.fillStyle = String(Qt.lighter(wall, Cute.isLight ? 1.06 : 1.16));
+                g.fillStyle = String(Cute.isLight ? Qt.tint(Cute.milkLit, Qt.alpha(hue, m.pick ? 0.3 : 0)) : Qt.lighter(wall, 1.16));
                 for (let y = 8, r = 0; y < D - 20; y += 44, r++) for (let x = (r % 2) * 44 + 10; x < W - 10; x += 88) {
                     if ((x / 44 + r) % 3 === 0) { g.fillRect(x + 4, y, 4, 12); g.fillRect(x, y + 4, 12, 4); }       // star
                     else { g.fillRect(x, y, 4, 4); g.fillRect(x + 8, y, 4, 4); g.fillRect(x - 2, y + 2, 16, 4); g.fillRect(x, y + 6, 12, 4); g.fillRect(x + 4, y + 10, 4, 2); }      // heart
                 }
                 if (D < H) {
-                    g.fillStyle = String(Qt.darker(wall, 1.35)); g.fillRect(0, D - 6, W, 6);                 // skirting board
+                    g.fillStyle = String(Cute.isLight ? Cute.milkLine : Qt.darker(wall, 1.35)); g.fillRect(0, D - 6, W, 6);                 // skirting board
                     g.fillStyle = String(wood); g.fillRect(0, D, W, H - D);
                     g.fillStyle = String(Qt.lighter(wood, 1.18)); g.fillRect(0, D, W, 4);
-                    g.fillStyle = String(Qt.darker(wood, 1.14)); for (let y = D + 22, r = 0; y < H; y += 22, r++) { g.fillRect(0, y, W, 3); for (let x = 70 + r % 2 * 110; x < W; x += 220) g.fillRect(x, y - 22, 3, 22); }
+                    g.fillStyle = String(Cute.isLight ? Cute.milkLine : Qt.darker(wood, 1.14)); for (let y = D + 22, r = 0; y < H; y += 22, r++) { g.fillRect(0, y, W, 3); for (let x = 70 + r % 2 * 110; x < W; x += 220) g.fillRect(x, y - 22, 3, 22); }
                     let o = weekRow.mapToItem(room, 0, 0), sx = Math.round((o.x + 74) / 4) * 4, sw = Math.round((7 * 54 + 16) / 4) * 4, sy = Math.round((o.y + 40) / 4) * 4;     // a little shelf the week sits on
                     let plank = Qt.lighter(wood, 1.32);
-                    g.fillStyle = String(Qt.darker(wood, 1.35)); g.fillRect(sx + 16, sy + 8, 8, 12); g.fillRect(sx + sw - 24, sy + 8, 8, 12);   // brackets
-                    g.fillStyle = String(Qt.darker(wood, 1.5)); g.fillRect(sx, sy + 8, sw, 4);                                                    // its shadow
+                    g.fillStyle = String(Cute.isLight ? Cute.milkLine : Qt.darker(wood, 1.35)); g.fillRect(sx + 16, sy + 8, 8, 12); g.fillRect(sx + sw - 24, sy + 8, 8, 12);   // brackets
+                    g.fillStyle = String(Cute.isLight ? Cute.milkLine : Qt.darker(wood, 1.5)); g.fillRect(sx, sy + 8, sw, 4);                                                    // its shadow
                     g.fillStyle = String(plank); g.fillRect(sx, sy, sw, 8);
                     g.fillStyle = String(Qt.lighter(plank, 1.15)); g.fillRect(sx, sy, sw, 2);                                                     // top edge catches the light
                 }

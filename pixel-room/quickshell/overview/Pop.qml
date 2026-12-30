@@ -43,7 +43,7 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         opacity: w.f
-        color: Qt.rgba(0.13, 0.06, 0.10, 0.45)
+        color: Qt.alpha(Cute.k("#210f1a"), 0.45)
         MouseArea { anchors.fill: parent; enabled: w.open; onClicked: w.close() }
     }
     Item {
@@ -74,8 +74,8 @@ PanelWindow {
                 spacing: 12
                 Item {
                     width: parent.width; height: 26
-                    PixBox { visible: w.sign.a > 0 || Cute.isLight; x: -8; y: -4; width: ttl.implicitWidth + 16; height: 30; radius: 8; u: 4; color: Cute.isLight ? Cute.paper : w.sign; line: Cute.isLight ? Cute.surface2 : "transparent" }      // light: a cream board (crust is ink there)
-                    Text { id: ttl; text: w.title; color: w.theme.cAccent2; font { family: w.theme.font; pixelSize: 19; weight: Font.DemiBold } }
+                    PixBox { visible: w.sign.a > 0 || Cute.isLight; x: -8; y: -4; width: ttl.implicitWidth + 16; height: 30; radius: 8; u: 4; color: Cute.isLight ? Cute.paper : w.sign; line: Cute.isLight ? Cute.rim : "transparent" }      // light: a cream board (crust is ink there)
+                    Text { id: ttl; text: w.title; color: Cute.isLight ? Cute.k("#b0326c") : w.theme.cAccent2; font { family: w.theme.font; pixelSize: 19; weight: Font.DemiBold } }
                     Text { anchors.right: parent.right; y: 3; text: w.face; color: w.theme.cAccent; font { family: w.theme.font; pixelSize: 14 } }
                     PixSprite { anchors.right: parent.right; y: -2; visible: w.art !== ""; art: w.art; c: w.artSize; body: w.artBody; accent: "#ff9f6b"; alive: w.open }
                 }

@@ -23,9 +23,9 @@ Item {
         z: pm.drag.active ? 50 : 0
         scale: pm.drag.active ? 1.08 : 1
         transform: Hop { press: pm.pressed && !pm.drag.active; high: 3 }
-        PixBox { anchors.fill: parent; radius: 6; u: 2; color: pm.containsMouse || pm.drag.active ? "#fff6fa" : Qt.alpha("#fff6fa", 0.75); line: pm.drag.active ? Cute.accent : Qt.alpha("#5a3d4e", 0.3) }
+        PixBox { anchors.fill: parent; radius: 6; u: 2; color: pm.containsMouse || pm.drag.active ? "#fff6fa" : Qt.alpha("#fff6fa", 0.75); line: pm.drag.active ? Cute.accent : Qt.alpha(Cute.k("#5a3d4e"), 0.3) }
         PixSprite { x: 7; anchors.verticalCenter: parent.verticalCenter; art: pc.modelData[2]; c: 1; body: Cute.mauve; accent: Cute.accent }
-        Text { x: 28; anchors.verticalCenter: parent.verticalCenter; text: pc.modelData[1]; color: "#5a3d4e"; font { family: pc.shop.theme.font; pixelSize: 13 } }
+        Text { x: 28; anchors.verticalCenter: parent.verticalCenter; text: pc.modelData[1]; color: Cute.k("#5a3d4e"); font { family: pc.shop.theme.font; pixelSize: 13 } }
         MouseArea {
             id: pm
             anchors.fill: parent; hoverEnabled: true; cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor

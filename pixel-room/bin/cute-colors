@@ -7,19 +7,24 @@
   cute-colors save NAME | load NAME | forget NAME           my own colour sets
   cute-colors share [NAME] FILE      a colour set (or what u have now) as a file to send to friends
   cute-colors take FILE              put on a shared colour file (it's kept as a set too)
+  cute-colors room NAME              the wallpaper's room changed (cute-scene says so): wear its colours (modes/rooms.json),
+                                     or the original ones for a room that has none. Each room keeps its own hue and picks.
+  cute-colors follow on|off          should the colours follow the wallpaper at all?
 
 Always starts again from the original copy (modes/<mode>.orig/, made the first time), so nothing drifts and
 "reset" is exact. Changes my palette (~/.config/cute/theme.json + colors.json: kitty, gtk, qt, my panels...)
 and the app themes made from scratch in modes/<mode>/ (Spotify, Discord, WhatsApp, Claude Code), then copies those
 to the apps like theme-toggle does. Spotify / Discord / WhatsApp show it the next time they start.
 """
-import colorsys, json, os, re, shutil, subprocess, sys
+import colorsys, fcntl, json, os, re, shutil, subprocess, sys
 
 H = os.path.expanduser("~")
 MODES = H + "/.config/cute/modes"
 SETTINGS = H + "/.config/cute/theme.json"
 STATE = MODES + "/custom.json"          # {"dark": {"hue": 0, "keys": {}}, "light": {...}, "sets": {name: {...}}}
 FILES = json.load(open(MODES + "/files.json"))
+ROOMS = MODES + "/rooms.json"           # {"blue": {"dark": {palette}, "light": {palette}, "pastel": {...}}}
+EXTRA = MODES + "/extra.json"           # more app files that hold both modes at once: {name: live path}
 KEYS = ["red", "pink", "mauve", "peach", "yellow", "teal"]
 
 
@@ -53,6 +58,51 @@ def orig(m):
     return o
 
 
+def tone(rgb):
+    """the pinks and plums that aren't in the palette (soft fills, lines, inks) as blues of the same lightness; the same sums
+    as tone() in Candy.js. Candy pinks, real reds, warm colours, greens and lavender accents stay what they are."""
+    r, g, b = (x / 255 for x in rgb)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    h *= 360
+    if s < 0.06:
+        return rgb
+    if 285 <= h < 358 and s >= 0.5 and 0.4 <= l <= 0.845 and (l <= 0.76 or s >= 0.72):
+        return rgb                      # a bright candy pink is an accent, not a background: it stays
+    if 285 <= h < 358:
+        h, s = 216 + 6 * (1 - l), min(1, s * 1.2 + 0.08) if l < 0.4 else s * 0.95
+    elif 255 <= h < 285 and s < 0.5:
+        h = 230
+    else:
+        return rgb
+    return tuple(int(x * 255 + 0.5) for x in colorsys.hls_to_rgb(h / 360, l, s))
+
+
+def hexof(rgb):
+    return "#%02x%02x%02x" % tuple(rgb)
+
+
+def roomer(room, *modes):
+    """original colour -> this room's colour"""
+    if not room:
+        return lambda rgb: rgb
+    want, exact = load(ROOMS, {})[room], {}
+    for m in modes:
+        o = json.load(open(orig(m) + "/colors.json"))
+        for a, b in ((o["colors"], want[m]), (o.get("pastel") or {}, want.get("pastel", {}))):
+            for k, v in a.items():
+                if k in b:
+                    exact.setdefault(v.lower(), b[k])
+
+    def f(rgb):
+        v = exact.get(hexof(rgb))
+        return tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) if v else tone(rgb)
+    return f
+
+
+def slot(m, room):                      # where this room's own hue and picks are kept in custom.json
+    return f"{m}@{room}" if room else m
+
+
 def turn(rgb, hue):
     r, g, b = (x / 255 for x in rgb)
     h, l, s = colorsys.rgb_to_hls(r, g, b)
@@ -60,7 +110,7 @@ def turn(rgb, hue):
     return tuple(round(x * 255) for x in (r, g, b))
 
 
-def maker(colors, hue, keys):
+def maker(colors, hue, keys, room=""):
     """old hex -> new hex: picked colours first (and every key that shared that colour), then the hue turn"""
     exact = {}
     for k, v in keys.items():
@@ -72,6 +122,8 @@ def maker(colors, hue, keys):
         if hx in exact:
             v = exact[hx].lstrip("#")
             return tuple(int(v[i:i + 2], 16) for i in (0, 2, 4))
+        if room and not 195 <= colorsys.rgb_to_hls(*(x / 255 for x in rgb))[0] * 360 <= 245:
+            return rgb                  # in a room only its own colour turns; the candy accents stay a mix
         return turn(rgb, hue) if hue else rgb
     return new
 
@@ -92,51 +144,148 @@ def recolor(text, new, ini=False):
     return re.sub(r"(rgba?\(\s*)(\d{1,3})(\s*,\s*)(\d{1,3})(\s*,\s*)(\d{1,3})", rgbf, text)
 
 
-def apply(m, hue, keys):
-    o = orig(m)
-    base = json.load(open(o + "/colors.json"))
-    new = maker(base["colors"], hue, keys)
+def palette(m, room):
+    """the untouched colours of this mode in this room"""
+    j = json.load(open(orig(m) + "/colors.json"))
+    if room:
+        want = load(ROOMS, {})[room]
+        j = dict(j, colors=dict(j["colors"], **want[m]))
+        if j.get("pastel"):
+            j["pastel"] = dict(j["pastel"], **want.get("pastel", {}))
+    return j
+
+
+def turned(j, new):
+    f = lambda d: {k: hexof(new(tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)))) for k, v in d.items()}
+    return dict(j, colors=f(j["colors"]), **({"pastel": f(j["pastel"])} if j.get("pastel") else {}))
+
+
+def build(m, room, st):
+    """write modes/<m>/ : the originals, in this room's colours, with the hue and picks chosen in this room"""
+    o, me = orig(m), st.get(slot(m, room), {})
+    base = palette(m, room)
+    first, then = roomer(room, m), maker(base["colors"], me.get("hue", 0), me.get("keys", {}), room)
+    both = lambda rgb: then(tuple(first(rgb)))
     for name in os.listdir(o):
         src = f"{o}/{name}"
-        if not os.path.isfile(src):
+        if os.path.isfile(src) and name != "colors.json":
+            write(f"{MODES}/{m}/{name}", recolor(open(src).read(), both, ini=name.endswith(".ini")))
+    pal = turned(base, then)
+    if room:                            # the lock screen keeps its own picture, so it keeps the original colours too
+        mine = st.get(m, {})
+        h = palette(m, "")
+        pal["home"] = turned(h, maker(h["colors"], mine.get("hue", 0), mine.get("keys", {})))["colors"]
+    write(f"{MODES}/{m}/colors.json", json.dumps(pal, indent=1) + "\n")
+
+
+def extras(room):
+    """files with both modes in them (Zen, btop, Obsidian). The original is kept aside while a room's colours are on,
+    and a file somebody changed meanwhile is never overwritten."""
+    d = MODES + "/extra.orig"
+    os.makedirs(d, exist_ok=True)
+    marks = load(d + "/made.json", {})
+    f = roomer(room, "dark", "light")
+    for name, live in load(EXTRA, {}).items():
+        live = os.path.expanduser(live)
+        if not os.path.isfile(live):
             continue
-        write(f"{MODES}/{m}/{name}", recolor(open(src).read(), new, ini=name.endswith(".ini")))
+        now, keep = open(live).read(), f"{d}/{name}"
+        if name in marks:
+            if open(marks[name]).read() != now:
+                print(f"{name} was changed by hand, left alone", file=sys.stderr)
+                continue
+        elif room:
+            write(keep, now)
+        else:
+            continue
+        if room:
+            text = recolor(open(keep).read(), f)
+            write(f"{d}/{name}.made", text)
+            marks[name] = f"{d}/{name}.made"
+        else:
+            text = open(keep).read()
+            marks.pop(name)
+        with open(live, "w") as out:    # in place, so apps that watch the file see it
+            out.write(text)
+    write(d + "/made.json", json.dumps(marks, indent=1) + "\n")
+
+
+def wear(m):
+    """put modes/<m>/ on: my palette and the app files (only when this mode is the one on screen)"""
     pal = json.load(open(f"{MODES}/{m}/colors.json"))
-    colors = pal["colors"]
     s = load(SETTINGS, None)
     if s is None:
         sys.exit("settings.json is missing, nothing changed")
-    if s.get("theme", {}).get("mode", m) == m:
-        s["theme"]["colors"] = colors
-        write(SETTINGS, json.dumps(s, indent=2) + "\n")
-        write(H + "/.config/cute/colors.json", json.dumps(dict(colors, **({"pastel": pal["pastel"]} if pal.get("pastel") else {})), indent=2) + "\n")     # my own shell reads this
-        subprocess.Popen([H + "/.local/bin/cute-apptheme"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)   # kitty, gtk, qt, zen...
-        for name, live in FILES.items():
-            src = f"{MODES}/{m}/{name}"
-            if os.path.exists(src) and os.path.isdir(os.path.dirname(live)):
-                shutil.copy(src, live)
-        subprocess.run(["pkill", "-USR1", "kitty"], stderr=subprocess.DEVNULL)
-        subprocess.Popen([H + "/.spicetify/spicetify", "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    if s.get("theme", {}).get("mode", m) != m:
+        return
+    s["theme"]["colors"] = pal["colors"]
+    write(SETTINGS, json.dumps(s, indent=2) + "\n")
+    write(H + "/.config/cute/colors.json", json.dumps(dict(pal["colors"], **{k: pal[k] for k in ("pastel", "home") if pal.get(k)}), indent=2) + "\n")     # my own shell reads this
+    subprocess.Popen([H + "/.local/bin/cute-apptheme"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)   # kitty, gtk, qt, zen...
+    for name, live in FILES.items():
+        src = f"{MODES}/{m}/{name}"
+        if os.path.exists(src) and os.path.isdir(os.path.dirname(live)):
+            shutil.copy(src, live)
+    subprocess.run(["pkill", "-USR1", "kitty"], stderr=subprocess.DEVNULL)
+    subprocess.Popen([H + "/.spicetify/spicetify", "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def apply(m, hue, keys):
     st = load(STATE, {})
-    st[m] = {"hue": hue, "keys": keys}
+    room = st.get("room", "")
+    st[slot(m, room)] = {"hue": hue, "keys": keys}
+    build(m, room, st)
     write(STATE, json.dumps(st, indent=2) + "\n")
+    wear(m)
+
+
+def set_room(name, force=False):
+    st = load(STATE, {})
+    if name is not None:
+        st["wall"] = name               # which room the wallpaper is, even when the colours don't follow it
+    want = st.get("wall", "") if st.get("follow", True) else ""
+    if want not in load(ROOMS, {}) or want == "_":
+        want = ""
+    if want == st.get("room", "") and not force:
+        write(STATE, json.dumps(st, indent=2) + "\n")
+        return False
+    for m in ("dark", "light"):
+        orig(m)
+    st["room"] = want
+    for m in ("dark", "light"):         # both, so Super+T stays in the room's colours
+        build(m, want, st)
+    extras(want)
+    write(STATE, json.dumps(st, indent=2) + "\n")
+    wear(mode())
+    return True
 
 
 def main():
     a = sys.argv[1:] or ["status"]
+    lock = open(MODES + "/.lock", "w")
+    if a[0] != "status":
+        fcntl.flock(lock, fcntl.LOCK_EX)        # two wallpapers in a row: one after the other
     m = mode()
     st = load(STATE, {})
-    cur = st.get(m, {"hue": 0, "keys": {}})
+    room = st.get("room", "")
+    cur = st.get(slot(m, room), {"hue": 0, "keys": {}})
     if a[0] == "status":
-        o = load(f"{MODES}/{m}.orig/colors.json", None) or load(f"{MODES}/{m}/colors.json", {})
+        o = palette(m, room) if os.path.isdir(f"{MODES}/{m}.orig") else load(f"{MODES}/{m}/colors.json", {})
         live = load(SETTINGS, {}).get("theme", {}).get("colors", {})
         print(json.dumps({"mode": m, "hue": cur.get("hue", 0), "keys": cur.get("keys", {}), "orig": o.get("colors", {}),
-                          "palette": live, "sets": st.get("sets", {})}))
+                          "palette": live, "room": room, "follow": st.get("follow", True), "sets": st.get("sets", {})}))
     elif a[0] == "apply" and len(a) == 2:
         j = json.loads(a[1])
         hue = int(j.get("hue", 0)) % 360
         keys = {k: v for k, v in j.get("keys", {}).items() if k in KEYS}
         apply(m, hue, keys)
+        print("ok")
+    elif a[0] == "room" and len(a) == 2:
+        print("painted" if set_room(a[1]) else "ok")
+    elif a[0] == "follow" and len(a) == 2 and a[1] in ("on", "off"):
+        st["follow"] = a[1] == "on"
+        write(STATE, json.dumps(st, indent=2) + "\n")
+        set_room(None)
         print("ok")
     elif a[0] == "reset":
         apply(m, 0, {})

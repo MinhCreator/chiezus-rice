@@ -3,7 +3,7 @@
 # The firmware only does static / 2-colour breathe, so we send a new static colour ~8x a second
 # over asusd's D-Bus (one persistent connection, no process spawning).
 # LED-friendly versions of the theme colours: pastels wash out to white on RGB LEDs.
-import math, signal, sys, time
+import json, math, os, signal, sys, time
 from gi.repository import Gio, GLib
 
 PALETTE = [
@@ -13,6 +13,21 @@ PALETTE = [
     (0xff, 0x3a, 0x6e),  # rose        (#ffb3c7)
     (0xff, 0x7a, 0x48),  # peach       (#ffd6b8)
 ]
+BLUE = [         # in a room with its own colours (the blue wallpaper)
+    (0x1e, 0x6c, 0xff),  # sky         (#86baff)
+    (0xb0, 0x6c, 0xff),  # lavender    (#dcbdff)
+    (0xff, 0x4f, 0x8f),  # pink        (#ff8fb1 accent)
+    (0x20, 0xa8, 0xff),  # ice         (#9bd3ff)
+    (0x10, 0xd8, 0xb0),  # mint        (#a3e6da)
+]
+COLORS = os.path.expanduser("~/.config/cute/colors.json")
+
+def palette():
+    try:
+        return BLUE if json.load(open(COLORS)).get("home") else PALETTE
+    except (OSError, ValueError):
+        return PALETTE
+
 HOLD = 2.5      # seconds resting on each colour
 FADE = 5.0      # seconds blending to the next
 HZ = 8          # updates per second while fading
@@ -55,13 +70,18 @@ def ease(t):  # smooth in and out
 
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
 i = 0
+pal = palette()
+a = pal[0]
 while True:
-    a, b = PALETTE[i], PALETTE[(i + 1) % len(PALETTE)]
     send(a)
     time.sleep(HOLD)
+    now = palette()
+    i = 0 if now is not pal else (i + 1) % len(pal)      # the wallpaper changed: drift over to the new colours
+    pal = now
+    b = pal[i]
     steps = int(FADE * HZ)
     for s in range(1, steps + 1):
         k = ease(s / steps)
         send(tuple(a[c] + (b[c] - a[c]) * k for c in range(3)))
         time.sleep(1 / HZ)
-    i = (i + 1) % len(PALETTE)
+    a = b

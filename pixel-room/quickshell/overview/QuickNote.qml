@@ -22,8 +22,8 @@ Pop {
         hit = more ? (input.text[input.cursorPosition - 1] || " ").toLowerCase() : "back"; let_go.restart(); hop.go();
     }
     readonly property int hour: new Date().getHours()
-    readonly property var sky: hour < 5 || hour >= 19 ? ["#1f1a3d", "#2d2552"] : hour < 7 || hour >= 17 ? ["#c96f9a", "#ffb08a"] : ["#7fb7ee", "#bfe0fa"]
-    readonly property color desk: Cute.isLight ? Cute.floorLight : Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.58))
+    readonly property var sky: hour < 5 || hour >= 19 ? ["#1f1a3d", "#2d2552"] : hour < 7 || hour >= 17 ? [Cute.k("#c96f9a"), "#ffb08a"] : ["#7fb7ee", "#bfe0fa"]
+    readonly property color desk: Cute.isLight ? Cute.floorLight : Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.58))
     readonly property color body: Cute.mint
     property int mood: 0
     property string state_: ""          // "" | saved | failed
@@ -95,7 +95,7 @@ Pop {
                 Behavior on y { enabled: n.gone; NumberAnimation { duration: 130; easing.type: Easing.InQuad } }
                 color: "#fff6fa"
                 Rectangle { width: parent.width; height: 4; color: "#ffffff" }
-                Rectangle { x: parent.width - 4; width: 4; height: parent.height; color: "#e8d3de" }
+                Rectangle { x: parent.width - 4; width: 4; height: parent.height; color: Cute.k("#e8d3de") }
                 Rectangle { x: 30; width: 2; height: parent.height; color: Qt.alpha(Cute.accent, 0.45) }
                 Repeater { model: 3; Rectangle { required property int index; x: 12; y: 20 + index * 64; width: 8; height: 8; color: n.desk; opacity: 0.55 } }
                 Item {
@@ -181,16 +181,16 @@ Pop {
 
     back: [
         Canvas {                            // wall and desk
-            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint()      // repaint on light/dark switch
+            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint(); readonly property color tinted: Cute.base; onTintedChanged: requestPaint()      // repaint on light/dark switch
             anchors.fill: parent; renderStrategy: Canvas.Immediate
             onPaint: {
-                let g = getContext("2d"), W = width, H = height, D = 53 + 312, wall = Cute.isLight ? Cute.candy("#9d72ec", 0.3) : Qt.tint("#a8566a", Qt.alpha(Cute.shade, 0.6)); g.clearRect(0, 0, W, H);      // light: lilac study wall (was dusty rose)
+                let g = getContext("2d"), W = width, H = height, D = 53 + 312, wall = Cute.isLight ? Cute.milk : Qt.tint(Cute.k("#a8566a"), Qt.alpha(Cute.shade, 0.6)); g.clearRect(0, 0, W, H);      // light: lilac study wall (was dusty rose)
                 g.fillStyle = String(wall); g.fillRect(0, 0, W, D);
                 g.fillStyle = String(Qt.lighter(wall, 1.12));
                 for (let y = 0, r = 0; y < D; y += 28, r++) for (let x = r % 2 * 28; x < W; x += 56) { g.fillRect(x + 8, y + 8, 4, 12); g.fillRect(x + 4, y + 12, 12, 4); }      // little plus signs
                 g.fillStyle = String(n.desk); g.fillRect(0, D, W, H - D);
                 g.fillStyle = String(Qt.lighter(n.desk, 1.22)); g.fillRect(0, D, W, 4);
-                g.fillStyle = String(Qt.darker(n.desk, 1.14)); for (let i = 0; i < 14; i++) g.fillRect(i * 173 % (W - 60), D + 14 + i * 37 % (H - D - 24), 30 + i % 4 * 16, 2);
+                g.fillStyle = String(Cute.isLight ? Cute.milkLine : Qt.darker(n.desk, 1.14)); for (let i = 0; i < 14; i++) g.fillRect(i * 173 % (W - 60), D + 14 + i * 37 % (H - D - 24), 30 + i % 4 * 16, 2);
                 for (let j = 0; j < 6; j++) { let k = Math.round(6 - Math.sqrt(36 - (5.5 - j) * (5.5 - j))) * 4; for (let y of [j * 4, H - 4 - j * 4]) { g.clearRect(0, y, k, 4); g.clearRect(W - k, y, k, 4); } }
             }
         }

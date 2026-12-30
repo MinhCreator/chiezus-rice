@@ -216,7 +216,7 @@ ShellRoot {
         PxRect {
             id: box
             width: 330; height: col.height + 32; radius: Theme.radius
-            color: Theme.light ? Theme.ink : "#3a1f2b"
+            color: Theme.light ? Theme.ink : Theme.k("#3a1f2b")
             border.width: 0
             PxRect {     // the study's wall: lilac-plum stripes, like the calculator's shop
                 anchors { fill: parent; margins: 3 } radius: Theme.radius - 3
@@ -268,10 +268,10 @@ ShellRoot {
                         x: 112; y: 2; width: parent.width - 116; height: 48
                         Rectangle { x: 3; y: 3; width: parent.width; height: parent.height; color: Qt.alpha("#000000", 0.25) }
                         Rectangle { anchors.fill: parent; color: "#fff3e2" }
-                        Rectangle { x: parent.width / 2 - 5; y: -4; width: 10; height: 8; color: "#ff8fb1" }      // pin
-                        Text { x: 12; y: 2; text: root.clock(root.shownSecs); color: root.paused ? "#9a6c7d" : "#3a1f2b"; font { family: Theme.font; pixelSize: 24; styleName: "SemiBold" } }
+                        Rectangle { x: parent.width / 2 - 5; y: -4; width: 10; height: 8; color: Theme.k("#ff8fb1") }      // pin
+                        Text { x: 12; y: 2; text: root.clock(root.shownSecs); color: root.paused ? Theme.k("#9a6c7d") : Theme.k("#3a1f2b"); font { family: Theme.font; pixelSize: 24; styleName: "SemiBold" } }
                         Text { anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }  text: root.paused ? "paused" : root.napping ? "break time ♡" : root.hasRounds ? "round " + root.round + " of " + root.t.rounds : "focusing"
-                            color: "#9a5a7a"; font { family: Theme.font; pixelSize: 12 } }
+                            color: Theme.k("#9a5a7a"); font { family: Theme.font; pixelSize: 12 } }
                     }
                     // desk
                     Rectangle { x: -16; y: 92; width: parent.width + 32; height: 8; color: "#ffb38f" }
@@ -298,17 +298,17 @@ ShellRoot {
                             id: card
                             required property var modelData
                             readonly property bool on: root.mode === modelData.id
-                            readonly property color hue: ({ up: "#ff8fb1", pomodoro: "#ffa38f", deep: "#c9a0ff", countdown: "#f5dfa8" })[modelData.id] || "#ff8fb1"
+                            readonly property color hue: ({ up: Theme.k("#ff8fb1"), pomodoro: "#ffa38f", deep: "#c9a0ff", countdown: "#f5dfa8" })[modelData.id] || Theme.k("#ff8fb1")
                             width: (col.width - 8) / 2; height: 54; radius: 16
                             color: cma.containsMouse && !on ? Qt.lighter(hue, 1.06) : hue
                             scale: on ? 1 : 0.95
                             Behavior on scale { NumberAnimation { duration: 140 } }
-                            border.width: on ? 3 : 0; border.color: "#3a1f2b"
+                            border.width: on ? 3 : 0; border.color: Theme.k("#3a1f2b")
                             Behavior on color { ColorAnimation { duration: 150 } }
                             Column {
                                 anchors.centerIn: parent
-                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: card.modelData.name; color: "#3a1f2b"; font { family: Theme.font; pixelSize: 15; styleName: "Medium" } }
-                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: card.modelData.sub; color: "#6b3c55"; font { family: Theme.font; pixelSize: 11 } }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: card.modelData.name; color: Theme.k("#3a1f2b"); font { family: Theme.font; pixelSize: 15; styleName: "Medium" } }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: card.modelData.sub; color: Theme.k("#6b3c55"); font { family: Theme.font; pixelSize: 11 } }
                             }
                             MouseArea { id: cma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (!card.on) root.setMode(card.modelData.id) }
                         }
@@ -341,16 +341,16 @@ ShellRoot {
                 Btn {
                     width: col.width; height: 32; size: 14
                     label: root.rainOn ? (root.mode === "deep" ? "rain sound: on (louder in deep focus)" : "rain sound: on") : "rain sound: off"
-                    tint: root.rainOn ? "#b8e2ff" : "#e9dbe2"; ink: "#3a1f2b"; onClicked: root.toggleRain()
+                    tint: root.rainOn ? "#b8e2ff" : Theme.k("#e9dbe2"); ink: Theme.k("#3a1f2b"); onClicked: root.toggleRain()
                 }
                 Row {
                     id: acts
                     readonly property int n: root.up ? 2 : 3
                     readonly property real w: (col.width - 8 * (n - 1)) / n
                     spacing: 8
-                    Btn { width: acts.w; height: 36; label: root.paused ? "Resume" : "Pause"; tint: "#8fdccd"; ink: "#3a1f2b"; onClicked: root.togglePause() }
-                    Btn { visible: !root.up; width: acts.w; height: 36; label: root.napping ? "Skip break" : "Skip"; tint: "#f5dfa8"; ink: "#3a1f2b"; onClicked: root.skip() }
-                    Btn { width: acts.w; height: 36; label: "End"; tint: "#ff8fb1"; ink: "#3a1f2b"; onClicked: root.finish() }
+                    Btn { width: acts.w; height: 36; label: root.paused ? "Resume" : "Pause"; tint: "#8fdccd"; ink: Theme.k("#3a1f2b"); onClicked: root.togglePause() }
+                    Btn { visible: !root.up; width: acts.w; height: 36; label: root.napping ? "Skip break" : "Skip"; tint: "#f5dfa8"; ink: Theme.k("#3a1f2b"); onClicked: root.skip() }
+                    Btn { width: acts.w; height: 36; label: "End"; tint: Theme.k("#ff8fb1"); ink: Theme.k("#3a1f2b"); onClicked: root.finish() }
                 }
             }
         }
@@ -377,7 +377,7 @@ ShellRoot {
             anchors.horizontalCenter: parent.horizontalCenter
             width: tr.width + 44; height: 80; radius: 24
             color: "#fff3e2"
-            border.width: 3; border.color: "#3a1f2b"
+            border.width: 3; border.color: Theme.k("#3a1f2b")
             opacity: toast.on ? 1 : 0
             y: toast.on ? 6 : -6
             Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
@@ -390,8 +390,8 @@ ShellRoot {
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 2
-                    Text { text: toast.title; color: "#3a1f2b"; font { family: Theme.font; pixelSize: 21; styleName: "SemiBold" } }
-                    Text { text: toast.sub; color: "#9a5a7a"; font { family: Theme.font; pixelSize: 13 } }
+                    Text { text: toast.title; color: Theme.k("#3a1f2b"); font { family: Theme.font; pixelSize: 21; styleName: "SemiBold" } }
+                    Text { text: toast.sub; color: Theme.k("#9a5a7a"); font { family: Theme.font; pixelSize: 13 } }
                 }
             }
         }

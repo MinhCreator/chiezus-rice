@@ -173,9 +173,16 @@ hl.bind(mainMod .. " + P", function()
 	local kit = os.getenv("HOME") .. "/.config/cute/sounds/kit/reusables/"
 	if pinning then
 		hl.dispatch(hl.dsp.window.set_prop({ prop = "border_size", value = "3" }))
-		-- (the first gradient colour gets dropped, so pink is listed twice)
-		hl.dispatch(hl.dsp.window.set_prop({ prop = "active_border_color", value = "rgba(ff8fb1ff) rgba(ff8fb1ff) rgba(c9a0ffff) 45deg" }))
-		hl.dispatch(hl.dsp.window.set_prop({ prop = "inactive_border_color", value = "rgba(ff8fb1aa) rgba(ff8fb1aa) rgba(c9a0ffaa) 45deg" }))
+		-- the accent and lavender of the colours on now (they follow the wallpaper)
+		local a, m = "ff8fb1", "c9a0ff"
+		local f = io.open(os.getenv("HOME") .. "/.config/cute/colors.json", "r")
+		if f then
+			local t = f:read("*a"); f:close()
+			if t:find('"home"') then a = t:match('"red"%s*:%s*"#(%x+)"') or a; m = t:match('"mauve"%s*:%s*"#(%x+)"') or m end
+		end
+		-- (the first gradient colour gets dropped, so the accent is listed twice)
+		hl.dispatch(hl.dsp.window.set_prop({ prop = "active_border_color", value = "rgba(" .. a .. "ff) rgba(" .. a .. "ff) rgba(" .. m .. "ff) 45deg" }))
+		hl.dispatch(hl.dsp.window.set_prop({ prop = "inactive_border_color", value = "rgba(" .. a .. "aa) rgba(" .. a .. "aa) rgba(" .. m .. "aa) 45deg" }))
 		hl.dispatch(hl.dsp.exec_cmd("pw-play --volume=0.35 " .. kit .. "toggle/sfx.wav; notify-send -a Hyprland -t 1500 'Pinned ♡' 'follows you to every workspace'"))
 	else
 		hl.dispatch(hl.dsp.window.set_prop({ prop = "border_size", value = "unset" }))

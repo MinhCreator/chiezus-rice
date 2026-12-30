@@ -55,7 +55,7 @@ Pop {
     function extra(f) { return f.indexOf("wallpaper-wallsflow-com") >= 0 ? "follows the real sun" : f.indexOf("neon-pop") >= 0 ? (/mp4$/.test(f) ? "video, her eyes follow you" : "she follows your mouse") : /\.(mp4|mkv|mov|webm|gif)$/i.test(f) ? "video" : "picture"; }
 
     // ---- the room: wallpaper with little hearts, string lights, a wooden shelf
-    readonly property color wood: Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.5))
+    readonly property color wood: Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.5))
     readonly property int plank: 15 + 38 + 350            // top of the shelf, from the top of the card
     property int beat: 0                                  // everything in the room blinks and bobs on this
     Timer { running: p.open; repeat: true; interval: spin.running ? 130 : 520; onTriggered: p.beat++ }
@@ -237,7 +237,7 @@ Pop {
                         NumberAnimation { id: swap; target: cover; property: "progress"; from: 0; to: 1; duration: spin.running ? 130 : 420; easing.type: Easing.OutQuad }
                     }
                 }
-                Rectangle { anchors.fill: pic; transform: Scale { origin.y: tv.height / 2; yScale: Math.max(0.01, tv.beam) } color: "#fff2f6"; opacity: tv.beam > 0 && tv.beam < 1 ? 1 - tv.beam : 0 }
+                Rectangle { anchors.fill: pic; transform: Scale { origin.y: tv.height / 2; yScale: Math.max(0.01, tv.beam) } color: Cute.k("#fff2f6"); opacity: tv.beam > 0 && tv.beam < 1 ? 1 - tv.beam : 0 }
                 Column { Repeater { model: 70; Item { width: tv.width; height: 4; Rectangle { width: parent.width; height: 1; color: Qt.rgba(0.1, 0, 0.06, 0.16) } } } }      // TV lines
                 PixSprite { visible: !!p.cur && p.cur.now && tv.beam === 1; art: "heart"; c: 3; body: Cute.accent; accent: Cute.accent; x: 12; y: 12; SequentialAnimation on scale { running: p.open; loops: Animation.Infinite; PropertyAction { value: 1.2 } PauseAnimation { duration: 110 } PropertyAction { value: 1 } PauseAnimation { duration: 690 } } }
                 Item {                              // what's on, typed out on the screen like an old TV

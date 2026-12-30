@@ -221,7 +221,7 @@ Pop {
                     Planet { id: ball; x: -width / 2; y: -height / 2; size: star.spot[2]; tint: p.tints[star.index]; kind: [2, 1, 0, 3, 2, 1, 0, 3][star.index]; seed: star.index + 3; lit: star.on || tm.containsMouse }
                     Face { hit: star.modelData; s: Math.round(star.spot[2] * 0.25) * 2; x: -s / 2; y: -s / 2 }
                 }
-                Rectangle { anchors.fill: tag; anchors.margins: -3; anchors.leftMargin: -7; anchors.rightMargin: -7; color: star.on ? Cute.accent : Cute.isLight ? Qt.alpha(Cute.surface0, 0.85) : Qt.rgba(0.11, 0.06, 0.15, 0.6) }
+                Rectangle { anchors.fill: tag; anchors.margins: -3; anchors.leftMargin: -7; anchors.rightMargin: -7; color: star.on ? Cute.accent : Cute.isLight ? Qt.alpha(Cute.surface0, 0.85) : Qt.alpha(Cute.k("#1c0f26"), 0.6) }
                 Text { id: tag; x: Math.round(-width / 2); y: star.spot[2] / 2 + 9; width: Math.min(implicitWidth, 124); elide: Text.ElideRight; textFormat: Text.PlainText; text: star.modelData.name; color: star.on ? Cute.crust : p.theme.cText; font { family: p.theme.font; pixelSize: 13 } }
                 MouseArea {                 // point: the rocket comes; click: go
                     id: tm
@@ -310,10 +310,11 @@ Pop {
             renderStrategy: Canvas.Immediate
             readonly property bool lit: Cute.isLight
             onLitChanged: requestPaint()
+            readonly property color tinted: Cute.base; onTintedChanged: requestPaint()
             onPaint: {
                 let g = getContext("2d"), W = width, H = height, r0 = 77, rnd = () => (r0 = (r0 * 1103 + 377) % 2833) / 2833;
                 g.clearRect(0, 0, W, H);
-                let tone = Cute.isLight ? ["#c9d9fb", "#d6d3fa", "#e2cff7", "#efcdf1", "#f8d0e6", "#fddbe6"] : [0, 1, 2, 3, 4, 5].map(i => String(Qt.tint(Qt.tint(Cute.shade, Qt.alpha("#1f2a5a", 0.55)), Qt.alpha(Qt.tint(Cute.base, Qt.alpha("#5a4a9a", 0.35)), i / 5)))), band = H / tone.length;       // pastel dawn sky in light mode
+                let tone = Cute.isLight ? [Cute.k("#fdbcd3"), Cute.k("#fec6da"), Cute.k("#ffd0df"), Cute.k("#ffd9e5"), Cute.k("#ffe2eb"), Cute.k("#ffeaf0")] : [0, 1, 2, 3, 4, 5].map(i => String(Qt.tint(Qt.tint(Cute.shade, Qt.alpha("#1f2a5a", 0.55)), Qt.alpha(Qt.tint(Cute.base, Qt.alpha("#5a4a9a", 0.35)), i / 5)))), band = H / tone.length;       // pastel dawn sky in light mode
                 for (let i = 0; i < tone.length; i++) {
                     g.fillStyle = tone[i]; g.fillRect(0, Math.floor(i * band / 4) * 4, W, H);
                     if (i) for (let k = 0; k < 2; k++) for (let x = k * 4; x < W; x += 8 + k * 8) g.fillRect(x, Math.floor(i * band / 4) * 4 - 4 - k * 4, 4, 4);       // dithered edges
@@ -322,7 +323,7 @@ Pop {
                     let X = [150, 610, 400][c], Y = [150, 330, 440][c]; g.fillStyle = ["rgba(255,143,177,0.07)", "rgba(163,230,218,0.06)", "rgba(220,189,255,0.07)"][c];
                     for (let i = 0; i < 9; i++) { let w = 60 + rnd() * 120, x = X + (rnd() - 0.5) * 220, y = Y + (rnd() - 0.5) * 90; g.fillRect(Math.round((x - w / 2) / 4) * 4, Math.round(y / 4) * 4, Math.round(w / 4) * 4, 12); }
                 }
-                for (let i = 0; i < 90; i++) { let z = i % 7 === 0 ? 3 : 2; g.fillStyle = ["#fff2f6", "#ffc8e6", "#dcbdff", "#a3e6da"][i % 4]; g.globalAlpha = 0.25 + rnd() * 0.5; g.fillRect(Math.round(rnd() * W / 2) * 2, Math.round(rnd() * H / 2) * 2, z, z); }
+                for (let i = 0; i < 90; i++) { let z = i % 7 === 0 ? 3 : 2; g.fillStyle = [Cute.k("#fff2f6"), Cute.k("#ffc8e6"), "#dcbdff", "#a3e6da"][i % 4]; g.globalAlpha = 0.25 + rnd() * 0.5; g.fillRect(Math.round(rnd() * W / 2) * 2, Math.round(rnd() * H / 2) * 2, z, z); }
                 g.globalAlpha = 1;
                 for (let j = 0; j < 6; j++) { let k = Math.round(6 - Math.sqrt(36 - (5.5 - j) * (5.5 - j))) * 4; for (let y of [j * 4, H - 4 - j * 4]) { g.clearRect(0, y, k, 4); g.clearRect(W - k, y, k, 4); } }      // same corners as the card
             }
@@ -334,7 +335,7 @@ Pop {
         Item {                              // now and then one falls
             readonly property int t: p.beat % 24
             visible: t > 5 && t < 9; x: 560 - (t - 6) * 70; y: 40 + (t - 6) * 34
-            Repeater { model: 7; Rectangle { required property int index; x: index * 8; y: -index * 4; width: 6; height: 4; color: "#fff2f6"; opacity: 0.8 - index * 0.11 } }
+            Repeater { model: 7; Rectangle { required property int index; x: index * 8; y: -index * 4; width: 6; height: 4; color: Cute.k("#fff2f6"); opacity: 0.8 - index * 0.11 } }
         }
     ]
 

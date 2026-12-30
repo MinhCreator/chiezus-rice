@@ -38,6 +38,7 @@ Singleton {
         items = [{ uid: uid, n: n, time: n.lastGeneration ? Date.now() - 60000 : Date.now() }].concat(items);
         n.closed.connect(() => r.forget(uid));
         if (n.lastGeneration) return;       // carried over a reload: already seen
+        if (!Cute.dnd) Quickshell.execDetached(["qs", "-c", "meter", "ipc", "call", "meter", "buzz"]);       // the phone on the blue room's bed buzzes
         // the same message updated by its app (download progress...): show it again
         n.summaryChanged.connect(() => r.pop(uid)); n.bodyChanged.connect(() => r.pop(uid));
         pop(uid);

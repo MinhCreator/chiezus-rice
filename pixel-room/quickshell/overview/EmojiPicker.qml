@@ -15,7 +15,7 @@ Pop {
     property int lean: 0                    // joystick: -1 left, 1 right
     Timer { id: upright; interval: 170; onTriggered: p.lean = 0 }
     function nudge(dir) { lean = dir; upright.restart(); if (dir < 0) grid.moveCurrentIndexLeft(); else grid.moveCurrentIndexRight(); }
-    readonly property color cab: Cute.isLight ? Cute.candy("#9d72ec", 0.5) : Qt.tint("#8a5fb8", Qt.alpha(Cute.shade, 0.5))
+    readonly property color cab: Cute.isLight ? Cute.milk : Qt.tint(Cute.k("#8a5fb8"), Qt.alpha(Cute.shade, 0.5))
     readonly property var kinds: [["😀", "😀"], ["👋", "👋"], ["🐵", "🐰"], ["🍇", "🍓"], ["🌍", "🏠"], ["🎃", "🎮"], ["👓", "💡"], ["🏧", "💟"], ["🏁", "🚩"]]     // first emoji of each kind, its button
     function jump(first) {                  // straight to a kind of emoji
         if (tab) tab = 0;
@@ -133,7 +133,7 @@ Pop {
         width: parent.width; height: 40
         PxRect {
             width: 400; height: 40; radius: 20
-            color: Cute.isLight ? Qt.alpha(Cute.surface0, 0.92) : Qt.rgba(0.14, 0.08, 0.13, 0.75)
+            color: Cute.isLight ? Qt.alpha(Cute.surface0, 0.92) : Qt.alpha(Cute.k("#241421"), 0.75)
             border.width: 2
             border.color: input.text ? Cute.accent : Qt.alpha(Cute.mint, 0.45)
             TextInput {
@@ -176,9 +176,9 @@ Pop {
             id: glass
             x: 16; y: 16; width: parent.width - 32; height: parent.height - 32; clip: true
             Canvas {                        // back wall: checks that get darker towards the bottom
-            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint()      // repaint on light/dark switch
+            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint(); readonly property color tinted: Cute.base; onTintedChanged: requestPaint()      // repaint on light/dark switch
                 anchors.fill: parent; renderStrategy: Canvas.Immediate
-                onPaint: { let g = getContext("2d"); for (let y = 0; y < height; y += 32) for (let x = 0; x < width; x += 32) { g.fillStyle = String((Cute.isLight ? Qt.tint((x + y) / 32 % 2 ? "#fff0f7" : "#ffe1ef", Qt.rgba(0.95, 0.5, 0.75, y / height * 0.2)) : Qt.tint((x + y) / 32 % 2 ? "#4a3a66" : "#54426f", Qt.rgba(0.1, 0.04, 0.12, y / height * 0.55)))); g.fillRect(x, y, 32, 32); } }
+                onPaint: { let g = getContext("2d"); for (let y = 0; y < height; y += 32) for (let x = 0; x < width; x += 32) { g.fillStyle = String((Cute.isLight ? Qt.tint((x + y) / 32 % 2 ? Cute.k("#fff0f7") : Cute.k("#ffe1ef"), Qt.alpha(Cute.k("#f280bf"), y / height * 0.2)) : Qt.tint((x + y) / 32 % 2 ? Cute.k("#4a3a66") : Cute.k("#54426f"), Qt.alpha(Cute.k("#1a0a1f"), y / height * 0.55)))); g.fillRect(x, y, 32, 32); } }
             }
             GridView {
                 id: grid
@@ -215,7 +215,7 @@ Pop {
                     }
                 }
             }
-            Rectangle { y: 0; width: parent.width; height: 34; color: Qt.rgba(0.14, 0.06, 0.16, Cute.isLight ? 0.12 : 0.5) }
+            Rectangle { y: 0; width: parent.width; height: 34; color: Qt.alpha(Cute.k("#240f29"), Cute.isLight ? 0.12 : 0.5) }
             Rectangle { y: 6; width: parent.width; height: 6; color: Cute.mauve }
             Rectangle { y: 10; width: parent.width; height: 2; color: Qt.darker(Cute.mauve, 1.4) }
             Item {                          // the claw
@@ -249,7 +249,7 @@ Pop {
         Rectangle {
             visible: p.tab === 1; anchors { fill: parent; margins: 4 } color: parent.on ? "#fff6fa" : p.inks[parent.n * 7 % 5]
             Rectangle { anchors { fill: parent; margins: 3 } color: Qt.tint("#fff6fa", Qt.alpha(p.inks[parent.parent.n * 7 % 5], 0.3)) }
-            Repeater { model: 2; Rectangle { required property int index; x: index ? parent.width - 4 : -4; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; color: "#3d2c50" } }        // ticket notches
+            Repeater { model: 2; Rectangle { required property int index; x: index ? parent.width - 4 : -4; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; color: Cute.k("#3d2c50") } }        // ticket notches
         }
         Text {
             anchors.centerIn: parent; anchors.verticalCenterOffset: p.tab === 0 ? -2 : 0
@@ -311,13 +311,13 @@ Pop {
 
     back: [
         Canvas {                            // the cabinet
-            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint()      // repaint on light/dark switch
+            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint(); readonly property color tinted: Cute.base; onTintedChanged: requestPaint()      // repaint on light/dark switch
             anchors.fill: parent; renderStrategy: Canvas.Immediate
             onPaint: {
                 let g = getContext("2d"), W = width, H = height; g.clearRect(0, 0, W, H);
                 g.fillStyle = String(p.cab); g.fillRect(0, 0, W, H);
-                g.fillStyle = String(Qt.lighter(p.cab, 1.14)); for (let x = 0; x < W; x += 48) g.fillRect(x, 0, 24, 100);
-                g.fillStyle = String(Qt.darker(p.cab, 1.2)); g.fillRect(0, H - 14, W, 14); g.fillRect(0, 0, 4, H); g.fillRect(W - 4, 0, 4, H);
+                g.fillStyle = String(Cute.isLight ? Cute.milkLit : Qt.lighter(p.cab, 1.14)); for (let x = 0; x < W; x += 48) g.fillRect(x, 0, 24, 100);
+                g.fillStyle = String(Cute.isLight ? Cute.milkDeep : Qt.darker(p.cab, 1.2)); g.fillRect(0, H - 14, W, 14); g.fillRect(0, 0, 4, H); g.fillRect(W - 4, 0, 4, H);
                 for (let j = 0; j < 6; j++) { let k = Math.round(6 - Math.sqrt(36 - (5.5 - j) * (5.5 - j))) * 4; for (let y of [j * 4, H - 4 - j * 4]) { g.clearRect(0, y, k, 4); g.clearRect(W - k, y, k, 4); } }
             }
         },

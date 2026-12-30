@@ -21,7 +21,7 @@ Canvas {
         let rnd = () => (r0 = (r0 * 1103 + 377) % 2833) / 2833, put = (x, y, c) => { g.fillStyle = c; g.fillRect(x * u, y * u, u, u); };
         // light: a bright candy planet, soft shade (the plum mix + deep shadow made them muddy)
         let base = Cute.isLight ? Qt.tint(tint, Qt.alpha("#ffffff", 0.12)) : tint, light = String(Cute.isLight ? Qt.tint(base, Qt.alpha("#ffffff", 0.45)) : Qt.lighter(base, 1.12)), mid = String(base), dark = String(Qt.darker(base, Cute.isLight ? 1.12 : 1.22)), deep = String(Qt.darker(base, Cute.isLight ? 1.25 : 1.5));      // dark mode: clean candy like the Wi-Fi planets, no purple mixed in
-        let mark = String(Qt.darker(base, Cute.isLight ? 1.1 : 1.17)), land = String(Qt.tint(base, Qt.alpha("#fff2f6", Cute.isLight ? 0.5 : 0.35)));
+        let mark = String(Qt.darker(base, Cute.isLight ? 1.1 : 1.17)), land = String(Qt.tint(base, Qt.alpha(Cute.k("#fff2f6"), Cute.isLight ? 0.5 : 0.35)));
         let holes = []; for (let i = 0; i < 7; i++) holes.push([rnd() * n - R, rnd() * n - R, 1 + rnd() * n / 9]);
         let ring = (x, y) => { let a = (x - cx + 0.5), b = (y - cy + 0.5) + a * 0.22, d = Math.hypot(a / (R * 1.5), b / (R * 0.34)); return d < 1.02 && d > 0.78 ? b : null; };
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {

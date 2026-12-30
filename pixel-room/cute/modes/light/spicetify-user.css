@@ -1,6 +1,6 @@
 :root {
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --accent: #c81956;
+  --accent: #bd1851;
 }
 
 @keyframes cute-wiggle {
@@ -10,8 +10,8 @@
   75% { transform: rotate(-6deg) scale(1.1); }
 }
 @keyframes cute-pulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(200,25,86,.5); }
-  50% { transform: scale(1.12); box-shadow: 0 0 0 6px rgba(200,25,86,0); }
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(189,24,81,.5); }
+  50% { transform: scale(1.12); box-shadow: 0 0 0 6px rgba(189,24,81,0); }
 }
 @keyframes pageIn {
   from { opacity: 0; transform: translateY(8px); }
@@ -40,7 +40,7 @@ button:hover svg,
 }
 .main-card-card:hover {
   transform: translateY(-3px) scale(1.04) !important;
-  box-shadow: 0 12px 28px rgba(252, 228, 238, 0.7);
+  box-shadow: 0 12px 28px rgba(255, 227, 236, 0.7);
 }
 
 /* track and library rows slide over a little */
@@ -54,7 +54,7 @@ button:hover svg,
 .main-yourLibraryX-listItem:hover,
 .main-yourLibraryX-libraryItemContainer:hover {
   transform: translateX(5px) !important;
-  background-color: #f9d5e4;
+  background-color: #fdc9da;
 }
 
 /* liked heart softly pulses */
@@ -71,7 +71,7 @@ button:hover svg,
 
 /* scrollbar */
 ::-webkit-scrollbar-thumb {
-  background-color: #f2c0d6;
+  background-color: #f7b1c9;
   border-radius: 8px;
   transition: background-color .2s ease;
 }
@@ -95,7 +95,7 @@ button:hover svg,
 [data-encore-id="listRow"]:hover,
 [role="row"][aria-rowindex]:hover {
   transform: translateX(5px) !important;
-  background-color: #f9d5e4 !important;
+  background-color: #fdc9da !important;
 }
 
 /* cards on Home and Search */
@@ -106,7 +106,7 @@ button:hover svg,
 }
 [data-encore-id="card"]:hover {
   transform: translateY(-3px) scale(1.04) !important;
-  box-shadow: 0 12px 28px rgba(252, 228, 238, 0.7);
+  box-shadow: 0 12px 28px rgba(255, 227, 236, 0.7);
 }
 
 /* filter pills (All, Music, Podcasts, Audiobooks) */
@@ -126,16 +126,16 @@ button:hover svg,
 
 /* replace Spotify green on hover and press */
 :root {
-  --essential-bright-accent: #c81956 !important;
-  --text-bright-accent: #c81956 !important;
+  --essential-bright-accent: #bd1851 !important;
+  --text-bright-accent: #bd1851 !important;
   --background-press: #b8285a !important;
-  --background-tinted-highlight: #f9d5e4 !important;
+  --background-tinted-highlight: #fdc9da !important;
 }
 [data-testid="play-button"] {
-  background-color: #c81956 !important;
+  background-color: #bd1851 !important;
 }
 [data-testid="play-button"]:hover {
-  background-color: #bc237c !important;
+  background-color: #b32176 !important;
   transform: scale(1.1) !important;
 }
 [data-testid="play-button"]:active {
@@ -154,18 +154,18 @@ button:hover svg,
 
 /* play button accent: rose instead of green */
 .encore-bright-accent-set {
-  --background-base: #c81956 !important;
-  --background-highlight: #bc237c !important;
+  --background-base: #bd1851 !important;
+  --background-highlight: #b32176 !important;
   --background-press: #b8285a !important;
-  --text-base: #fce4ee !important;
-  --text-bright-accent: #c81956 !important;
+  --text-base: #ffe3ec !important;
+  --text-bright-accent: #bd1851 !important;
 }
 [class*="homeShortcutsGrid-playButton"] {
-  background-color: #c81956 !important;
+  background-color: #bd1851 !important;
   transition: transform .25s cubic-bezier(.34,1.56,.64,1), background-color .2s ease !important;
 }
 button:hover > [class*="homeShortcutsGrid-playButton"] {
-  background-color: #bc237c !important;
+  background-color: #b32176 !important;
   transform: scale(1.1);
 }
 button:active > [class*="homeShortcutsGrid-playButton"] {
@@ -177,14 +177,14 @@ button:active > [class*="homeShortcutsGrid-playButton"] {
 .encore-dark-theme, .encore-dark-theme .encore-base-set, .encore-light-theme, .encore-light-theme .encore-base-set,
 .encore-dark-theme .encore-inverted-light-set, .encore-dark-theme .encore-muted-accent-set {
   color-scheme: light !important;
-  --background-base: #fdedf3 !important; --background-highlight: #fdd7e8 !important; --background-press: #f9d5e4 !important;
-  --background-elevated-base: #fff7fa !important; --background-elevated-highlight: #fdd7e8 !important;
-  --background-elevated-press: #f9d5e4 !important;
+  --background-base: #ffedf3 !important; --background-highlight: #ffcfde !important; --background-press: #fdc9da !important;
+  --background-elevated-base: #fff7fa !important; --background-elevated-highlight: #ffcfde !important;
+  --background-elevated-press: #fdc9da !important;
   --background-tinted-base: rgba(44,15,31,.07) !important; --background-tinted-highlight: rgba(44,15,31,.12) !important;
   --background-tinted-press: rgba(44,15,31,.17) !important;
-  --text-base: #3d1233 !important; --text-subdued: #663257 !important; --text-bright-accent: #c81956 !important;
-  --essential-base: #3d1233 !important; --essential-subdued: #8f5179 !important; --essential-bright-accent: #c81956 !important;
-  --decorative-base: #3d1233 !important; --decorative-subdued: #f2c0d6 !important; --text-announcement: #2f63d2 !important;
+  --text-base: #3d1233 !important; --text-subdued: #663257 !important; --text-bright-accent: #bd1851 !important;
+  --essential-base: #3d1233 !important; --essential-subdued: #8a4e75 !important; --essential-bright-accent: #bd1851 !important;
+  --decorative-base: #3d1233 !important; --decorative-subdued: #f7b1c9 !important; --text-announcement: #2a5bc4 !important;
 }
 .encore-dark-theme > *, .encore-dark-theme .encore-base-set > * { --parents-essential-base: #3d1233 !important; }
 
@@ -207,7 +207,7 @@ button:active > [class*="homeShortcutsGrid-playButton"] {
 .main-home-content [data-testid*="promo"] *, .main-home-content [data-testid*="banner"] *,
 .main-home-content section[style*="background"] :is(h1,h2,h3,p,span,a) { color: #3d1233 !important; }
 .main-home-content [data-testid*="promo"] button, .main-home-content [data-testid*="banner"] button {
-  background: #2f63d2 !important; color: #fff7fa !important;
+  background: #2a5bc4 !important; color: #fff7fa !important;
 }
 
 /* home shortcut tiles: rainbow pastels */
@@ -216,7 +216,7 @@ button:active > [class*="homeShortcutsGrid-playButton"] {
 .view-homeShortcutsGrid-shortcut:nth-child(6n+3) { background-color: #d9e7fd !important; }
 .view-homeShortcutsGrid-shortcut:nth-child(6n+4) { background-color: #fdefc4 !important; }
 .view-homeShortcutsGrid-shortcut:nth-child(6n+5) { background-color: #fde0cc !important; }
-.view-homeShortcutsGrid-shortcut:nth-child(6n+6) { background-color: #fdd7e8 !important; }
+.view-homeShortcutsGrid-shortcut:nth-child(6n+6) { background-color: #ffcfde !important; }
 .view-homeShortcutsGrid-shortcut * { color: #3d1233 !important; }
 
 /* filter chips: each a different pastel, selected = raspberry */
@@ -225,28 +225,28 @@ button[role="checkbox"]:nth-of-type(5n+2) > span { background-color: #d2f4e8 !im
 button[role="checkbox"]:nth-of-type(5n+3) > span { background-color: #d9e7fd !important; color: #3d1233 !important; }
 button[role="checkbox"]:nth-of-type(5n+4) > span { background-color: #fdefc4 !important; color: #3d1233 !important; }
 button[role="checkbox"]:nth-of-type(5n+5) > span { background-color: #fde0cc !important; color: #3d1233 !important; }
-button[role="checkbox"][aria-checked="true"] > span { background-color: #c81956 !important; color: #fff7fa !important; }
+button[role="checkbox"][aria-checked="true"] > span { background-color: #bd1851 !important; color: #fff7fa !important; }
 
 /* cards + library rows */
 .main-card-card { background-color: #fff7fa !important; }
 .main-card-card:hover { background-color: #ebdcfd !important; }
 .main-yourLibraryX-listItem:hover, .main-yourLibraryX-libraryItemContainer:hover,
-.main-trackList-trackListRow:hover { background-color: #fdd7e8 !important; }
+.main-trackList-trackListRow:hover { background-color: #ffcfde !important; }
 .main-trackList-trackListRow[aria-selected="true"] { background-color: #ebdcfd !important; }
 
 /* playback: purple play, colorful controls, rainbow progress */
-[data-testid="control-button-playpause"] { background-color: #7a3dd6 !important; color: #fff7fa !important; }
+[data-testid="control-button-playpause"] { background-color: #793bd6 !important; color: #fff7fa !important; }
 [data-testid="control-button-playpause"] svg { fill: #fff7fa !important; }
-[data-testid="control-button-shuffle"] { color: #167a3c !important; }
-[data-testid="control-button-skip-back"], [data-testid="control-button-skip-forward"] { color: #2f63d2 !important; }
-[data-testid="control-button-repeat"] { color: #b6460b !important; }
+[data-testid="control-button-shuffle"] { color: #147037 !important; }
+[data-testid="control-button-skip-back"], [data-testid="control-button-skip-forward"] { color: #2a5bc4 !important; }
+[data-testid="control-button-repeat"] { color: #a7400a !important; }
 .main-playButton-PlayButton button > span {
-  background-color: #c81956 !important; color: #fff7fa !important;
+  background-color: #bd1851 !important; color: #fff7fa !important;
 }
 .x-progressBar-fillColor, .x-progressBar-progressFillColor {
-  background: linear-gradient(90deg, #7a3dd6, #c81956, #b6460b) !important;
+  background: linear-gradient(90deg, #793bd6, #bd1851, #a7400a) !important;
 }
-.x-progressBar-progressBarBg { background-color: #f2c0d6 !important; }
+.x-progressBar-progressBarBg { background-color: #f7b1c9 !important; }
 .main-nowPlayingBar-container, .Root__now-playing-bar { background-color: #fff7fa !important; }
 ::selection { background: #fdefc4; color: #3d1233; }
 
@@ -254,12 +254,12 @@ button[role="checkbox"][aria-checked="true"] > span { background-color: #c81956 
 /* album-colored areas (lyrics card, banners, home header) → pastel with dark text */
 .Root__right-sidebar, .Root__right-sidebar *, .main-view-container, .main-view-container * {
   --lyrics-color-background: #ebdcfd !important; --lyrics-color-active: #3d1233 !important;
-  --lyrics-color-inactive: #663257 !important; --lyrics-color-passed: #8f5179 !important;
-  --background-color: #fdedf3 !important; --dynamic-color: #ebdcfd !important;
+  --lyrics-color-inactive: #663257 !important; --lyrics-color-passed: #8a4e75 !important;
+  --background-color: #ffedf3 !important; --dynamic-color: #ebdcfd !important;
 }
 .encore-over-media-set, .encore-announcement-set {
   --text-base: #3d1233 !important; --text-subdued: #663257 !important; --essential-base: #3d1233 !important;
-  --background-base: #ebdcfd !important; --background-highlight: #fdd7e8 !important;
+  --background-base: #ebdcfd !important; --background-highlight: #ffcfde !important;
 }
 .Root__right-sidebar [style*="background"] { background: #ebdcfd !important; background-image: none !important; color: #3d1233 !important; }
 .Root__right-sidebar [style*="color"] { color: #3d1233 !important; }
@@ -278,7 +278,7 @@ button[role="checkbox"][aria-checked="true"] > span { background-color: #c81956 
 .view-homeShortcutsGrid-shortcut:nth-child(6n+3) { background: #d9e7fd !important; }
 .view-homeShortcutsGrid-shortcut:nth-child(6n+4) { background: #fdefc4 !important; }
 .view-homeShortcutsGrid-shortcut:nth-child(6n+5) { background: #fde0cc !important; }
-.view-homeShortcutsGrid-shortcut:nth-child(6n+6) { background: #fdd7e8 !important; }
+.view-homeShortcutsGrid-shortcut:nth-child(6n+6) { background: #ffcfde !important; }
 
 /* play buttons: candy pink circle, dark icon */
 [data-testid="control-button-playpause"], [data-testid="control-button-playpause"] > span,
@@ -294,12 +294,12 @@ button[role="checkbox"][aria-checked="true"] > span { background-color: #e64c92 
 /* ---- v3: targeted from Spotify's source ---- */
 /* home header band: Spotify paints a dark #0009 gradient over the album color */
 .h1AjDPMDbQn9UTUl6owY {
-  background-image: linear-gradient(#ebdcfd 0%, #fdedf3 100%) !important; background-color: #ebdcfd !important;
+  background-image: linear-gradient(#ebdcfd 0%, #ffedf3 100%) !important; background-color: #ebdcfd !important;
 }
 /* lyrics card in the now-playing panel */
 [data-testid="lyrics-npv-section"] {
   --lyrics-color-background: #ebdcfd !important; --lyrics-color-active: #3d1233 !important;
-  --lyrics-color-inactive: #663257 !important; --lyrics-color-passed: #8f5179 !important;
+  --lyrics-color-inactive: #663257 !important; --lyrics-color-passed: #8a4e75 !important;
   background-color: #ebdcfd !important; color: #3d1233 !important;
 }
 [data-testid="lyrics-npv-section"] * { color: #3d1233 !important; }
@@ -307,7 +307,7 @@ button[role="checkbox"][aria-checked="true"] > span { background-color: #e64c92 
 [data-testid="home-page"] [style*="background-color"]:not(img):not(.view-homeShortcutsGrid-shortcut),
 [data-testid="home-page"] [style*="--background"]:not(img):not(.view-homeShortcutsGrid-shortcut) {
   background: #d9e7fd !important; background-image: none !important;
-  --background-base: #d9e7fd !important; --background-highlight: #fdd7e8 !important;
+  --background-base: #d9e7fd !important; --background-highlight: #ffcfde !important;
   --text-base: #3d1233 !important; --text-subdued: #663257 !important; --essential-base: #3d1233 !important;
 }
 [data-testid="home-page"] [style*="background-color"]:not(.view-homeShortcutsGrid-shortcut) :is(h1,h2,h3,p,span,a,div) { color: #3d1233 !important; }
@@ -323,13 +323,13 @@ button[role="checkbox"][aria-checked="true"] > span { background-color: #e64c92 
 .FBhDTxAzWggCUgjJluMU, .T2XRKvkWneSSMSOCEo40 {
   background: none !important; background-image: none !important;
 }
-.FBhDTxAzWggCUgjJluMU, .T2XRKvkWneSSMSOCEo40 { background-image: linear-gradient(#ebdcfd 0%, #fdedf3 100%) !important; }
+.FBhDTxAzWggCUgjJluMU, .T2XRKvkWneSSMSOCEo40 { background-image: linear-gradient(#ebdcfd 0%, #ffedf3 100%) !important; }
 .QQ2AC35nzC3a91SGtADg, .xuOo_KEHj_ijJpHnw0GT { background-color: #d9e7fd !important; }
 .zi6RmqyvWkAXQRvZQrty { --color-from: #d9e7fd !important; --color-to: transparent !important; }
 :root, .encore-dark-theme, .encore-dark-theme * { --background-base-high-contrast: #d9e7fd !important; }
 /* bright-accent buttons (hover play on tiles/cards): candy pink, dark icon */
 .encore-bright-accent-set, .encore-dark-theme .encore-bright-accent-set {
-  --background-base: #e64c92 !important; --background-highlight: #fdd7e8 !important; --background-press: #ebdcfd !important;
+  --background-base: #e64c92 !important; --background-highlight: #ffcfde !important; --background-press: #ebdcfd !important;
   --essential-base: #3d1233 !important; --text-base: #3d1233 !important;
 }
 
@@ -337,17 +337,17 @@ button[role="checkbox"][aria-checked="true"] > span { background-color: #e64c92 
 [data-testid="play-button"]:hover, [data-testid="play-button"]:hover > span,
 button:hover > [class*="homeShortcutsGrid-playButton"], [class*="homeShortcutsGrid-playButton"]:hover,
 [data-testid="control-button-playpause"]:hover, [data-testid="control-button-playpause"]:hover > span {
-  background-color: #fdd7e8 !important; color: #3d1233 !important;
+  background-color: #ffcfde !important; color: #3d1233 !important;
 }
 .main-home-content [data-testid*="promo"] button, .main-home-content [data-testid*="banner"] button { background: #e64c92 !important; color: #3d1233 !important; }
-:root, .encore-dark-theme { --text-announcement: #7a3dd6 !important; }
+:root, .encore-dark-theme { --text-announcement: #793bd6 !important; }
 /* entity headers (playlist / album / artist): pastel instead of the album color + black fade */
 .main-entityHeader-backgroundColor, .main-entityHeader-overlay, .main-actionBarBackground-background,
 [data-testid="playlist-page"] [style*="background-color"]:not(img), [data-testid="album-page"] [style*="background-color"]:not(img),
 [data-testid="artist-page"] [style*="background-color"]:not(img) {
-  background-color: #ebdcfd !important; background-image: linear-gradient(#ebdcfd, #fdedf3) !important;
+  background-color: #ebdcfd !important; background-image: linear-gradient(#ebdcfd, #ffedf3) !important;
 }
-.playlist-playlist-mixingBackground::after { --radial-color-to: #fdedf3 !important; }
+.playlist-playlist-mixingBackground::after { --radial-color-to: #ffedf3 !important; }
 
 /* ---- v6: tile play buttons only appear on hover (no empty pink dots) ---- */
 [class*="homeShortcutsGrid-playButton"] { background-color: transparent !important; }
@@ -355,7 +355,7 @@ button:hover > [class*="homeShortcutsGrid-playButton"], [class*="homeShortcutsGr
 .view-homeShortcutsGrid-shortcut:focus-within [class*="homeShortcutsGrid-playButton"] {
   background-color: #e64c92 !important; color: #3d1233 !important;
 }
-.view-homeShortcutsGrid-shortcut button:hover > [class*="homeShortcutsGrid-playButton"] { background-color: #fdd7e8 !important; }
+.view-homeShortcutsGrid-shortcut button:hover > [class*="homeShortcutsGrid-playButton"] { background-color: #ffcfde !important; }
 .view-homeShortcutsGrid-shortcut [class*="homeShortcutsGrid-playButton"] svg { fill: #3d1233 !important; color: #3d1233 !important; }
 
 /* ---- v7: no grey/black shadows ---- */

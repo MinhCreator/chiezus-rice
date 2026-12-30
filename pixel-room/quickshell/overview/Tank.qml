@@ -9,7 +9,7 @@ Pop {
     tool: "system"; sign: Cute.crust
     title: "system"
     cardWidth: 920; ears: "#9fd0f5"
-    readonly property color ink: "#3a1f2b"
+    readonly property color ink: Cute.k("#3a1f2b")
     property var d: ({ cpu: 0, cores: 16, temp: 0, mem: 0, memTotal: 1, swap: 0, gpu: -1, nv: "", down: 0, up: 0, disk: 0, diskTotal: 1, count: 0, apps: [] })
     property var hist: []
     property int ping: -1
@@ -137,16 +137,16 @@ Pop {
                 x: 24; y: 30; spacing: 9
                 Repeater {
                     model: [
-                        { k: "processor", v: n.d.cpu, t: Math.round(n.d.cpu * 100) + "%", c: "#ff8fb1" },
+                        { k: "processor", v: n.d.cpu, t: Math.round(n.d.cpu * 100) + "%", c: Cute.k("#ff8fb1") },
                         { k: "graphics", v: Math.max(0, n.d.gpu), t: n.d.gpu < 0 ? "?" : Math.round(n.d.gpu * 100) + "%", c: "#b48cf0" },
                         { k: "disk", v: n.d.disk / n.d.diskTotal, t: n.size(n.d.diskTotal - n.d.disk) + " free", c: "#e0a030" }
                     ]
                     Item { required property var modelData; width: 204; height: 32
                         Text { text: modelData.k; color: Qt.alpha(n.ink, 0.65); font { family: n.theme.font; pixelSize: 12 } } Text { anchors.right: parent.right; y: -2; text: modelData.t; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
-                        Rectangle { y: 19; width: 204; height: 12; color: "#f0dde6" } Rectangle { y: 19; width: Math.round(204 * Math.min(1, modelData.v) / 4) * 4; height: 12; color: modelData.v > 0.9 ? "#e8476f" : modelData.c } }
+                        Rectangle { y: 19; width: 204; height: 12; color: Cute.k("#f0dde6") } Rectangle { y: 19; width: Math.round(204 * Math.min(1, modelData.v) / 4) * 4; height: 12; color: modelData.v > 0.9 ? "#e8476f" : modelData.c } }
                 }
                 Item { width: 204; height: 50           // the last minute of work
-                    Rectangle { anchors.fill: parent; color: "#f7e8ef" } Repeater { model: 40; Rectangle { required property int index; readonly property real v: n.hist[index - 40 + n.hist.length] ?? 0; x: index * 5 + 2; height: Math.max(2, Math.round(v * 46 / 2) * 2); y: 50 - height; width: 4; color: "#ff8fb1" } }
+                    Rectangle { anchors.fill: parent; color: Cute.k("#f7e8ef") } Repeater { model: 40; Rectangle { required property int index; readonly property real v: n.hist[index - 40 + n.hist.length] ?? 0; x: index * 5 + 2; height: Math.max(2, Math.round(v * 46 / 2) * 2); y: 50 - height; width: 4; color: Cute.k("#ff8fb1") } }
                     Text { x: 6; y: 3; text: "last minute"; color: Qt.alpha(n.ink, 0.45); font { family: n.theme.font; pixelSize: 12 } } }
                 Text { text: "down " + n.size(n.d.down) + "/s    up " + n.size(n.d.up) + "/s"; color: n.ink; font { family: n.theme.font; pixelSize: 12 } }
                 Text { text: (n.ping < 0 ? "no answer from the internet" : "ping " + n.ping + " ms") + (n.d.nv ? "    nvidia " + (n.d.nv === "suspended" ? "asleep" : "awake") : ""); color: n.ink; font { family: n.theme.font; pixelSize: 12 } }
@@ -172,13 +172,13 @@ Pop {
 
     back: [
         Canvas {                        // a calm blue room with bubbles on the wallpaper
-            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint()      // repaint on light/dark switch
+            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint(); readonly property color tinted: Cute.base; onTintedChanged: requestPaint()      // repaint on light/dark switch
             anchors.fill: parent; renderStrategy: Canvas.Immediate
             onPaint: {
-                let g = getContext("2d"), W = width, H = height, D = 53 + 426, wall = Cute.isLight ? Cute.candy("#5a92ec", 0.36) : Qt.tint("#5f7fc0", Qt.alpha(Cute.shade, 0.62)); g.clearRect(0, 0, W, H);      // light: clear sky blue (was slate)
+                let g = getContext("2d"), W = width, H = height, D = 53 + 426, wall = Cute.isLight ? Cute.milk : Qt.tint("#5f7fc0", Qt.alpha(Cute.shade, 0.62)); g.clearRect(0, 0, W, H);      // light: clear sky blue (was slate)
                 g.fillStyle = String(wall); g.fillRect(0, 0, W, H); g.fillStyle = String(Qt.lighter(wall, 1.14));
                 for (let i = 0; i < 46; i++) { let x = i * 137 % W, y = i * 89 % D, s = 8 + i % 3 * 8; g.fillRect(x + 4, y, s, 4); g.fillRect(x + 4, y + s + 4, s, 4); g.fillRect(x, y + 4, 4, s); g.fillRect(x + s + 4, y + 4, 4, s); }
-                g.fillStyle = String(Cute.isLight ? Cute.floorLight : Qt.tint("#a8764f", Qt.alpha(Cute.shade, 0.55))); g.fillRect(0, D, W, H - D);
+                g.fillStyle = String(Cute.isLight ? Cute.floorLight : Qt.tint(Cute.room && !Cute.isLight ? Cute.oak : "#a8764f", Qt.alpha(Cute.shade, 0.55))); g.fillRect(0, D, W, H - D);
                 for (let j = 0; j < 6; j++) { let k = Math.round(6 - Math.sqrt(36 - (5.5 - j) * (5.5 - j))) * 4; for (let y of [j * 4, H - 4 - j * 4]) { g.clearRect(0, y, k, 4); g.clearRect(W - k, y, k, 4); } }
             }
         }

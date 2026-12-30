@@ -1,0 +1,8 @@
+{
+  "_": "the colours of each room (wallpaper): cute-scene names the room, cute-colors room puts these on. a room that isn't here gets the original pink. only the backgrounds, lines and words are blue; the accents stay a mix",
+  "blue": {
+    "dark": {"crust":"#141d33", "mantle":"#1a2540", "base":"#202e4f", "surface0":"#2b3d66", "surface1":"#36507f", "surface2":"#456498", "overlay0":"#86a3d1", "overlay1":"#9bb6df", "overlay2":"#b3cbec", "subtext0":"#c8daf5", "subtext1":"#dae7fa", "text":"#f2f7ff", "red":"#ff8fb1", "blue":"#86baff", "sapphire":"#a3cbff", "maroon":"#ff8a99", "pink":"#9bd3ff", "green":"#a9e8bd", "mauve":"#dcbdff", "peach":"#ffc39f", "yellow":"#fbe5b8", "teal":"#a3e6da"},
+    "light": {"crust":"#e2eeff", "mantle":"#d2e4ff", "base":"#edf4ff", "surface0":"#f8fbff", "surface1":"#c6dcfc", "surface2":"#aecdf8", "overlay0":"#496397", "overlay1":"#466193", "overlay2":"#3b5586", "subtext0":"#2c4574", "subtext1":"#233a66", "text":"#122650", "red":"#bd1851", "blue":"#1c5cc2", "sapphire":"#11698d", "maroon":"#b62947", "pink":"#14699f", "green":"#147037", "mauve":"#793bd6", "peach":"#a7400a", "yellow":"#7d5400", "teal":"#086e61"},
+    "pastel": {"red":"#f0648f", "pink":"#5fb4f3", "mauve":"#9d72ec", "peach":"#f8915a", "yellow":"#f5b935", "teal":"#36bfa4", "blue":"#5a92ec", "green":"#5cc27f", "maroon":"#e5587a", "sapphire":"#3fa7dc"}
+  }
+}

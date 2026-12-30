@@ -31,6 +31,8 @@ Scope {
         target: "bar"
         function autohide(): void { bar.autohide = !bar.autohide; conf.setText(JSON.stringify({ on: bar.on, autohide: bar.autohide }) + "\n"); }
         function island(): void { bar.islandTap++; }
+        function islandTint(file: string): void { bar.islandTint = ""; bar.islandTint = file; }      // test: the island takes its colour from that picture for 10 s
+        function islandShot(file: string): void { bar.islandPic = ""; bar.islandPic = file; }      // a new screenshot (cute-cam's shot.sh): its tiny picture pops out of the island
         function islandNews(kind: string): void { bar.islandSay = ""; bar.islandSay = kind; }      // song | letter | quiet: shows that news on the island, for testing      // opens / closes the island (island mode), like a click
         function look(name: string): void { bar.peek = name; }      // opens a label as if the mouse was there ("" = none), for testing
         function pet(mood: string): string { bar.petTest = mood; return bar.petMood + " (cpu " + Math.round(bar.cpu * 100) + "%)"; }      // show a mood: nap / run / worry / "" = live, for testing
@@ -42,6 +44,8 @@ Scope {
     }
     property string peek: ""
     property int islandTap: 0               // ipc bar island
+    property string islandTint: ""          // ipc bar islandTint
+    property string islandPic: ""           // ipc bar islandShot
     property string islandSay: ""           // ipc bar islandNews
     signal trayAsk(int n)
     // Super+O: do not disturb on/off; the bell says so for a moment
@@ -299,14 +303,14 @@ Scope {
             anchors { top: true; left: true; right: true }
             // island: tall only while it is open or growing / shrinking (a tall window is repainted every frame the dancer moves);
             // 56 leaves room for the bunny peeking under the small island
-            implicitHeight: !island ? 42 : isl.open || isl.busy || isl.height > 40 ? 380 : 56          // 3px of headroom on top for the weather window's cat ears; tall while the island is open
+            implicitHeight: !island ? 42 : isl.open || isl.busy || isl.height > 40 ? 380 : isl.party ? 110 : 56          // 3px of headroom on top for the weather window's cat ears; tall while the island is open
             // only the pills catch the mouse (and the top edge while hidden), so the focus bunny stays clickable
             mask: Region {
                 Region { x: 0; y: 0; width: bar.autohide ? win.width : 0; height: win.up ? 42 : 2 }
                 Region { x: pL.x; y: 0; width: pL.empty ? 0 : pL.width; height: win.up ? 42 : 0 }
                 Region { x: pM.x; y: 0; width: pM.empty ? 0 : pM.width; height: win.up ? 42 : 0 }
                 Region { x: pR.x; y: 0; width: pR.empty ? 0 : pR.width; height: win.up ? 42 : 0 }
-                Region { x: isl.x; y: 0; width: win.island ? isl.width : 0; height: win.up && win.island ? isl.height + 24 : 0 }
+                Region { x: isl.x - isl.extraL; y: 0; width: win.island ? isl.width + isl.extraL : 0; height: win.up && win.island ? isl.height + 24 : 0 }
             }
             HoverHandler { id: near; onHoveredChanged: if (!hovered) linger.restart() }
             HyprlandFocusGrab { active: isl.pinned; windows: [win]; onCleared: isl.shut() }      // a click anywhere else closes a pinned island

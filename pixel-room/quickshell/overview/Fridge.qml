@@ -13,7 +13,7 @@ Pop {
     tool: "notes"
     title: "notes"
     cardWidth: 884; ears: Qt.tint("#a9dcec", Qt.alpha(Cute.shade, 0.3))
-    readonly property color ink: "#3a1f2b"
+    readonly property color ink: Cute.k("#3a1f2b")
     readonly property color steel: "#a9dcec"
     readonly property var papers: ["#fbe3a6", "#ffc8e6", "#b8efdf", "#dcc8ff", "#ffcfae"]
     readonly property var magnets: ["flower", "love", "star", "bow", "sparkle"]
@@ -304,15 +304,15 @@ Pop {
     }
     back: [
         Canvas {                    // kitchen: tiles and a checkered floor
-            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint()      // repaint on light/dark switch
+            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint(); readonly property color tinted: Cute.base; onTintedChanged: requestPaint()      // repaint on light/dark switch
             anchors.fill: parent; renderStrategy: Canvas.Immediate
             onPaint: {
-                let g = getContext("2d"), W = width, H = height, D = H - 82, wall = Cute.isLight ? Cute.candy("#ff7fa0", 0.32) : Qt.tint("#c97f8f", Qt.alpha(Cute.shade, 0.55)); g.clearRect(0, 0, W, H);
+                let g = getContext("2d"), W = width, H = height, D = H - 82, wall = Cute.isLight ? Cute.milk : Qt.tint(Cute.k("#c97f8f"), Qt.alpha(Cute.shade, 0.55)); g.clearRect(0, 0, W, H);
                 g.fillStyle = String(wall); g.fillRect(0, 0, W, D);
                 g.fillStyle = String(Qt.lighter(wall, 1.13)); for (let y = 0; y < D; y += 40) g.fillRect(0, y, W, 3); for (let x = 20; x < W; x += 40) g.fillRect(x, 0, 3, D);
                 g.fillStyle = String(Qt.lighter(wall, 1.3)); for (let i = 0; i < 12; i++) { let x = 20 + (i * 7 % 22) * 40 + 17, y = (1 + i * 5 % 12) * 40 + 16; g.fillRect(x, y, 10, 10); g.fillRect(x - 4, y + 3, 18, 4); g.fillRect(x + 3, y - 4, 4, 18); }
-                for (let y = D, r = 0; y < H; y += 24, r++) for (let x = 0, k = 0; x < W; x += 48, k++) { g.fillStyle = String((r + k) % 2 ? Qt.tint("#fff6fa", Qt.alpha(Cute.shade, 0.45)) : Qt.tint("#ff8fb1", Qt.alpha(Cute.shade, 0.5))); g.fillRect(x, y, 48, 24); }
-                g.fillStyle = String(Qt.darker(wall, 1.5)); g.fillRect(0, D - 6, W, 6); g.fillRect(0, H - 50, W, 50);
+                for (let y = D, r = 0; y < H; y += 24, r++) for (let x = 0, k = 0; x < W; x += 48, k++) { g.fillStyle = String((r + k) % 2 ? Qt.tint("#fff6fa", Qt.alpha(Cute.shade, 0.45)) : Qt.tint(Cute.k("#ff8fb1"), Qt.alpha(Cute.shade, 0.5))); g.fillRect(x, y, 48, 24); }
+                g.fillStyle = String(Cute.isLight ? Cute.milkLine : Qt.darker(wall, 1.5)); g.fillRect(0, D - 6, W, 6); g.fillRect(0, H - 50, W, 50);
                 for (let j = 0; j < 6; j++) { let k = Math.round(6 - Math.sqrt(36 - (5.5 - j) * (5.5 - j))) * 4; for (let y of [j * 4, H - 4 - j * 4]) { g.clearRect(0, y, k, 4); g.clearRect(W - k, y, k, 4); } }
             }
         }

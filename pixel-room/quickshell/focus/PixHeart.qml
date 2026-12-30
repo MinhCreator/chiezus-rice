@@ -3,7 +3,7 @@ import QtQuick
 Item {
     id: h
     property int c: 4
-    property color color: "#ff8fb1"
+    property color color: Theme.k("#ff8fb1")
     readonly property var rows: [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
     width: 7 * c; height: 6 * c
     Repeater {

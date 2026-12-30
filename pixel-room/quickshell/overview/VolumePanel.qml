@@ -27,18 +27,18 @@ CutePanel {
             readonly property string key: [width, height, Cute.base].join()
             onKeyChanged: requestPaint()
             onPaint: {
-                let g = getContext("2d"), W = width, H = height, wall = Qt.tint(Cute.base, Qt.alpha(Cute.pink, 0.08));
+                let g = getContext("2d"), W = width, H = height, wall = Cute.isLight ? Cute.milk : Qt.tint(Cute.base, Qt.alpha(Cute.pink, 0.08));
                 g.clearRect(0, 0, W, H); g.fillStyle = String(wall); g.fillRect(0, 0, W, H);
-                g.fillStyle = String(Qt.lighter(wall, 1.12));
+                g.fillStyle = String(Cute.isLight ? Cute.milkLit : Qt.lighter(wall, 1.12));
                 for (let y = 12, r = 0; y < H; y += 36, r++) for (let x = 12 + r % 2 * 24; x < W; x += 48) { g.fillRect(x, y, 4, 4); g.fillRect(x + 8, y, 4, 4); g.fillRect(x - 2, y + 4, 16, 4); g.fillRect(x + 2, y + 8, 8, 4); g.fillRect(x + 4, y + 12, 4, 2); }
-                g.fillStyle = String(Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.55))); g.fillRect(0, 298, W, 10);
+                g.fillStyle = String(Cute.isLight ? Cute.milkDeep : Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.55))); g.fillRect(0, 298, W, 10);
                 g.fillStyle = String(Qt.alpha(Cute.shade, 0.5)); g.fillRect(0, 308, W, 6);
             }
         },
         Item {                                  // the radio around the dial
             x: 36; y: 26; width: 376; height: 272
-            PixBox { anchors.fill: parent; radius: 30; u: 6; color: Qt.tint(Cute.surface0, Qt.alpha(Cute.pink, 0.15)); line: Cute.crust }
-            PixBox { x: 12; y: 12; width: parent.width - 24; height: parent.height - 24; radius: 22; u: 6; color: Cute.isLight ? Cute.candy("#b48ef0", 0.26) : Qt.darker(Cute.surface0, 1.1) }      // light: a lilac screen (darker() of near-white was grey)
+            PixBox { anchors.fill: parent; radius: 30; u: 6; color: Cute.isLight ? Cute.k("#ff9dbf") : Qt.tint(Cute.surface0, Qt.alpha(Cute.pink, 0.15)); line: Cute.crust }
+            PixBox { x: 12; y: 12; width: parent.width - 24; height: parent.height - 24; radius: 22; u: 6; color: Cute.isLight ? Cute.k("#fff3f7") : Qt.darker(Cute.surface0, 1.1) }      // light: a lilac screen (darker() of near-white was grey)
             Repeater {                          // speaker holes, they shake with the sound
                 model: 2
                 Grid {
@@ -108,7 +108,7 @@ CutePanel {
             readonly property string key: [Math.round(w.vol * 60), dial.hue, Cute.surface0].join()
             onKeyChanged: requestPaint()
             onPaint: {
-                let g = getContext("2d"), c = 6, lit = Math.round(w.vol * 60) / 60, on = String(dial.hue), edge = String(Qt.lighter(dial.hue, 1.15)), off = String(Cute.surface0);
+                let g = getContext("2d"), c = 6, lit = Math.round(w.vol * 60) / 60, on = String(dial.hue), edge = String(Qt.lighter(dial.hue, 1.15)), off = String(Cute.isLight ? Cute.k("#fbc6d7") : Cute.surface0);
                 g.clearRect(0, 0, width, height);
                 for (let y = 0; y < 46; y++)
                     for (let x = 0; x < 49; x++) {
@@ -163,7 +163,7 @@ CutePanel {
                 readonly property bool on: modelData === w.out
                 width: 60; height: 60
                 transform: Hop { press: om.pressed }
-                PixBox { anchors.fill: parent; radius: 18; color: o.on ? w.tint : Qt.alpha(Cute.wash, om.containsMouse ? 0.16 : 0.08) }
+                PixBox { anchors.fill: parent; radius: 18; color: o.on ? w.tint : Cute.isLight ? (om.containsMouse ? "#ffffff" : Cute.k("#fff0f5")) : Qt.alpha(Cute.wash, om.containsMouse ? 0.16 : 0.08) }
                 PixIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: om.pressed ? 2 : 0; icon: w.face(o.modelData); size: 39; color: o.on ? Cute.crust : Cute.text }
                 MouseArea { id: om; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onContainsMouseChanged: dev.over = containsMouse ? w.nice(o.modelData) : ""; onClicked: { Cute.sfx("on"); Pipewire.preferredDefaultAudioSink = o.modelData; } }
             }

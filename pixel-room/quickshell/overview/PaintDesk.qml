@@ -26,7 +26,7 @@ PanelWindow {
     WlrLayershell.namespace: "cute-paint"
     WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
-    readonly property color ink: "#3a1f2b"
+    readonly property color ink: Cute.k("#3a1f2b")
     readonly property color wood: "#a8703f"
     property string tool: "pen"
     readonly property var tools: [
@@ -119,7 +119,7 @@ PanelWindow {
     Item {
         anchors.fill: parent
         opacity: d.f
-        Rectangle { anchors.fill: parent; color: Qt.rgba(0.13, 0.06, 0.10, 0.62) }
+        Rectangle { anchors.fill: parent; color: Qt.alpha(Cute.k("#210f1a"), 0.62) }
 
         Item {
             id: keys
@@ -195,7 +195,7 @@ PanelWindow {
                         if (d.cur && d.cur.kind !== "pen" && d.cur.kind !== "marker") d.draw(g, d.cur);
                         let c = d.crop;
                         if (c && c.w > 2 && c.h > 2) {
-                            g.fillStyle = "rgba(20,8,14,0.55)";
+                            g.fillStyle = String(Qt.alpha(Cute.k("#14080e"), 0.55));
                             g.fillRect(0, 0, width, c.y); g.fillRect(0, c.y + c.h, width, height - c.y - c.h);
                             g.fillRect(0, c.y, c.x, c.h); g.fillRect(c.x + c.w, c.y, width - c.x - c.w, c.h);
                             g.strokeStyle = "#fff6fa"; g.lineWidth = 2; g.setLineDash([6, 4]); g.strokeRect(c.x, c.y, c.w, c.h);

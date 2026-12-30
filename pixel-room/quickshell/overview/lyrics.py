@@ -100,4 +100,6 @@ def main():
     print(json.dumps([{"t": l.get("time", 0), "x": str(l.get("text") or ""), "r": str(r or "")} for l, r in zip(lines, ro)], ensure_ascii=False))
 
 
-main()
+if len(sys.argv) > 2 and sys.argv[1] == "--romaji":      # lyrics.py --romaji TITLE ARTIST -> the same words in romaji ("" = no Japanese in it)
+    print(json.dumps(romaji([{"text": a} for a in sys.argv[2:]]) or [""] * len(sys.argv[2:])))
+else: main()

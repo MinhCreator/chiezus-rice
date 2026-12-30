@@ -26,8 +26,8 @@ Pop {
     readonly property int colw: 187
     property int beat: 0
     Timer { running: p.open; repeat: true; interval: 480; onTriggered: p.beat++ }
-    readonly property color cork: Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.46))
-    readonly property color wood: Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.7))
+    readonly property color cork: Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.46))
+    readonly property color wood: Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.7))
     function isLink(c) { return !c.image && /^(https?:\/\/|www\.)\S+$/i.test(c.text.trim()); }
     function hexOf(c) { let m = c.image ? null : c.text.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i); return m ? m[0] : ""; }
     function picH(c) { let d = c.dim.split(" x ").map(Number); return d.length === 2 && d[0] > 0 ? Math.round(Math.max(64, Math.min(150, 152 * d[1] / d[0]))) : 100; }
@@ -93,7 +93,7 @@ Pop {
     component Paper: Rectangle {            // a sheet with a hard pixel shadow
         property bool up: false
         property color edge: "#fff6fa"
-        Rectangle { z: -1; x: parent.up ? 8 : 4; y: parent.up ? 10 : 4; width: parent.width; height: parent.height; color: Qt.rgba(0.16, 0.05, 0.1, parent.up ? 0.45 : 0.35) }
+        Rectangle { z: -1; x: parent.up ? 8 : 4; y: parent.up ? 10 : 4; width: parent.width; height: parent.height; color: Qt.alpha(Cute.k("#290d1a"), parent.up ? 0.45 : 0.35) }
         Rectangle { z: -1; visible: parent.up; x: -3; y: -3; width: parent.width + 6; height: parent.height + 6; color: parent.edge }
     }
 
@@ -198,7 +198,7 @@ Pop {
                         Component {
                             id: photo
                             Paper {                         // polaroid
-                                up: it.on; color: "#fff2f6"; edge: Cute.accent
+                                up: it.on; color: Cute.k("#fff2f6"); edge: Cute.accent
                                 Rectangle { x: 8; y: 8; width: parent.width - 16; height: parent.height - 36; color: Cute.crust }
                                 Image {
                                     id: pic
@@ -234,7 +234,7 @@ Pop {
                         Component {
                             id: paint
                             Paper {                         // paint sample of a copied colour
-                                up: it.on; color: "#fff2f6"; edge: Cute.accent
+                                up: it.on; color: Cute.k("#fff2f6"); edge: Cute.accent
                                 Rectangle { x: 6; y: 6; width: parent.width - 12; height: parent.height - 34; color: p.hexOf(it.modelData) || "black" }
                                 Text { x: 10; y: parent.height - 22; text: p.hexOf(it.modelData); color: Cute.crust; font { family: p.theme.font; pixelSize: 13 } }
                             }

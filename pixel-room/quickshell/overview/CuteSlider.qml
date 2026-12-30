@@ -31,7 +31,7 @@ Item {
                 readonly property bool last: index === Math.max(0, Math.ceil(s.shown * s.blocks - 0.5) - 1)
                 x: Math.round(index * track.step); width: Math.round(track.step) - 3
                 height: last ? 22 : 14; y: (22 - height) / 2
-                color: lit ? (s.off ? Cute.overlay0 : last ? Cute.text : s.tint) : Cute.surface0
+                color: lit ? (s.off ? Cute.overlay0 : last ? Cute.text : s.tint) : Cute.rest
             }
         }
         MouseArea {

@@ -9,11 +9,11 @@ import "KeyNames.js" as KeyNames
 Pop {
     id: n
     title: "my workshop"
-    cardWidth: 1000; ears: "#d8d0e0"
-    readonly property color ink: "#3a1f2b"
+    cardWidth: 1000; ears: Cute.k("#d8d0e0")
+    readonly property color ink: Cute.k("#3a1f2b")
     readonly property color paper: Cute.isLight ? "#fff6fa" : "#fbefd8"      // light: pink-white paper (cream went beige)
-    function well(a) { return Cute.isLight ? Qt.alpha("#d06aa8", a * 1.6) : Qt.alpha(n.ink, a); }      // little card fills: pink in light, not plum-on-cream beige
-    readonly property color wood: "#a8703f"
+    function well(a) { return Cute.isLight ? Qt.alpha(Cute.k("#d06aa8"), a * 1.6) : Qt.alpha(n.ink, a); }      // little card fills: pink in light, not plum-on-cream beige
+    readonly property color wood: Cute.room && !Cute.isLight ? "#6474c9" : "#a8703f"
     // the drawers on the left are categories; each has tabs along the top of its page
     readonly property var pages: [
         { id: "me", name: "me", art: "heart", say: "", tabs: [{ id: "profile", name: "profile", c: mePage }, { id: "help", name: "help & backup", c: helpPage }] },
@@ -206,22 +206,22 @@ Pop {
     property bool typing: false
     // ---- colours: the same sums as cute-colors, so the preview is what you get
     function hex2(c) { let x = Qt.color(c); return "#" + [x.r, x.g, x.b].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join(""); }
-    function turned(c, h) { if (!h) return c; let x = Qt.color(c); if (x.hslSaturation <= 0) return c; return n.hex2(Qt.hsla((x.hslHue + h / 360 + 1) % 1, x.hslSaturation, x.hslLightness, 1)); }
+    function turned(c, h) { if (!h) return c; let x = Qt.color(c); if (x.hslSaturation <= 0 || (n.col.room && (x.hslHue * 360 < 195 || x.hslHue * 360 > 245))) return c; return n.hex2(Qt.hsla((x.hslHue + h / 360 + 1) % 1, x.hslSaturation, x.hslLightness, 1)); }
     function tryColour(k) {
         let o = n.col.orig || {};
         if (n.picks[k]) return n.picks[k];
         for (let p in n.picks) if (o[p] && o[k] && o[p].toLowerCase() === o[k].toLowerCase()) return n.picks[p];      // keys that shared a colour stay together
-        return n.turned(o[k] || "#ff00ff", n.hue);
+        return n.turned(o[k] || Cute.k("#ff00ff"), n.hue);
     }
-    readonly property var colourKeys: [["red", "accent"], ["pink", "pink"], ["mauve", "lavender"], ["peach", "peach"], ["yellow", "butter"], ["teal", "mint"]]
+    readonly property var colourKeys: [["red", "accent"], ["pink", n.col.room ? "sky" : "pink"], ["mauve", "lavender"], ["peach", "peach"], ["yellow", "butter"], ["teal", "mint"]]
     function swatches(k) {          // 12 of the same lightness, all around the wheel
-        let o = Qt.color((n.col.orig || {})[k] || "#ff8fb1"), l = [];
+        let o = Qt.color((n.col.orig || {})[k] || Cute.k("#ff8fb1")), l = [];
         for (let i = 0; i < 12; i++) l.push(n.hex2(Qt.hsla((o.hslHue + i / 12) % 1, Math.max(0.55, o.hslSaturation), o.hslLightness, 1)));
         return l;
     }
-    function changed() { return n.hue !== (n.col.hue || 0) || JSON.stringify(n.picks) !== JSON.stringify(n.col.keys || {}); }
+    function unsaved() { return n.hue !== (n.col.hue || 0) || JSON.stringify(n.picks) !== JSON.stringify(n.col.keys || {}); }
     function useColours() {
-        if (!n.changed()) { n.talk("that's what you have!"); return; }
+        if (!n.unsaved()) { n.talk("that's what you have!"); return; }
         Cute.sfx("ok"); n.talk("painting..."); colour.command = ["cute-colors", "apply", JSON.stringify({ hue: n.hue, keys: n.picks })]; colour.running = true;
     }
 
@@ -313,7 +313,7 @@ Pop {
         }
         // the work bench
         Rectangle { x: 0; y: parent.height - 30; width: parent.width; height: 30; color: Cute.isLight ? Cute.floorLight : Qt.tint(Cute.base, Qt.alpha(n.wood, 0.55)) }
-        Rectangle { x: 0; y: parent.height - 30; width: parent.width; height: 4; color: Cute.isLight ? Cute.candy("#ffa36b", 0.75) : Qt.tint(Cute.base, Qt.alpha(n.wood, 0.85)) }
+        Rectangle { x: 0; y: parent.height - 30; width: parent.width; height: 4; color: Cute.isLight ? Cute.milkLine : Qt.tint(Cute.base, Qt.alpha(n.wood, 0.85)) }
         // a lamp hanging from the ceiling, glowing softly
         Item {
             x: 300; y: 0; width: 60; height: 60
@@ -439,7 +439,7 @@ Pop {
                         transform: Hop { press: dm.pressed; high: 4 }
                         PixBox { x: dr.on ? 16 : dm.containsMouse ? 6 : 0; Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                             width: 198; height: 34; radius: 6; u: 4
-                            color: dr.on ? Cute.pink : Cute.isLight ? Cute.candy("#9d72ec", dm.containsMouse ? 0.42 : 0.26) : dm.containsMouse ? Qt.tint(Cute.base, Qt.alpha(n.wood, 0.7)) : Qt.tint(Cute.base, Qt.alpha(n.wood, 0.5))
+                            color: dr.on ? Cute.pink : Cute.isLight ? (dm.containsMouse ? "#ffffff" : Cute.k("#fff0f5")) : dm.containsMouse ? Qt.tint(Cute.base, Qt.alpha(n.wood, 0.7)) : Qt.tint(Cute.base, Qt.alpha(n.wood, 0.5))
                             line: dr.on ? "#fff6fa" : "transparent"
                             PixSprite { x: 10; anchors.verticalCenter: parent.verticalCenter; art: dr.modelData.art; c: 2; body: dr.on ? n.ink : Cute.butter; accent: dr.on ? n.ink : Cute.pink }
                             Text { x: 44; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.name; color: dr.on ? n.ink : Cute.text; font { family: n.theme.font; pixelSize: 15 } }
@@ -489,7 +489,7 @@ Pop {
         Item {
             id: board
             x: 244; y: 8; width: scene.width - 244; height: 558
-            PixBox { anchors.fill: parent; radius: 10; u: 4; color: n.paper; line: Cute.isLight ? "#e48bb8" : Qt.darker(n.paper, 1.6) }
+            PixBox { anchors.fill: parent; radius: 10; u: 4; color: n.paper; line: Cute.isLight ? Cute.k("#e48bb8") : Qt.darker(n.paper, 1.6) }
             PixBox { anchors.horizontalCenter: parent.horizontalCenter; y: -8; width: 90; height: 20; radius: 6; u: 4; color: Cute.subtext }
             Text { visible: !n.searching; x: 22; y: 22 + Math.round(n.swapY / 2) * 2; opacity: n.swapA; text: n.pages[n.page].name; color: n.ink; font { family: n.theme.font; pixelSize: 21 } }
             Rectangle { x: 22; y: 54; width: parent.width - 44; height: 4; color: n.well(0.15) }
@@ -779,9 +779,9 @@ Pop {
                             readonly property int deg: index * 30
                             width: 24; height: 30
                             transform: Hop { press: hsm.pressed; high: 3 }
-                            PixBox { anchors.fill: parent; radius: 5; u: 2; color: n.turned((n.col.orig || {}).base || "#482a37", hs.deg); line: n.hue === hs.deg ? Cute.accent : "transparent" }
-                            Rectangle { anchors.centerIn: parent; width: 8; height: 8; color: n.turned((n.col.orig || {}).red || "#ff8fb1", hs.deg) }
-                            MouseArea { id: hsm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { n.hue = hs.deg; Cute.sfx("tick"); n.talk(hs.deg === 0 ? "your pink!" : "ooh, try it on?"); } }
+                            PixBox { anchors.fill: parent; radius: 5; u: 2; color: n.turned((n.col.orig || {}).base || Cute.k("#482a37"), hs.deg); line: n.hue === hs.deg ? Cute.accent : "transparent" }
+                            Rectangle { anchors.centerIn: parent; width: 8; height: 8; color: n.turned((n.col.orig || {}).red || Cute.k("#ff8fb1"), hs.deg) }
+                            MouseArea { id: hsm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { n.hue = hs.deg; Cute.sfx("tick"); n.talk(hs.deg === 0 ? (n.col.room ? "like the room!" : "your pink!") : "ooh, try it on?"); } }
                         }
                     }
                 }
@@ -828,13 +828,15 @@ Pop {
             }
             Row {
                 y: 210; spacing: 8
-                Chip { text: "use these"; tint: "#a3e6da"; on: n.changed(); onHit: n.useColours() }
-                Chip { text: "back to my pink"; onHit: { n.hue = 0; n.picks = {}; Cute.sfx("off"); colour.command = ["cute-colors", "reset"]; colour.running = true; n.talk("back to the original!"); } }
-                Chip { text: "forget changes"; visible: n.changed(); onHit: { n.hue = n.col.hue || 0; n.picks = n.col.keys || {}; n.talk("as you were."); } }
+                Chip { text: "use these"; tint: "#a3e6da"; on: n.unsaved(); onHit: n.useColours() }
+                Chip { text: n.col.room ? "back to the room's " + n.col.room : "back to my pink"; onHit: { n.hue = 0; n.picks = {}; Cute.sfx("off"); colour.command = ["cute-colors", "reset"]; colour.running = true; n.talk("back to the original!"); } }
+                Chip { text: "forget changes"; visible: n.unsaved(); onHit: { n.hue = n.col.hue || 0; n.picks = n.col.keys || {}; n.talk("as you were."); } }
                 Chip { text: "share mine..."; onHit: n.colourFile("share") }
                 Chip { text: "open a shared one..."; onHit: n.colourFile("take") }
             }
             // ready-made palettes (Presets.qml)
+            Chip { x: parent.width - width; y: 250; text: "match my wallpaper"; on: n.col.follow !== false
+                onHit: { let to = n.col.follow === false; Cute.sfx(to ? "ok" : "off"); colour.command = ["cute-colors", "follow", to ? "on" : "off"]; colour.running = true; n.talk(to ? "colours follow the room now!" : "ok, colours stay put."); } }
             Text { y: 256; text: "ready-made"; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
             Row {
                 y: 282; spacing: 8
@@ -863,8 +865,8 @@ Pop {
                         width: sn.implicitWidth + 50; height: 32
                         transform: Hop { press: csm.pressed; high: 3 }
                         PixBox { anchors.fill: parent; radius: 7; u: 4; color: csm.containsMouse ? n.well(0.16) : n.well(0.08) }
-                        Rectangle { x: 8; y: 9; width: 14; height: 14; color: cset.v.keys && cset.v.keys.red ? cset.v.keys.red : n.turned((n.col.orig || {}).red || "#ff8fb1", cset.v.hue || 0) }
-                        Rectangle { x: 22; y: 9; width: 14; height: 14; color: n.turned((n.col.orig || {}).base || "#482a37", cset.v.hue || 0) }
+                        Rectangle { x: 8; y: 9; width: 14; height: 14; color: cset.v.keys && cset.v.keys.red ? cset.v.keys.red : n.turned((n.col.orig || {}).red || Cute.k("#ff8fb1"), cset.v.hue || 0) }
+                        Rectangle { x: 22; y: 9; width: 14; height: 14; color: n.turned((n.col.orig || {}).base || Cute.k("#482a37"), cset.v.hue || 0) }
                         Text { id: sn; x: 42; anchors.verticalCenter: parent.verticalCenter; text: cset.modelData; color: n.ink; font { family: n.theme.font; pixelSize: 13 } }
                         MouseArea { id: csm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton
                             onClicked: e => {
@@ -997,7 +999,7 @@ Pop {
                 Item {
                     id: peekBar
                     width: parent.width; height: 62
-                    PixBox { anchors.fill: parent; radius: 10; u: 2; color: "#2a1d29"; line: Qt.alpha(n.ink, 0.35) }
+                    PixBox { anchors.fill: parent; radius: 10; u: 2; color: Cute.k("#2a1d29"); line: Qt.alpha(n.ink, 0.35) }
                     Repeater { model: 7; Rectangle { required property int index; x: 20 + index * 86 + (index % 2) * 30; y: 46 - (index % 3) * 6; width: 4; height: 4; color: "#ffffff"; opacity: 0.12 + (index % 3) * 0.06 } }
                     Text { anchors { right: parent.right; rightMargin: 10; bottom: parent.bottom; bottomMargin: 5 } text: "your bar, live"; color: Qt.alpha("#ffffff", 0.35); font { family: n.theme.font; pixelSize: 10 } }
                     Repeater {
@@ -1019,7 +1021,7 @@ Pop {
                                 Repeater { model: spotBox.here
                                     PixSprite { required property string modelData; anchors.verticalCenter: parent.verticalCenter
                                         art: (barSpots.parts.find(p => p[0] === modelData) || [])[2] || "dot"; c: 2
-                                        body: ({ ws: Cute.accent, sky: "#f1cfe2", song: Cute.pink, bat: Cute.butter, bell: Cute.butter, tray: Cute.mauve })[modelData]; accent: Cute.accent } } }
+                                        body: ({ ws: Cute.accent, sky: Cute.k("#f1cfe2"), song: Cute.pink, bat: Cute.butter, bell: Cute.butter, tray: Cute.mauve })[modelData]; accent: Cute.accent } } }
                         }
                     }
                     Text { visible: !barSpots.order.some(k => barSpots.spots[k] !== "off"); anchors.centerIn: parent; text: "an empty bar! drag something up ♡"; color: Qt.alpha("#ffffff", 0.5); font { family: n.theme.font; pixelSize: 12 } }
@@ -1151,7 +1153,11 @@ Pop {
                             onHit: { Cute.setPref("barMode", modelData[0]); n.talk(modelData[0] === "island" ? "tap the island to open it!" : "back to little windows."); } } } } }
             Line { visible: (Cute.pref("barMode") || "windows") === "island"; label: "island extras"; hint: "pat the bunny for a heart! scroll the island to hop workspaces, right click for quiet, middle click to pause"
                 Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
-                    Repeater { model: [["islandPet", "bunny"], ["islandNews", "news pop-ups"]]
+                    Repeater { model: [["islandPet", "bunny"], ["islandNews", "news pop-ups"], ["islandLive", "timer"], ["islandOsd", "volume"]]
+                        Chip { required property var modelData; text: modelData[1]; on: Cute.pref(modelData[0]) ?? true; onHit: Cute.setPref(modelData[0], !(Cute.pref(modelData[0]) ?? true)) } } } }
+            Line { visible: (Cute.pref("barMode") || "windows") === "island"; label: "island looks"; hint: "colours from the song cover, snow in winter"
+                Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                    Repeater { model: [["islandSongColor", "song colour"], ["islandSeason", "seasons"]]
                         Chip { required property var modelData; text: modelData[1]; on: Cute.pref(modelData[0]) ?? true; onHit: Cute.setPref(modelData[0], !(Cute.pref(modelData[0]) ?? true)) } } } }
             Item {                              // a heading
                 width: parent.width; height: 40
@@ -1544,9 +1550,9 @@ Pop {
                         readonly property bool on: (modelData[0] === "dark") === n.dark
                         width: 160; height: 110
                         transform: Hop { press: mdm.pressed; high: 6 }
-                        PixBox { anchors.fill: parent; radius: 12; u: 4; color: md.modelData[0] === "dark" ? "#482a37" : "#fbe5ee"; line: md.on ? Cute.accent : Qt.alpha(n.ink, 0.25) }
+                        PixBox { anchors.fill: parent; radius: 12; u: 4; color: md.modelData[0] === "dark" ? Cute.k("#482a37") : Cute.k("#fbe5ee"); line: md.on ? Cute.accent : Qt.alpha(n.ink, 0.25) }
                         PixSprite { anchors.horizontalCenter: parent.horizontalCenter; y: 14; art: md.modelData[2]; c: 4; body: Cute.butter; accent: Cute.butter }
-                        Text { anchors.horizontalCenter: parent.horizontalCenter; y: 80; text: md.modelData[1]; color: md.modelData[0] === "dark" ? "#fff2f6" : "#482a37"; font { family: n.theme.font; pixelSize: 15 } }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; y: 80; text: md.modelData[1]; color: md.modelData[0] === "dark" ? Cute.k("#fff2f6") : Cute.k("#482a37"); font { family: n.theme.font; pixelSize: 15 } }
                         MouseArea { id: mdm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                             onClicked: { if (md.on) return; Cute.sfx("on"); n.talk(md.modelData[0] === "dark" ? "lights down..." : "good morning!"); n.run("$HOME/.local/bin/theme-toggle " + md.modelData[0]); } }
                     }
@@ -1790,8 +1796,8 @@ Pop {
                     Text { x: 10; y: 9; width: parent.width - 220; elide: Text.ElideRight; text: kr.modelData[0]; color: n.ink; font { family: n.theme.font; pixelSize: 14 } }
                     Row { anchors.right: parent.right; anchors.rightMargin: 10; y: 6; spacing: 6
                         Text { visible: kr.now !== kr.def; y: 3; text: "changed"; color: Cute.isLight ? "#bc237c" : Cute.accent; font { family: n.theme.font; pixelSize: 11 } }
-                        PixBox { width: kcap.implicitWidth + 16; height: 24; radius: 6; u: 2; color: kr.now === "" ? n.well(0.1) : Cute.butter; line: "#3a1f2b"
-                            Text { id: kcap; anchors.centerIn: parent; text: kr.now === "" ? "off" : KeyNames.toBookKeys(kr.now); color: "#3a1f2b"; font { family: n.theme.font; pixelSize: 13 } } } }
+                        PixBox { width: kcap.implicitWidth + 16; height: 24; radius: 6; u: 2; color: kr.now === "" ? n.well(0.1) : Cute.butter; line: Cute.k("#3a1f2b")
+                            Text { id: kcap; anchors.centerIn: parent; text: kr.now === "" ? "off" : KeyNames.toBookKeys(kr.now); color: Cute.k("#3a1f2b"); font { family: n.theme.font; pixelSize: 13 } } } }
                     MouseArea { id: krm; width: parent.width; height: 36; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: { if (kr.editing) { n.keyEdit = ""; return; }
                             let parts = KeyNames.norm(kr.now || kr.def).split("+"); let m = {}; parts.slice(0, -1).forEach(x => m[x] = true);
@@ -1807,7 +1813,7 @@ Pop {
                             Text { y: 7; text: "+"; color: n.ink; font { family: n.theme.font; pixelSize: 14 } }
                             Item { width: 110; height: 30
                                 PixBox { anchors.fill: parent; radius: 7; u: 4; color: "#fff6fa"; line: kgrab.activeFocus ? Cute.accent : Qt.alpha(n.ink, 0.25) }
-                                Text { anchors.centerIn: parent; text: n.keyKey ? KeyNames.toBookKeys(n.keyKey) : kgrab.activeFocus ? "press a key" : "click, then press"; color: n.keyKey ? "#3a1f2b" : Qt.alpha("#3a1f2b", 0.45); font { family: n.theme.font; pixelSize: 13 } }
+                                Text { anchors.centerIn: parent; text: n.keyKey ? KeyNames.toBookKeys(n.keyKey) : kgrab.activeFocus ? "press a key" : "click, then press"; color: n.keyKey ? Cute.k("#3a1f2b") : Qt.alpha(Cute.k("#3a1f2b"), 0.45); font { family: n.theme.font; pixelSize: 13 } }
                                 MouseArea { anchors.fill: parent; onClicked: kgrab.forceActiveFocus() }
                                 Item { id: kgrab; focus: kr.editing
                                     onActiveFocusChanged: n.typing = activeFocus

@@ -9,7 +9,7 @@ Pop {
     tool: "draw"; sign: Cute.crust
     title: "draw"
     cardWidth: 924; ears: "#ff9f5f"
-    readonly property color ink: "#3a1f2b"
+    readonly property color ink: Cute.k("#3a1f2b")
     readonly property int gw: 320
     readonly property int gh: 220
     readonly property int px: 2
@@ -129,7 +129,7 @@ Pop {
         Rectangle { x: 318; y: -26; width: 20; height: 40; color: "#a8703f" } Rectangle { x: 318; y: -26; width: 4; height: 40; color: "#c98f5a" }
         Rectangle { x: 80; y: 440; width: 16; height: 60; color: "#8a5830" } Rectangle { x: 560; y: 440; width: 16; height: 60; color: "#8a5830" }
         Rectangle { x: 10; y: 12; width: 652; height: 452; color: Qt.rgba(0.1, 0, 0.05, 0.35) }
-        Rectangle { x: 0; y: 4; width: 656; height: 454; color: "#e9d3dc" }
+        Rectangle { x: 0; y: 4; width: 656; height: 454; color: Cute.k("#e9d3dc") }
         Rectangle { x: 0; y: 454; width: 656; height: 14; color: "#a8703f" } Rectangle { x: 0; y: 454; width: 656; height: 4; color: "#c98f5a" }
         Canvas {
             id: board
@@ -257,14 +257,14 @@ Pop {
 
     back: [
         Canvas {                        // studio: green wall with paint splashes, wooden floor
-            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint()      // repaint on light/dark switch
+            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint(); readonly property color tinted: Cute.base; onTintedChanged: requestPaint()      // repaint on light/dark switch
             anchors.fill: parent; renderStrategy: Canvas.Immediate
             onPaint: {
-                let g = getContext("2d"), W = width, H = height, D = H - 82, wall = Cute.isLight ? Cute.candy("#3fc4b4", 0.4) : Qt.tint("#6fae9c", Qt.alpha(Cute.shade, 0.62)), wood = Cute.isLight ? Cute.floorLight : Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.64)); g.clearRect(0, 0, W, H);
+                let g = getContext("2d"), W = width, H = height, D = H - 82, wall = Cute.isLight ? Cute.milk : Qt.tint("#6fae9c", Qt.alpha(Cute.shade, 0.62)), wood = Cute.isLight ? Cute.floorLight : Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.64)); g.clearRect(0, 0, W, H);
                 g.fillStyle = String(wall); g.fillRect(0, 0, W, D); g.fillStyle = String(Qt.lighter(wall, 1.1)); for (let x = 0; x < W; x += 64) g.fillRect(x, 0, 4, D);
-                for (let [x, y, c] of [[150, 14, "#ff8fb1"], [520, 22, "#fbd45f"], [690, 40, "#7fb7ee"], [716, 20, "#b48cf0"]]) { g.fillStyle = String(Qt.tint(c, Qt.alpha(Cute.shade, 0.35))); g.fillRect(x, y, 16, 12); g.fillRect(x + 4, y - 4, 8, 20); g.fillRect(x + 20, y + 10, 4, 4); g.fillRect(x - 8, y + 2, 4, 4); g.fillRect(x + 6, y + 18, 4, 8); }
+                for (let [x, y, c] of [[150, 14, Cute.k("#ff8fb1")], [520, 22, "#fbd45f"], [690, 40, "#7fb7ee"], [716, 20, "#b48cf0"]]) { g.fillStyle = String(Qt.tint(c, Qt.alpha(Cute.shade, 0.35))); g.fillRect(x, y, 16, 12); g.fillRect(x + 4, y - 4, 8, 20); g.fillRect(x + 20, y + 10, 4, 4); g.fillRect(x - 8, y + 2, 4, 4); g.fillRect(x + 6, y + 18, 4, 8); }
                 g.fillStyle = String(wood); g.fillRect(0, D, W, H - D); g.fillStyle = String(Qt.lighter(wood, 1.2)); g.fillRect(0, D, W, 4);
-                g.fillStyle = String(Qt.darker(wood, 1.15)); for (let y = D + 26, r = 0; y < H; y += 26, r++) { g.fillRect(0, y, W, 3); for (let x = 60 + r % 2 * 90; x < W; x += 180) g.fillRect(x, y - 26, 3, 26); }
+                g.fillStyle = String(Cute.isLight ? Cute.milkLine : Qt.darker(wood, 1.15)); for (let y = D + 26, r = 0; y < H; y += 26, r++) { g.fillRect(0, y, W, 3); for (let x = 60 + r % 2 * 90; x < W; x += 180) g.fillRect(x, y - 26, 3, 26); }
                 for (let j = 0; j < 6; j++) { let k = Math.round(6 - Math.sqrt(36 - (5.5 - j) * (5.5 - j))) * 4; for (let y of [j * 4, H - 4 - j * 4]) { g.clearRect(0, y, k, 4); g.clearRect(W - k, y, k, 4); } }
             }
         }

@@ -16,14 +16,14 @@ ShellRoot {
 
     // palette: Rhodochrosite Light (see ~/.config/cute/colors.json)
     // dark mode keeps its fixed colours; light mode follows my pastel palette
-    readonly property color cBase: Cute.isLight ? Cute.base : "#482a37"
-    readonly property color cCard: Cute.isLight ? Cute.mantle : "#3f2531"
-    readonly property color cWin: Cute.isLight ? Cute.surface1 : "#5a3646"
-    readonly property color cAccent: Cute.isLight ? Cute.accent : "#ff8fb1"
-    function wsHue(id) { return Cute.isLight ? cAccent : ["#ff8fb1", "#ffb38f", "#c9a0ff", "#8fdccd", "#f5dfa8", "#ff9fd0"][((id || 1) - 1) % 6]; }      // each workspace its own candy colour
-    readonly property color cAccent2: Cute.isLight ? Cute.pink : "#ffc8e6"
-    readonly property color cText: Cute.isLight ? Cute.text : "#fff2f6"
-    readonly property color cSub: Cute.isLight ? Cute.subtext : "#d8b4c3"
+    readonly property color cBase: Cute.isLight ? Cute.base : Cute.k("#482a37")
+    readonly property color cCard: Cute.isLight ? Cute.mantle : Cute.k("#3f2531")
+    readonly property color cWin: Cute.isLight ? Cute.surface1 : Cute.k("#5a3646")
+    readonly property color cAccent: Cute.isLight ? Cute.accent : Cute.k("#ff8fb1")
+    function wsHue(id) { return Cute.isLight ? cAccent : [Cute.k("#ff8fb1"), "#ffb38f", "#c9a0ff", "#8fdccd", "#f5dfa8", "#ff9fd0"][((id || 1) - 1) % 6]; }      // each workspace its own candy colour
+    readonly property color cAccent2: Cute.isLight ? Cute.pink : Cute.k("#ffc8e6")
+    readonly property color cText: Cute.isLight ? Cute.text : Cute.k("#fff2f6")
+    readonly property color cSub: Cute.isLight ? Cute.subtext : Cute.k("#d8b4c3")
     readonly property string font: Cute.fontUi
 
     property bool open: false
@@ -483,9 +483,9 @@ ShellRoot {
             anchors.fill: parent
             opacity: win.fade
             gradient: Gradient {
-                GradientStop { position: 0.0; color: Cute.isLight ? Qt.alpha("#f2c3dd", 0.88) : Qt.alpha("#160d24", 0.94) }      // light: a soft candy veil; dark: a clean night sky
-                GradientStop { position: 0.6; color: Cute.isLight ? Qt.alpha("#e4c6ec", 0.89) : Qt.alpha("#221233", 0.94) }
-                GradientStop { position: 1.0; color: Cute.isLight ? Qt.alpha("#d6c3f4", 0.9) : Qt.alpha("#3a1840", 0.94) }
+                GradientStop { position: 0.0; color: Cute.isLight ? Qt.alpha(Cute.k("#f2c3dd"), 0.88) : Qt.alpha(Cute.k("#160d24"), 0.94) }      // light: a soft candy veil; dark: a clean night sky
+                GradientStop { position: 0.6; color: Cute.isLight ? Qt.alpha(Cute.k("#e4c6ec"), 0.89) : Qt.alpha(Cute.k("#221233"), 0.94) }
+                GradientStop { position: 1.0; color: Cute.isLight ? Qt.alpha("#d6c3f4", 0.9) : Qt.alpha(Cute.k("#3a1840"), 0.94) }
             }
             MouseArea { anchors.fill: parent; onClicked: root.close() }
         }
@@ -494,12 +494,12 @@ ShellRoot {
             anchors.fill: parent
             visible: !Cute.isLight
             opacity: win.fade
-            onWidthChanged: requestPaint()
+            onWidthChanged: requestPaint(); readonly property color tinted: Cute.base; onTintedChanged: requestPaint()
             onPaint: {
                 let g = getContext("2d"), W = width, H = height * 0.8;
                 g.reset();
                 let rnd = s => { s = Math.sin(s * 91.7 + 47.3) * 43758.5453; return s - Math.floor(s); };
-                let tone = ["#fff3e2", "#ffd6ea", "#e6d4ff"];
+                let tone = ["#fff3e2", Cute.k("#ffd6ea"), "#e6d4ff"];
                 for (let i = 0; i < 90; i++) {
                     let x = Math.round(rnd(i) * W / 2) * 2, y = Math.round(rnd(i + 200) * H / 2) * 2, big = rnd(i + 400) > 0.86;
                     g.globalAlpha = 0.25 + rnd(i + 600) * 0.5 * (1 - y / H * 0.6);
@@ -511,7 +511,7 @@ ShellRoot {
         }
 
         Repeater {   // big soft colour blobs drifting slowly behind everything
-            model: [[0.18, 0.28, "#ff8fb1", 0.3], [0.82, 0.72, "#a98bff", 0.28], [0.62, 0.18, "#ffc39e", 0.26], [0.25, 0.85, "#8fd8ff", 0.22]]
+            model: [[0.18, 0.28, Cute.k("#ff8fb1"), 0.3], [0.82, 0.72, "#a98bff", 0.28], [0.62, 0.18, "#ffc39e", 0.26], [0.25, 0.85, "#8fd8ff", 0.22]]
             delegate: PxRect {
                 id: blob
                 required property var modelData
@@ -561,14 +561,14 @@ ShellRoot {
                     let g = getContext("2d"), W = width, H = height, u = 6;
                     g.reset();
                     let rnd = s => { s = Math.sin(s * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-                    let lit = ["#ff8fb1", "#f5dfa8", "#c9a0ff", "#8fdccd", "#ffb38f", "#ff9fd0"];
+                    let lit = [Cute.k("#ff8fb1"), "#f5dfa8", "#c9a0ff", "#8fdccd", "#ffb38f", "#ff9fd0"];
                     let x = -u * 3, k = 0;                         // one low row: a quiet skyline, not a crowd
                     while (x < W) {
                         let bw = (10 + Math.floor(rnd(k) * 12)) * u, bh = Math.round(H * (0.45 + rnd(k + 9) * 0.55) / u) * u;
                         let top = H - bh;
-                        g.fillStyle = rnd(k + 7) > 0.5 ? "#2a1838" : "#25152f";
+                        g.fillStyle = rnd(k + 7) > 0.5 ? Cute.k("#2a1838") : Cute.k("#25152f");
                         g.fillRect(x, top, bw, bh);
-                        g.fillStyle = "#3d2650";
+                        g.fillStyle = Cute.k("#3d2650");
                         g.fillRect(x, top, bw, u);                                     // roof edge
                         g.fillRect(x, top, u, bh);                                     // a lit side
                         if (rnd(k + 3) > 0.75) { g.fillRect(x + bw / 2 - u, top - 3 * u, u * 2, 3 * u); }   // chimney / antenna
@@ -612,7 +612,7 @@ ShellRoot {
                 opacity: t < 0.15 ? t / 0.15 : t > 0.8 ? (1 - t) / 0.2 : 1
                 Repeater { model: 7; Rectangle { required property int index
                     x: index * 8; y: -index * 4; width: index ? 6 : 8; height: index ? 4 : 8
-                    color: index ? "#ffc8e6" : "#fff3e2"; opacity: 1 - index * 0.13 } }
+                    color: index ? Cute.k("#ffc8e6") : "#fff3e2"; opacity: 1 - index * 0.13 } }
                 SequentialAnimation {
                     running: root.shown && sky.visible; loops: Animation.Infinite
                     PauseAnimation { duration: 2500 }
@@ -646,7 +646,7 @@ ShellRoot {
                 readonly property real seed: (index * 0.6180339) % 1
                 readonly property real seed2: (index * 0.4142135) % 1
                 art: ["love", "flower", "star", "sparkle", "dot", "bow", "love", "dot", "flower", "star"][index % 10]
-                accent: ["#ff8fb1", "#ffc8e6", "#e6c6ff", "#ffd6b8", "#ffb3c7", "#fff2f6"][index % 6]
+                accent: [Cute.k("#ff8fb1"), Cute.k("#ffc8e6"), "#e6c6ff", "#ffd6b8", Cute.k("#ffb3c7"), Cute.k("#fff2f6")][index % 6]
                 c: seed > 0.6 ? 4 : seed > 0.25 ? 3 : 2
                 property real t: seed                       // 0..1 loop, staggered start
                 readonly property real rise: t % 1
@@ -676,7 +676,7 @@ ShellRoot {
                     anchors.centerIn: parent
                     visible: tw.frame > 0
                     art: ["dot", "dot", "star", "sparkle"][tw.frame]
-                    accent: tw.index % 3 ? "#ffe3f0" : "#ffc8e6"
+                    accent: tw.index % 3 ? Cute.k("#ffe3f0") : Cute.k("#ffc8e6")
                     c: tw.a > 0.5 ? 3 : 2
                 }
                 SequentialAnimation on frame {
@@ -1031,7 +1031,7 @@ ShellRoot {
                                 width: Math.max(30, badgeRow.implicitWidth + 18); height: 30; radius: 15
                                 color: Cute.isLight ? (cell.current ? root.cAccent : root.cAccent2) : cell.hue
                                 border.width: 2
-                                border.color: Cute.isLight ? Qt.rgba(1, 1, 1, 0.7) : "#3a1f2b"
+                                border.color: Cute.isLight ? Qt.rgba(1, 1, 1, 0.7) : Cute.k("#3a1f2b")
                                 Row {
                                     id: badgeRow
                                     anchors.centerIn: parent
@@ -1091,7 +1091,7 @@ ShellRoot {
                                     font.family: root.font
                                     font.pixelSize: 20
                                     font.weight: Font.Bold
-                                    style: Text.Outline; styleColor: Qt.rgba(0.28, 0.12, 0.2, 0.9)
+                                    style: Text.Outline; styleColor: Qt.alpha(Cute.k("#471f33"), 0.9)
                                 }
                             }
                         }

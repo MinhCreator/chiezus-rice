@@ -89,11 +89,11 @@ Scope {
                     readonly property string key: [width, height, Cute.base].join()
                     onKeyChanged: requestPaint()
                     onPaint: {
-                        let g = getContext("2d"), W = width, H = height, wall = Cute.isLight ? Cute.candy("#b48ef0", 0.34) : Qt.tint("#9a6fb0", Qt.alpha(Cute.shade, 0.6)), D = 506;
+                        let g = getContext("2d"), W = width, H = height, wall = Cute.isLight ? Cute.milk : Qt.tint(Cute.k("#9a6fb0"), Qt.alpha(Cute.shade, 0.6)), D = 506;
                         g.clearRect(0, 0, W, H); g.fillStyle = String(wall); g.fillRect(0, 0, W, H);
-                        let flat = String(wall), tile = String(Cute.isLight ? Cute.candy("#b48ef0", 0.24) : Qt.lighter(wall, 1.08));      // the two checker tones, worked out once
+                        let flat = String(wall), tile = String(Cute.isLight ? Cute.milkLit : Qt.lighter(wall, 1.08));      // the two checker tones, worked out once
                         for (let y = 0, r = 0; y < D; y += 24, r++) for (let x = 0, k = 0; x < W; x += 24, k++) { g.fillStyle = (r + k) % 2 ? tile : flat; g.fillRect(x + 2, y + 2, 20, 20); }
-                        g.fillStyle = String(Cute.isLight ? Cute.candy(Cute.pink, 0.55) : Cute.crust); g.fillRect(0, D, W, H - D);
+                        g.fillStyle = String(Cute.isLight ? Cute.milkDeep : Cute.crust); g.fillRect(0, D, W, H - D);
                     }
                 },
                 Repeater {                              // light spots from the disco ball, wandering over the wall
@@ -107,7 +107,7 @@ Scope {
                         y: 22; width: 32; height: 32
                         readonly property int t: w.beat % 4
                         onTChanged: requestPaint()
-                        onPaint: { let g = getContext("2d"); g.clearRect(0, 0, 32, 32); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { if (Math.hypot(x - 3.5, y - 3.5) > 4) continue; g.fillStyle = (x + y + t) % 3 === 0 ? "#ffffff" : (x + y) % 2 ? "#cdb9f2" : "#8f7fb0"; g.fillRect(x * 4, y * 4, 4, 4); } }
+                        onPaint: { let g = getContext("2d"); g.clearRect(0, 0, 32, 32); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { if (Math.hypot(x - 3.5, y - 3.5) > 4) continue; g.fillStyle = (x + y + t) % 3 === 0 ? "#ffffff" : (x + y) % 2 ? "#cdb9f2" : Cute.k("#8f7fb0"); g.fillRect(x * 4, y * 4, 4, 4); } }
                     }
                 },
                 Item {                                  // speaker: the big cone thumps on every beat, the small one fizzes with the highs
@@ -130,15 +130,15 @@ Scope {
                             Rectangle { visible: parent.modelData[3] && spk.kick > 0.4; anchors.centerIn: parent; width: parent.r + 8; height: width; color: "transparent"; border { width: 2; color: Qt.alpha(w.tint, spk.kick * 0.7) } }
                         } }
                 },
-                PixBox { x: 98; y: 62; width: 280; height: 210; radius: 14; u: 6; color: Cute.isLight ? "#ffb3cf" : "#ff9fbd"; line: Cute.isLight ? Cute.crust : "#3a1f2b" },        // turntable deck
+                PixBox { x: 98; y: 62; width: 280; height: 210; radius: 14; u: 6; color: Cute.isLight ? Cute.k("#ff9dbf") : Cute.k("#ff9fbd"); line: Cute.isLight ? Cute.crust : Cute.k("#3a1f2b") },        // turntable deck
                 Item { x: 344; y: 80                                                                   // tone arm
                     Rectangle { width: 20; height: 20; color: Cute.surface1 }
-                    Rectangle { x: 8; y: 18; width: 4; height: root.playing ? 90 : 60; color: "#e8d3de"; Behavior on height { NumberAnimation { duration: 300 } } }
+                    Rectangle { x: 8; y: 18; width: 4; height: root.playing ? 90 : 60; color: Cute.k("#e8d3de"); Behavior on height { NumberAnimation { duration: 300 } } }
                 },
                 Repeater { model: 3; Rectangle { required property int index; x: 112 + index * 18; y: 254; width: 10; height: 6; color: root.playing && (w.beat + index) % 3 === 0 ? Cute.mint : Cute.surface1 } },
                 Item {                                  // the booth in front: lights run along it
                     y: 504; width: 428; height: 30
-                    Repeater { model: 24; Rectangle { required property int index; x: 32 + index * 15; y: 8; width: 8; height: 6; color: root.playing ? [Cute.accent, Cute.butter, Cute.mint, Cute.mauve][(index + w.beat) % 4] : Cute.surface1 } }
+                    Repeater { model: 24; Rectangle { required property int index; x: 32 + index * 15; y: 8; width: 8; height: 6; color: root.playing ? [Cute.accent, Cute.butter, Cute.mint, Cute.mauve][(index + w.beat) % 4] : Cute.isLight ? Cute.k("#fff0f5") : Cute.surface1 } }
                 }
             ]
             Timer { interval: 200; repeat: true; running: w.open; triggeredOnStart: true; onTriggered: if (!bar.dragging) w.tick() }
@@ -263,7 +263,7 @@ Scope {
                     visible: !!w.p && w.length > 0
                     anchors { top: names.bottom; topMargin: 12; horizontalCenter: parent.horizontalCenter }
                     width: 320; height: 34
-                    Repeater { model: 40; Rectangle { required property int index; x: index * 8; y: 6; width: 6; height: 8; color: (index + 0.5) / 40 <= bar.part ? w.tint : Cute.surface0 } }
+                    Repeater { model: 40; Rectangle { required property int index; x: index * 8; y: 6; width: 6; height: 8; color: (index + 0.5) / 40 <= bar.part ? w.tint : Cute.rest } }
                     PixSprite { art: "heart"; c: barMouse.containsMouse || bar.dragging ? 4 : 3; accent: Cute.accent; body: Cute.accent; x: Math.round(parent.width * bar.part - width / 2); y: 10 - height / 2 }
                     Text { y: 19; text: w.mmss(w.pos); color: Cute.subtext; font { family: Cute.font; pixelSize: 12 } }
                     Text { y: 19; anchors.right: parent.right; text: w.mmss(w.length); color: Cute.subtext; font { family: Cute.font; pixelSize: 12 } }
@@ -334,7 +334,7 @@ Scope {
                 Item {
                     id: sign
                     width: parent.width; height: room.signH
-                    PixBox { anchors.fill: parent; radius: 16; u: 6; color: Cute.mauve; line: Cute.isLight ? Cute.crust : "#3a1f2b" }
+                    PixBox { anchors.fill: parent; radius: 16; u: 6; color: Cute.mauve; line: Cute.isLight ? Cute.crust : Cute.k("#3a1f2b") }
                     // bulbs all around, chasing each other with the beat
                     Repeater {
                         model: 40
@@ -366,7 +366,7 @@ Scope {
                         ListView {
                             id: list
                             visible: w.lines.length > 0
-                            anchors { fill: parent; leftMargin: 16; rightMargin: 16; topMargin: 6; bottomMargin: 6 }
+                            anchors { fill: parent; leftMargin: 16; rightMargin: 16; topMargin: 6; bottomMargin: 42 }      // the words end above the eq / romaji buttons
                             clip: true
                             model: w.lines
                             currentIndex: w.now
@@ -385,7 +385,7 @@ Scope {
                                 readonly property bool on: index === w.now
                                 readonly property bool two: root.romaji && modelData.r !== ""
                                 width: list.width; height: words.height + 10
-                                opacity: on ? 1 : lm.containsMouse ? 0.85 : index < w.now ? 0.35 : 0.6
+                                opacity: on ? 1 : lm.containsMouse ? 0.85 : Cute.isLight ? (index < w.now ? 0.6 : 0.82) : index < w.now ? 0.35 : 0.6
                                 Behavior on opacity { NumberAnimation { duration: 250 } }
                                 Column {
                                     id: words
@@ -393,8 +393,8 @@ Scope {
                                     spacing: 1
                                     Item {
                                         width: parent.width; height: main.height
-                                        Text { visible: line.on; x: 2; y: 2; width: parent.width; wrapMode: Text.WordWrap; text: main.text; textFormat: Text.PlainText; color: Qt.darker(w.tint, 2.2); font: main.font }       // glow under the lit line
-                                        Text { id: main; width: parent.width; wrapMode: Text.WordWrap; text: line.modelData.x || "♪"; textFormat: Text.PlainText; color: line.on ? w.tint : Cute.text; font { family: Cute.soft; pixelSize: line.on ? 20 : 18; weight: Font.DemiBold } }
+                                        Text { visible: line.on && !Cute.isLight; x: 2; y: 2; width: parent.width; wrapMode: Text.WordWrap; text: main.text; textFormat: Text.PlainText; color: Qt.darker(w.tint, 2.2); font: main.font }       // glow under the lit line
+                                        Text { id: main; width: parent.width; wrapMode: Text.WordWrap; text: line.modelData.x || "♪"; textFormat: Text.PlainText; color: line.on ? (Cute.isLight ? Qt.darker(w.tint, 1.3) : w.tint) : Cute.text; font { family: Cute.soft; pixelSize: line.on ? 20 : 18; weight: Font.DemiBold } }
                                     }
                                     Text { visible: line.two; width: parent.width; wrapMode: Text.WordWrap; text: line.modelData.r; textFormat: Text.PlainText; color: line.on ? Cute.pink : Cute.subtext; font { family: Cute.soft; pixelSize: 14 } }
                                 }
@@ -406,7 +406,7 @@ Scope {
                             Rectangle {
                                 required property int index
                                 readonly property color c: Cute.isLight ? Cute.surface0 : Cute.crust
-                                x: 6; y: index ? parent.height - height - 4 : 4
+                                x: 6; y: index ? parent.height - height - 42 : 4
                                 width: parent.width - 12; height: 36
                                 gradient: Gradient { GradientStop { position: index ? 1 : 0; color: c } GradientStop { position: index ? 0 : 1; color: Qt.alpha(c, 0) } }
                             }
@@ -449,7 +449,7 @@ Scope {
                             readonly property real th: [0.68, 0.38, 0.1][r]         // front row lights first, the back row only when it's loud
                             readonly property real level: w.live ? w.lv[c] : 0
                             readonly property bool lit: room.go && (w.live ? level > th : (c * 7 + r * 3 + w.beat * 5) % 4 === 0)
-                            readonly property color calm: { let h = [Cute.accent, Cute.peach, Cute.mauve, Cute.pink][(c + r) % 4]; return Cute.isLight ? Cute.candy(h, 0.4) : h; }      // resting colour (not re-worked every beat)
+                            readonly property color calm: { let h = [Cute.accent, Cute.peach, Cute.mauve, Cute.pink][(c + r) % 4]; return Cute.isLight ? Cute.candy(h, 0.68) : h; }      // resting colour (not re-worked every beat)
                             color: lit ? (w.live ? [Cute.accent, Cute.pink, Cute.peach, Cute.butter, Cute.mint, Cute.mint, "#9fc4ff", Cute.mauve, Cute.mauve, Cute.pink][c] : [Cute.accent, Cute.mint, Cute.butter, Cute.mauve][(c + r + w.beat) % 4]) : calm
                             opacity: Cute.isLight ? 1 : lit ? (w.live ? 0.6 + 0.4 * Math.min(1, (level - th) / 0.25) : 1) : 0.45
                         }

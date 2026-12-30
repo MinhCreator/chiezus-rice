@@ -1,15 +1,15 @@
 @-moz-document url-prefix("about:") {
   :root {
-    --in-content-page-background: #fbdbe8 !important;
+    --in-content-page-background: #ffd3e1 !important;
     --in-content-page-color: #3d1233 !important;
-    --in-content-box-background: #fdedf3 !important;
-    --in-content-box-border-color: #f9d5e4 !important;
-    --in-content-primary-button-background: #c81956 !important;
-    --in-content-primary-button-background-hover: #bc237c !important;
-    --in-content-primary-button-text-color: #fce4ee !important;
-    --in-content-link-color: #bc237c !important;
-    --in-content-accent-color: #c81956 !important;
-    --newtab-background-color: #fbdbe8 !important;
+    --in-content-box-background: #ffedf3 !important;
+    --in-content-box-border-color: #fdc9da !important;
+    --in-content-primary-button-background: #bd1851 !important;
+    --in-content-primary-button-background-hover: #b32176 !important;
+    --in-content-primary-button-text-color: #ffe3ec !important;
+    --in-content-link-color: #b32176 !important;
+    --in-content-accent-color: #bd1851 !important;
+    --newtab-background-color: #ffd3e1 !important;
     --newtab-text-primary-color: #3d1233 !important;
   }
 }

@@ -26,11 +26,11 @@ CutePanel {
             readonly property string key: [height, Cute.base, Cute.isLight].join()
             onKeyChanged: requestPaint()
             onPaint: {
-                let g = getContext("2d"), W = width, H = height, water = Cute.isLight ? Qt.tint("#ffffff", Qt.alpha("#3fc4b4", 0.36)) : Qt.tint(Cute.base, Qt.alpha("#2f8f8a", 0.42));
+                let g = getContext("2d"), W = width, H = height, water = Cute.isLight ? Cute.milk : Qt.tint(Cute.base, Qt.alpha("#2f8f8a", 0.42));
                 g.clearRect(0, 0, W, H); g.fillStyle = String(water); g.fillRect(0, 0, W, H);
-                g.fillStyle = String(Qt.lighter(water, 1.12)); for (let i = 0; i < 26; i++) g.fillRect(Math.round(((i * 0.618) % 1) * W / 6) * 6, Math.round(((i * 0.377 + 0.2) % 1) * H / 6) * 6, 18 + i % 3 * 6, 4);
-                g.fillStyle = String(Qt.tint(Cute.frog, Qt.alpha(Cute.shade, 0.45)));
-                for (let [x, h] of [[6, 90], [18, 130], [30, 70], [W - 24, 110], [W - 12, 80]]) { g.fillRect(x, H - h, 4, h); } g.fillStyle = "#8a5a3f"; for (let [x, h] of [[6, 90], [18, 130], [W - 24, 110]]) g.fillRect(x - 2, H - h - 16, 8, 18);
+                g.fillStyle = String(Cute.isLight ? Cute.milkLit : Qt.lighter(water, 1.12)); for (let i = 0; i < 26; i++) g.fillRect(Math.round(((i * 0.618) % 1) * W / 6) * 6, Math.round(((i * 0.377 + 0.2) % 1) * H / 6) * 6, 18 + i % 3 * 6, 4);
+                g.fillStyle = String(Cute.isLight ? "#6cc79a" : Qt.tint(Cute.frog, Qt.alpha(Cute.shade, 0.45)));
+                for (let [x, h] of [[6, 90], [18, 130], [30, 70], [W - 24, 110], [W - 12, 80]]) { g.fillRect(x, H - h, 4, h); } g.fillStyle = Cute.isLight ? Cute.k("#d9507f") : "#8a5a3f"; for (let [x, h] of [[6, 90], [18, 130], [W - 24, 110]]) g.fillRect(x - 2, H - h - 16, 8, 18);
             }
         },
         Item {                                  // a little fish leaps now and then
@@ -125,13 +125,13 @@ CutePanel {
                     width: 50; height: 49
                     Item {                      // lily pad (the day it is: in bloom)
                         visible: cell.real; x: 3; y: 7 + ((cell.index * 7 + w.ripple) % 6 === 0 ? 2 : 0); width: 44; height: 36
-                        PixBox { anchors.fill: parent; radius: 16; u: 4; color: Cute.isLight ? Qt.tint("#ffffff", Qt.alpha("#5cba7c", cell.index % 7 > 4 ? 0.5 : 0.62)) : Qt.tint("#5f9f62", Qt.alpha(Cute.shade, cell.index % 7 > 4 ? 0.28 : 0.36)) }
-                        Rectangle { x: 26 - (cell.index % 3) * 8; y: 0; width: 8; height: 12; color: Qt.tint(Cute.base, Qt.alpha("#2f8f8a", 0.42)) }
+                        PixBox { anchors.fill: parent; radius: 16; u: 4; color: Cute.isLight ? (cell.index % 7 > 4 ? "#a6e6c6" : "#7fd8ab") : Qt.tint("#5f9f62", Qt.alpha(Cute.shade, cell.index % 7 > 4 ? 0.28 : 0.36)) }
+                        Rectangle { x: 26 - (cell.index % 3) * 8; y: 0; width: 8; height: 12; color: Cute.isLight ? Cute.milk : Qt.tint(Cute.base, Qt.alpha("#2f8f8a", 0.42)) }
                     }
                     PixBox { visible: cell.real && (cell.open || cm.containsMouse); x: 1; y: 5; width: 48; height: 40; radius: 12; color: Qt.alpha(w.tint, cell.open ? 0.28 : 0.12); line: cell.open ? w.tint : "transparent" }
                     Repeater { model: cell.isToday ? [5, 33] : []; Rectangle { required property int modelData; x: modelData; y: 1; width: 12; height: 8; color: w.tint } }
                     PixBox { visible: cell.isToday; x: 1; y: 5; width: 48; height: 40; radius: 12; color: w.tint }
-                    Text { visible: cell.real; anchors.centerIn: parent; text: cell.d; color: cell.isToday ? Cute.crust : w.shift === 0 && cell.d < w.now.getDate() ? Qt.alpha(Cute.text, Cute.isLight ? 0.55 : 0.4) : cell.index % 7 > 4 ? (Cute.isLight ? "#c81956" : Cute.accent) : Cute.text; font { family: Cute.font; pixelSize: 20 } }
+                    Text { visible: cell.real; anchors.centerIn: parent; text: cell.d; color: cell.isToday ? Cute.crust : w.shift === 0 && cell.d < w.now.getDate() ? Qt.alpha(Cute.text, Cute.isLight ? 0.68 : 0.4) : cell.index % 7 > 4 ? (Cute.isLight ? Cute.k("#c81956") : Cute.accent) : Cute.text; font { family: Cute.font; pixelSize: 20 } }
                     Row {                       // a dot for each event
                         anchors.horizontalCenter: parent.horizontalCenter; y: 37; spacing: 3
                         Repeater { model: Math.min(3, cell.evs.length); Rectangle { required property int index; width: 6; height: 6; color: cell.isToday ? Cute.crust : cell.evs[index].time ? Cute.pink : Cute.mauve; Rectangle { x: 2; y: 2; width: 2; height: 2; color: Cute.butter } } }
@@ -155,7 +155,7 @@ CutePanel {
         id: scene
         visible: w.picked === ""
         x: 370; width: 360; height: 388
-        readonly property var tones: !w.day ? (Cute.isLight ? ["#7f74bf", "#c39bd3"] : ["#3a2f5e", "#7a5a8f"]) : w.sky === "clear" ? ["#ffb38f", "#ff8fb1"] : w.sky === "cloudy" ? (Cute.isLight ? ["#b99ae6", "#f2a4c4"] : ["#b48fb8", "#e6a5b8"]) : (Cute.isLight ? ["#8d84e2", "#e98cc2"] : ["#6f5c94", "#b27ba3"])
+        readonly property var tones: !w.day ? (Cute.isLight ? ["#7f74bf", Cute.k("#c39bd3")] : ["#3a2f5e", Cute.k("#7a5a8f")]) : w.sky === "clear" ? ["#ffb38f", Cute.k("#ff8fb1")] : w.sky === "cloudy" ? (Cute.isLight ? ["#b99ae6", Cute.k("#f2a4c4")] : [Cute.k("#b48fb8"), Cute.k("#e6a5b8")]) : (Cute.isLight ? ["#8d84e2", Cute.k("#e98cc2")] : [Cute.k("#6f5c94"), Cute.k("#b27ba3")])
         function mix(t) { let a = Qt.color(tones[0]), b = Qt.color(tones[1]); return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1); }
 
         Item {                              // the sky, drawn at 90 x 97 and blown up = pixel art
@@ -179,10 +179,10 @@ CutePanel {
                     id: cloud
                     required property int index
                     art: "cloud"; c: [12, 4, 8][index]; opacity: w.sky === "clear" ? 0.7 : [1, 0.6, 0.65][index]
-                    body: "#f1cfe2"
+                    body: Cute.k("#f1cfe2")
                     property int step: index * 5
                     Timer { running: w.shown; repeat: true; interval: 900 + cloud.index * 400; onTriggered: cloud.step = (cloud.step + 1) % 20 }
-                    x: [188, 140, 262][index] + (step < 10 ? step : 20 - step) * 4; y: [-24, 124, 76][index]
+                    x: [188, 140, 262][index] + (step < 10 ? step : 20 - step) * 4; y: [-40, 124, 76][index]          // the big one stays above the date
                 }
             }
             Repeater {                      // rain or snow
@@ -246,7 +246,7 @@ CutePanel {
             SequentialAnimation { id: fade; NumberAnimation { target: talk; property: "opacity"; to: 1; duration: 100 } PauseAnimation { duration: 1600 } NumberAnimation { target: talk; property: "opacity"; to: 0; duration: 300 } }
             PixBox { anchors.fill: parent; radius: 8; u: 4; color: "#fff6fa" }
             Rectangle { x: 30; y: parent.height; width: 8; height: 4; color: "#fff6fa" }
-            Text { id: said; anchors.centerIn: parent; text: talk.line; color: "#3a2a35"; font { family: Cute.font; pixelSize: 15 } }
+            Text { id: said; anchors.centerIn: parent; text: talk.line; color: Cute.k("#3a2a35"); font { family: Cute.font; pixelSize: 15 } }
         }
         Row {
             x: 10; y: 288

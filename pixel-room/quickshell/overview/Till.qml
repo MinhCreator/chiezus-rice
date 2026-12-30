@@ -11,8 +11,8 @@ Pop {
     tool: "calculator"; sign: Cute.crust
     title: trade ? "money and units" : "calculator"
     cardWidth: 812; ears: Cute.butter
-    readonly property color ink: "#3a1f2b"
-    readonly property color till: "#ff9fbd"
+    readonly property color ink: Cute.k("#3a1f2b")
+    readonly property color till: Cute.k("#ff9fbd")
     readonly property string dir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/cute/quickactions/"
     readonly property string pages: "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1 https://latest.currency-api.pages.dev/v1"
 
@@ -177,7 +177,7 @@ Pop {
         // shelves with little goods, behind the piggy
         Repeater {
             model: [[0, 92, 200], [0, 196, 130]]
-            Item { required property var modelData; x: modelData[0]; y: modelData[1]; Rectangle { width: modelData[2]; height: 10; color: Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.5)) } Rectangle { y: 10; width: modelData[2]; height: 4; color: Qt.rgba(0.1, 0, 0.05, 0.35) } }
+            Item { required property var modelData; x: modelData[0]; y: modelData[1]; Rectangle { width: modelData[2]; height: 10; color: Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.5)) } Rectangle { y: 10; width: modelData[2]; height: 4; color: Qt.rgba(0.1, 0, 0.05, 0.35) } }
         }
         PixSprite { art: "cup"; c: 4; body: Cute.pink; accent: Cute.accent; x: 14; y: 92 - height }
         PixSprite { art: "mug"; c: 4; body: Cute.mint; accent: Cute.accent; x: 62; y: 92 - height }
@@ -201,8 +201,8 @@ Pop {
             Rectangle { x: 60; y: 30; width: 12; height: 4; color: "#fff6fa" } Rectangle { x: 64; y: 34; width: 4; height: 4; color: "#fff6fa" }
             Text { id: words; anchors.centerIn: parent; text: n.said || n.err; color: n.ink; font { family: n.theme.font; pixelSize: 12 } }
         }
-        Rectangle { x: -18; y: scene.counter; width: 812; height: 8; color: Qt.lighter(Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.4)), 1.15) }
-        Rectangle { x: -18; y: scene.counter + 8; width: 812; height: 44; color: Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.5)) }
+        Rectangle { x: -18; y: scene.counter; width: 812; height: 8; color: Cute.isLight ? Cute.k("#ffc3d6") : Qt.lighter(Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.4)), 1.15) }
+        Rectangle { x: -18; y: scene.counter + 8; width: 812; height: 44; color: Cute.isLight ? Cute.milkLine : Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.5)) }
         Repeater { model: 10; Rectangle { required property int index; x: -8 + index * 84; y: scene.counter + 8; width: 4; height: 44; color: Qt.rgba(0.1, 0, 0.05, 0.25) } }
 
         // the till
@@ -346,13 +346,13 @@ Pop {
 
     back: [
         Canvas {                    // shop: striped wall and an awning
-            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint()      // repaint on light/dark switch
+            readonly property bool lit: Cute.isLight; onLitChanged: requestPaint(); readonly property color tinted: Cute.base; onTintedChanged: requestPaint()      // repaint on light/dark switch
             anchors.fill: parent; renderStrategy: Canvas.Immediate
             onPaint: {
-                let g = getContext("2d"), W = width, H = height, D = 53 + 400, wall = Cute.isLight ? Cute.candy("#b48ef0", 0.34) : Qt.tint("#9a6fb0", Qt.alpha(Cute.shade, 0.6)); g.clearRect(0, 0, W, H);
+                let g = getContext("2d"), W = width, H = height, D = 53 + 400, wall = Cute.isLight ? Cute.milk : Qt.tint(Cute.k("#9a6fb0"), Qt.alpha(Cute.shade, 0.6)); g.clearRect(0, 0, W, H);
                 g.fillStyle = String(wall); g.fillRect(0, 0, W, D); g.fillStyle = String(Qt.lighter(wall, 1.1)); for (let x = 0; x < W; x += 48) g.fillRect(x, 0, 24, D);
                 for (let x = 0, i = 0; x < W; x += 40, i++) { let c = i % 2 ? Qt.tint("#fff6fa", Qt.alpha(Cute.shade, 0.2)) : Qt.tint(Cute.accent, Qt.alpha(Cute.shade, 0.15)); g.fillStyle = String(c); g.fillRect(x, 0, 40, 34); g.fillRect(x + 4, 34, 32, 4); g.fillRect(x + 8, 38, 24, 4); }
-                g.fillStyle = String(Cute.isLight ? Cute.floorLight : Qt.tint(Cute.peach, Qt.alpha(Cute.shade, 0.62))); g.fillRect(0, D + 50, W, H - D - 50);
+                g.fillStyle = String(Cute.isLight ? Cute.floorLight : Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.62))); g.fillRect(0, D + 50, W, H - D - 50);
                 for (let j = 0; j < 6; j++) { let k = Math.round(6 - Math.sqrt(36 - (5.5 - j) * (5.5 - j))) * 4; for (let y of [j * 4, H - 4 - j * 4]) { g.clearRect(0, y, k, 4); g.clearRect(W - k, y, k, 4); } }
             }
         }
