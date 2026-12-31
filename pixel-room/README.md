@@ -215,7 +215,8 @@ these aren't mine so i didn't upload them. it still works without them, it just 
 - **pixelon font** by StudioAKTYPE: the installer gets it for u from [their dafont page](https://www.dafont.com/pixelon.font)
   and sets it up. it's free for personal use, pls buy a license from them if u make money with it. if the download
   didn't work, run `pinxie-font`
-- **redloto2 cursor**: ur system's own cursor shows instead. put any cursor u have in `CURSOR` at the
+- **redloto2 cursor**: it's [red loto from vsthemes](https://vsthemes.org/en/cursors/animated/76157-red-loto.html), all credit goes to whoever made it ♡
+  it's not in here, so ur system's own cursor shows instead. put any cursor u have in `CURSOR` at the
   top of `hypr/config/env.lua`
 
 included and free to share: maple mono nf (sil open font license, see `fonts/MapleMono-NF/LICENSE.txt`),
