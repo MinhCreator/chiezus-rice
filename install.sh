@@ -138,6 +138,8 @@ if (( ! DRY )); then
         [ -d "$HOME/.config/cute/modes/$m.orig" ] && cp "$SRC/cute/modes/$m/"* "$HOME/.config/cute/modes/$m.orig/"
     done
 fi
+# the shells watch files in these folders, and that only works when the folder is there before they start
+run mkdir -p "$HOME/.cache/cute/wallpaper" "$HOME/.cache/cute/recording" "$HOME/.local/state/cute" "$HOME/.local/share/cute-calendar" "$HOME/.config/burrow"
 for f in "$SRC"/bin/*; do run chmod +x "$HOME/.local/bin/$(basename "$f")"; done
 run chmod +x "$HOME/.local/share/cute-cam/shot.sh" "$HOME/.local/share/cute-paint/satty"
 # whatsapp (zapzap): the app menu opens it through bin/zapzap, so it wears pinxie's colours

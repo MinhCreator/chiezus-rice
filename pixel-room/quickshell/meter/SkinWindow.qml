@@ -27,7 +27,7 @@ PanelWindow {
     // they're painted into the pixel room wallpaper; on any other wallpaper they turn into free cards u can drag anywhere
     // (that spot is kept apart, as fx/fy, so the room spots never move)
     property string wallNow: ""
-    FileView { path: Quickshell.env("HOME") + "/.cache/cute/wallpaper/current_" + (win.screen ? win.screen.name : ""); watchChanges: true; printErrors: false
+    FileView { path: !Room.wallReady ? "" : Room.wallDir + "/current_" + (win.screen ? win.screen.name : ""); watchChanges: true; printErrors: false
         onFileChanged: reload(); onLoaded: win.wallNow = text().trim(); onLoadFailed: win.wallNow = "" }
     // a painted room (pink or blue, found by cute-scene): each skin has its own spot in each room
     readonly property bool inRoom: Room.scene !== ""

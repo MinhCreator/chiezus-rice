@@ -244,7 +244,9 @@ def wear(m):
         if os.path.exists(src) and os.path.isdir(os.path.dirname(live)):
             shutil.copy(src, live)
     subprocess.run(["pkill", "-USR1", "kitty"], stderr=subprocess.DEVNULL)
-    subprocess.Popen([H + "/.spicetify/spicetify", "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    spice = next((x for x in (H + "/.spicetify/spicetify", shutil.which("spicetify")) if x and os.path.exists(x)), None)        # not everybody has it
+    if spice:
+        subprocess.Popen([spice, "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def apply(m, hue, keys):

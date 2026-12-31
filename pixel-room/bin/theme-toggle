@@ -131,6 +131,8 @@ sys.stdout.flush()
 # the slow part after: Spotify's CSS
 if os.fork() == 0:
     os.setsid()
-    subprocess.run([os.path.expanduser("~/.spicetify/spicetify"), "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    spice = next((x for x in (H + "/.spicetify/spicetify", shutil.which("spicetify")) if x and os.path.exists(x)), None)        # not everybody has it
+    if spice:
+        subprocess.run([spice, "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # spotify + zapzap stay open: they pick up the new colours next time they start
     os._exit(0)

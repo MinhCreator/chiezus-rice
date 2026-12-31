@@ -29,6 +29,9 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 - picking an emoji doesn't leave a note on the clipboard board anymore
 - fixed: updating could flash a red "cannot open screens.lua" error
 - fixed: updates keep ur colours now. the blue room stays blue, and ur saved colours, light mode and equalizer stay too
+- fixed: changing colours doesn't crash anymore if u don't have spicetify
+- fixed: on a fresh install the desk widgets didn't follow when u changed the wallpaper
+- fixed: if u had dunst, mako or swaync, notifications looked plain. now they come in as letters
 - **trackpad gestures!!** three fingers left / right switches workspaces, down pulls the island open, up closes things or shows all ur workspaces, and a three finger tap opens the launcher. four fingers do songs and volume. change any of them in super + , → mouse & keys → gestures
 - **the island works with the keyboard**: super i, then arrows and enter, or the same letters as ur shortcuts (s = calendar, m = music). it opens over fullscreen stuff too
 - **the equalizer got a glow up**: little hills with an animal for every preset, cassettes and sounds. it works on whatever u listen on now, headphones too

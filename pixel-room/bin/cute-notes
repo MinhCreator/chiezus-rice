@@ -1,7 +1,14 @@
 #!/bin/bash
 # Are my letters (~/.config/quickshell/overview/CuteNotes.qml) receiving notifications?   cute-notes [status]
-p=$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetConnectionUnixProcessID s org.freedesktop.Notifications 2>/dev/null | cut -d' ' -f2)
-case $(tr '\0' ' ' < /proc/${p:-0}/cmdline 2>/dev/null) in
+# cute-notes claim: only one program can receive them, and the first one wins. If dunst, mako or swaync was faster, it's
+# closed for now (not uninstalled) and my letters take over. The shell runs this each time it starts.
+owner() { busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetConnectionUnixProcessID s org.freedesktop.Notifications 2>/dev/null | cut -d' ' -f2; }
+p=$(owner); name=$(cat "/proc/${p:-0}/comm" 2>/dev/null)
+if [ "$1" = claim ]; then
+    case $name in dunst | mako | swaync) kill "$p"; sleep 1.5; p=$(owner); name=$(cat "/proc/${p:-0}/comm" 2>/dev/null) ;; esac
+fi
+case $(cat "/proc/${p:-0}/cmdline" 2>/dev/null | tr '\0' ' ') in
     *"-c overview"*) echo "my letters are on" ;;
-    *) echo "nobody is receiving notifications! (run cute-shell-restart)"; exit 1 ;;
+    "") echo "nobody is receiving notifications! (run cute-shell-restart)"; exit 1 ;;
+    *) echo "$name is showing the notifications, not my letters (try: cute-notes claim)"; exit 1 ;;
 esac

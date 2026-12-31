@@ -21,6 +21,8 @@ Singleton {
 
     FileView { path: Quickshell.shellPath("notes.json"); watchChanges: true; printErrors: false; onFileChanged: reload(); onLoaded: { try { } catch (e) {} r.known = true; } onLoadFailed: r.known = true }
     function bridge(...a) {}
+    // another notification program (dunst, mako, swaync) may have been faster: ask it to make room, then the server below takes over
+    Timer { interval: 2500; running: true; onTriggered: Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/cute-notes", "claim"]) }
 
     LazyLoader {                            // only one program can receive notifications
         active: r.mine

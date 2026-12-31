@@ -14,8 +14,12 @@ Singleton {
     property string scene: "pink"
     readonly property bool blue: scene === "blue"
     readonly property bool kit: scene !== "" && scene !== "blue" && scene !== "pink"      // a room you made with cute-room-kit
-    FileView { path: Quickshell.env("HOME") + "/.cache/cute/wallpaper/scene_" + (Quickshell.screens.length ? Quickshell.screens[0].name : "eDP-1")
-        watchChanges: true; printErrors: false; onFileChanged: reload(); onLoaded: { r.scene = text().trim(); r.update(); } onLoadFailed: r.scene = "pink" }
+    // on a new computer that folder isn't there yet, and a file in a missing folder can't be watched: the widgets never noticed a new wallpaper
+    readonly property string wallDir: Quickshell.env("HOME") + "/.cache/cute/wallpaper"
+    property bool wallReady: false
+    Process { running: true; command: ["mkdir", "-p", r.wallDir]; onExited: r.wallReady = true }
+    FileView { path: !r.wallReady ? "" : r.wallDir + "/scene_" + (Quickshell.screens.length ? Quickshell.screens[0].name : "eDP-1")
+        watchChanges: true; printErrors: false; onFileChanged: reload(); onLoaded: { r.scene = text().trim(); r.update(); } onLoadFailed: if (r.wallReady) r.scene = "pink" }
     property var pinkKeys: []
     property var kitKeys: []
     property var blueKeys: []

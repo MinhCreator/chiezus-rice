@@ -45,6 +45,7 @@ if have qs; then
     n=$(IFS=:; for d in $PATH; do [ -x "$d/qs" ] && realpath "$d/qs"; done | sort -u | wc -l)
     [ "$n" -gt 1 ] && add warn "there are $n different quickshells here, so shortcuts can get the wrong one" "see them with: which -a qs   (and remove the old one)"
 else add bad "quickshell isn't installed (it draws the whole desktop)" "install quickshell 0.3 or newer"; fi
+n=$(~/.local/bin/cute-notes 2>/dev/null) && add ok "notifications come in as my letters" || add warn "${n:-nobody is receiving notifications}" "run: cute-notes claim"
 for c in jq python3 kitty grim slurp wl-copy playerctl brightnessctl wpctl magick ffmpeg notify-send nmcli; do
     have "$c" || MISSING+=("$c")
 done
