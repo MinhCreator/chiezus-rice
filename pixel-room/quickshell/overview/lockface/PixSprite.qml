@@ -1,0 +1,1 @@
+../../cutelock/PixSprite.qml

@@ -8,6 +8,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Pam
 import Quickshell.Services.UPower
+import "LockLook.js" as Look
 
 ShellRoot {
     id: r
@@ -16,9 +17,10 @@ ShellRoot {
     readonly property var testFace: testBody ? testBody.face : null
     readonly property string shots: Quickshell.env("CUTE_LOCK_SHOTS") || ""      // cute-lock's screenshots, for the melt
     readonly property string bg: {
-        let p = lockPic.text().trim();
-        return p || (Quickshell.env("HOME") + "/Pictures/Wallpapers/kirby-1-wallsflow-com.mp4");
+        return Quickshell.env("CUTE_LOCK_BG") || look.pic || lockPic.text().trim() || (Quickshell.env("HOME") + "/Pictures/Wallpapers/kirby.mp4");      // (cute-lock checked that the first one is really there)
     }
+    readonly property var look: Look.read(lookFile.text())      // super + , → lock screen
+    FileView { id: lookFile; path: Quickshell.env("HOME") + "/.config/cute/lock.json"; printErrors: false; blockLoading: true }
     FileView { id: lockPic; path: Quickshell.env("HOME") + "/.config/cute/lock-picture"; printErrors: false; blockLoading: true }
 
     QtObject {
@@ -73,7 +75,7 @@ ShellRoot {
         WlSessionLockSurface {
             id: surf
             color: "black"
-            LockBody { lockUI: ui; root: facts; backgroundPath: r.bg; shotPath: r.shots && surf.screen ? r.shots + "/cute-lock-" + surf.screen.name + ".ppm" : "" }
+            LockBody { lockUI: ui; root: facts; backgroundPath: r.bg; look: r.look; shotPath: r.shots && surf.screen ? r.shots + "/cute-lock-" + surf.screen.name + ".ppm" : "" }
         }
     }
 
@@ -88,7 +90,7 @@ ShellRoot {
             WlrLayershell.namespace: "cute-lock-test"
             exclusionMode: ExclusionMode.Ignore
             mask: Region {}
-            LockBody { lockUI: ui; root: facts; backgroundPath: r.bg; shotPath: Quickshell.env("CUTE_LOCK_TEST_SHOT") || ""; keepShot: true; Component.onCompleted: r.testBody = this }
+            LockBody { lockUI: ui; root: facts; backgroundPath: r.bg; look: r.look; shotPath: Quickshell.env("CUTE_LOCK_TEST_SHOT") || ""; keepShot: true; Component.onCompleted: r.testBody = this }
         }
     }
     IpcHandler {

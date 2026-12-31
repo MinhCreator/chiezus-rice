@@ -2,15 +2,47 @@
 # Lock the screen with my own lock (~/.config/quickshell/cutelock: the Kirby title screen + bunny).
 # Already locked → nothing.
 #   cute-lock          (Super+L, idle timer, before sleep)
+#   cute-lock try      the same, but only pretend: nothing is locked (super + , → lock screen → try it)
+#   cute-lock pic      which picture or video it shows
+#   cute-lock thumb F  makes a small picture of F
 C=$HOME/.config/quickshell/cutelock
-[ -f "$C/shell.qml" ] || { notify-send -u critical "Lock screen" "My lock screen is missing ($C)"; exit 1; }
-pgrep -f "qs -n -p $C" >/dev/null && exit 0
-# a screenshot of each screen for the melt (in the private runtime folder; the lock deletes it after melting)
+W=$HOME/Pictures/Wallpapers
 S=${XDG_RUNTIME_DIR:-/run/user/$UID}
-rm -f "$S"/cute-lock-*.ppm
-for o in $(hyprctl monitors -j 2>/dev/null | jq -r '.[].name'); do grim -t ppm -o "$o" "$S/cute-lock-$o.ppm" & done; wait
-setsid -f env CUTE_LOCK_SHOTS="$S" MALLOC_CONF=background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,narenas:2 \
-    __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json qs -n -p "$C" >/dev/null 2>&1
+pic() {      # the one picked in the settings, else the kirby room; only one that's really there
+    local p
+    for p in "$(jq -r '.pic // empty' "$HOME/.config/cute/lock.json" 2>/dev/null)" "$(cat "$HOME/.config/cute/lock-picture" 2>/dev/null)" "$W/kirby.mp4" "$W/kirby-1-wallsflow-com.mp4"; do
+        [ -n "$p" ] && [ -f "$p" ] && { printf '%s' "$p"; return; }
+    done
+}
+still() {    # a video's first picture, to show until it plays (the lock keeps a better one afterwards)
+    case ${1,,} in *.mp4|*.mkv|*.mov|*.webm) ;; *) return ;; esac
+    local o; o=$HOME/.cache/cute/lock-room-$(printf '%s' "$1" | md5sum | cut -c1-32).ppm
+    [ -s "$o" ] && return
+    mkdir -p "$HOME/.cache/cute"
+    timeout 2 ffmpeg -nostdin -y -v error -i "$1" -frames:v 1 "$o.first.ppm" 2>/dev/null && mv -f "$o.first.ppm" "$o"
+}
+shots() { rm -f "$S/$1"-*.ppm; for o in $(hyprctl monitors -j 2>/dev/null | jq -r '.[].name'); do grim -t ppm -o "$o" "$S/$1-$o.ppm" & done; wait; }      # a picture of each screen, for the way in
+[ -f "$C/shell.qml" ] || { notify-send -u critical "Lock screen" "My lock screen is missing ($C)"; exit 1; }
+export CUTE_LOCK_SHOTS=$S MALLOC_CONF=background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,narenas:2 \
+    __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
+    QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=vaapi
+# (the last line: without it the video player asks every video chip first and wakes a sleeping nvidia card, which froze the lock for 0.5 to 2.5 s)
+case ${1:-} in
+    pic) pic; echo; exit ;;
+    thumb)   # path, small picture (for the settings, when it isn't one of the wallpapers)
+        f=$2; [ -f "$f" ] || exit 0; o=$HOME/.cache/cute/lock-thumb-$(printf '%s' "$f" | md5sum | cut -c1-16).jpg
+        [ -s "$o" ] || { mkdir -p "$HOME/.cache/cute"; ffmpeg -nostdin -y -v error -i "$f" -frames:v 1 -vf "scale=800:500:force_original_aspect_ratio=increase" -q:v 4 "$o" 2>/dev/null; }
+        [ -s "$o" ] && printf '%s\t%s\n' "$f" "$o"; exit ;;
+    try)
+        pkill -f "qs -p $C/try.qml" && exit 0
+        CUTE_LOCK_BG=$(pic); export CUTE_LOCK_BG; still "$CUTE_LOCK_BG"; shots cute-try
+        setsid -f qs -p "$C/try.qml" >/dev/null 2>&1; exit ;;
+esac
+pgrep -f "qs -n -p $C" >/dev/null && exit 0
+pkill -f "qs -p $C/try.qml"
+CUTE_LOCK_BG=$(pic); export CUTE_LOCK_BG
+still "$CUTE_LOCK_BG" & shots cute-lock      # (in the private runtime folder; the lock deletes them after)
+setsid -f qs -n -p "$C" >/dev/null 2>&1
 sleep 1.5
 if ! pgrep -f "qs -n -p $C" >/dev/null; then
     notify-send -u critical "Lock screen" "My lock screen didn't start"

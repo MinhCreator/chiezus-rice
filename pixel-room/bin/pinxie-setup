@@ -21,6 +21,7 @@ LIST=(
   "fonts.json|$H/.config/cute/fonts.json|look"
   "keys.json|$H/.config/cute/keys.json|look"
   "gestures.json|$H/.config/cute/gestures.json|look"
+  "lock.json|$H/.config/cute/lock.json|look"
   "wall.json|$H/.config/quickshell/wall/wall.json|look"
   "osd.json|$H/.config/quickshell/overview/osd.json|look"
   "desk.json|SKINS|look"
@@ -42,6 +43,9 @@ pack() {   # pack FILE share|all
     done
     if [ "$kind" = share ] && [ -f "$t/pinxie-setup/me.json" ]; then     # ur name stays home
         jq 'del(.name)' "$t/pinxie-setup/me.json" > "$t/x" && mv "$t/x" "$t/pinxie-setup/me.json"
+    fi
+    if [ "$kind" = share ] && [ -f "$t/pinxie-setup/lock.json" ]; then   # ur own picture and words on the lock screen too
+        jq 'del(.pic, .name, .hi, .no, .yay, .tv1, .tv2, .tv3)' "$t/pinxie-setup/lock.json" > "$t/x" && mv "$t/x" "$t/pinxie-setup/lock.json"
     fi
     printf '{"pinxie-setup": 1, "kind": "%s", "made": "%s"}\n' "$kind" "$(date +%F)" > "$t/pinxie-setup/about.json"
     case $out in *.tar.gz|*.tgz) ;; *) out=$out.pinxie.tar.gz ;; esac
@@ -81,6 +85,9 @@ case ${1:-} in
             if [ -e "$path" ]; then mkdir -p "$bak/$(dirname "${path#"$H"/}")"; cp -a "$path" "$bak/${path#"$H"/}"; fi
             if [ "$name" = me.json ] && [ -s "$path" ]; then      # a shared look has no name: keep urs
                 jq -s '(.[1].name // null) as $n | .[0] + (if .[0].name == null and $n then {name: $n} else {} end)' "$d/$name" "$path" > "$d/x" && mv "$d/x" "$d/$name"
+            fi
+            if [ "$name" = lock.json ] && [ -s "$path" ] && [ "$(jq -r .kind "$d/about.json")" = share ]; then
+                jq -s '(.[1] | with_entries(select(.key | IN("pic", "name", "hi", "no", "yay", "tv1", "tv2", "tv3")))) + .[0]' "$d/$name" "$path" > "$d/x" && mv "$d/x" "$d/$name"
             fi
             mkdir -p "$(dirname "$path")"; cp "$d/$name" "$path"; n=$((n + 1))
             [ "$name" = place.json ] && chmod 600 "$path"

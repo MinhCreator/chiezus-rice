@@ -21,6 +21,7 @@ Pop {
         { id: "look", name: "look", art: "flower", say: "colours and how windows look.", tabs: [{ id: "colours", name: "colours", c: coloursPage }, { id: "windows", name: "windows", c: windowsPage }, { id: "fonts", name: "fonts", c: fontsPage }] },
         { id: "bar", name: "top bar", art: "boo", say: "make the bar yours!", tabs: [{ id: "barstyle", name: "style", c: barStylePage }, { id: "layout", name: "layout", c: barLayoutPage }, { id: "barpieces", name: "pieces", c: barPiecesPage }] },
         { id: "desktop", name: "desktop", art: "window", say: "the wallpaper and what sits on it.", tabs: [{ id: "wallpaper", name: "wallpaper", c: wallPage }, { id: "pieces", name: "my pieces", c: piecesPage }] },
+        { id: "lock", name: "lock screen", art: "bigstar", say: "it's showtime!", tabs: [{ id: "lock", name: "lock screen", c: lockPage }] },
         { id: "pops", name: "pop-ups", art: "letter", say: "where should things pop up?", tabs: [{ id: "popups", name: "pop-ups", c: popsPage }] },
         { id: "screensound", name: "screen & sound", art: "sun", say: "light, dark, cosy... and loud?", tabs: [{ id: "screen", name: "screen", c: screenPage }, { id: "sounds", name: "sounds", c: soundsPage }, { id: "screens", name: "screens", c: screensPage }] },
         { id: "input", name: "mouse & keys", art: "pac0", say: "how the touchpad and mouse feel.", tabs: [{ id: "mouse", name: "mouse & touchpad", c: inputPage }, { id: "gestures", name: "gestures", c: gesturesPage }, { id: "keys", name: "keys", c: keysPage }] },
@@ -124,7 +125,7 @@ Pop {
         colours: "color colour palette theme pink preset share", screens: "monitor refresh rate hz resolution scale display size",
         screen: "brightness night light dark light mode theme", keys: "shortcut keybind hotkey remap", fonts: "font text size typeface letters",
         help: "backup export import setup doctor fix restore", profile: "name picture avatar update version", mouse: "touchpad pointer scroll click", gestures: "swipe three four finger fingers tap trackpad touchpad",
-        wallpaper: "background wall picture", pieces: "widgets desk skins meters", popups: "notifications letters position osd",
+        wallpaper: "background wall picture", lock: "lockscreen password login clock friend bunny hat kirby snow transition melt greeting super l", pieces: "widgets desk skins meters", popups: "notifications letters position osd",
         sounds: "volume sfx sound effects", naps: "sleep idle lock suspend screensaver", windows: "gaps corners blur border animations opacity",
         barstyle: "island style bar kind", layout: "bar layout order position", barpieces: "workspaces battery weather clock tray" })
     FileView { path: Quickshell.shellPath("Workshop.qml"); printErrors: false; onLoaded: n.index = n.makeIndex(text()) }
@@ -190,7 +191,7 @@ Pop {
 
     // ---- take it back: how things were when the workshop opened, one click to go back
     readonly property string undoFile: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/pinxie-undo.pinxie.tar.gz"
-    readonly property string sumCmd: "H=$HOME; s=$(grep -l '\"Visualizer\"' $H/.local/state/quickshell/by-shell/*/skins.json 2>/dev/null | head -1); cat $H/.config/quickshell/overview/me.json $H/.config/quickshell/overview/bar.json $H/.config/cute/modes/custom.json $H/.config/cute/theme.json $H/.config/cute/windows.json $H/.config/cute/fonts.json $H/.config/cute/keys.json $H/.config/cute/gestures.json $H/.config/quickshell/wall/wall.json $H/.config/quickshell/overview/osd.json $H/.config/cute/settings.json $H/.config/cute/eq.json $H/.config/cute/screens.json $s 2>/dev/null | md5sum | cut -c1-32"
+    readonly property string sumCmd: "H=$HOME; s=$(grep -l '\"Visualizer\"' $H/.local/state/quickshell/by-shell/*/skins.json 2>/dev/null | head -1); cat $H/.config/quickshell/overview/me.json $H/.config/quickshell/overview/bar.json $H/.config/cute/modes/custom.json $H/.config/cute/theme.json $H/.config/cute/windows.json $H/.config/cute/fonts.json $H/.config/cute/keys.json $H/.config/cute/gestures.json $H/.config/cute/lock.json $H/.config/quickshell/wall/wall.json $H/.config/quickshell/overview/osd.json $H/.config/cute/settings.json $H/.config/cute/eq.json $H/.config/cute/screens.json $s 2>/dev/null | md5sum | cut -c1-32"
     property string sumAtOpen: ""
     property string sumNow: ""
     readonly property bool changed: sumAtOpen !== "" && sumNow !== "" && sumNow !== sumAtOpen
@@ -198,7 +199,7 @@ Pop {
     property var gestAtOpen: ({})        // (a file that wasn't there yet isn't in the undo pack)
     onOpenChanged: if (open) { gestAtOpen = gest; sumAtOpen = ""; sumNow = ""; snap.running = false; snap.running = true; } else { searching = false; q = ""; }
     Process { id: snap
-        command: ["sh", "-c", "umask 077; pinxie-setup save \"$1\" >/dev/null 2>&1; " + n.sumCmd, "sh", n.undoFile]
+        command: ["sh", "-c", "umask 077; [ -s ~/.config/cute/lock.json ] || echo {} > ~/.config/cute/lock.json; pinxie-setup save \"$1\" >/dev/null 2>&1; " + n.sumCmd, "sh", n.undoFile]
         stdout: StdioCollector { onStreamFinished: n.sumAtOpen = text.trim() } }
     Process { id: sum; command: ["sh", "-c", n.sumCmd]; stdout: StdioCollector { onStreamFinished: n.sumNow = text.trim() } }
     Timer { running: n.open && n.sumAtOpen !== "" && !n.undoing; repeat: true; interval: 1500; onTriggered: { sum.running = false; sum.running = true; } }
@@ -207,6 +208,7 @@ Pop {
         onExited: { if (JSON.stringify(n.gest) !== JSON.stringify(n.gestAtOpen)) n.saveGest(n.gestAtOpen); n.undoing = false; n.sumNow = n.sumAtOpen; n.refresh(); n.talk("all back to how it was when u opened me!"); Cute.sfx("ok"); } }
     function undo() { if (!changed || undoing) return; undoing = true; Cute.sfx("off"); talk("putting it all back..."); unsnap.running = true; }
     property bool typing: false
+    function letGo() { typing = false; keys.forceActiveFocus(); }
     // ---- colours: the same sums as cute-colors, so the preview is what you get
     function hex2(c) { let x = Qt.color(c); return "#" + [x.r, x.g, x.b].map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join(""); }
     function turned(c, h) { if (!h) return c; let x = Qt.color(c); if (x.hslSaturation <= 0 || (n.col.room && (x.hslHue * 360 < 195 || x.hslHue * 360 > 245))) return c; return n.hex2(Qt.hsla((x.hslHue + h / 360 + 1) % 1, x.hslSaturation, x.hslLightness, 1)); }
@@ -635,6 +637,7 @@ Pop {
     }
 
     // ---------------------------------------------------------------- pages
+    Component { id: lockPage; Item { LockTheatre { shop: n; width: parent.width } } }
     Component {
         id: mePage
         Item {
@@ -1357,7 +1360,7 @@ Pop {
                     Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
                         Repeater { model: ["auto", "day", "sunset", "night"]
                             Chip { required property string modelData; text: modelData; on: n.sky === modelData; onHit: { n.sky = modelData; n.run("cute-wall sky " + modelData); n.talk(modelData === "auto" ? "just like outside." : modelData + " forever!"); } } } } }
-                Line { label: "where i live"; hint: n.placeSet ? "for the real sun + weather · set ♡" : "for the real sun + weather · using your timezone for now"
+                Line { label: "where i live"; hint: n.placeSet ? "for the real sun + weather · set ♡" : "for the real sun + weather, using ur timezone for now. right click a spot on any map to see its lat + lon"
                     Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
                         Repeater {
                             id: placeIn
@@ -1384,8 +1387,6 @@ Pop {
                     Toggle { anchors.verticalCenter: parent.verticalCenter; on: !n.skinsHidden
                         onFlipped: { n.skinsHidden = !n.skinsHidden; n.run("qs -c meter ipc call meter toggleAll"); n.talk(n.skinsHidden ? "tidied away." : "back on the desk!"); } } }
             }
-            Text { y: 358; width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 }
-                text: "find ur lat + lon on any map (right click a spot). the following eyes show up on their own with the neon-pop wallpaper, and the room light with the pixel room." }
         }
     }
 

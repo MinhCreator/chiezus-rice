@@ -6,7 +6,7 @@
 |---|---|
 | <img src="pixel-room/shots/desktop-dec29.png" width="420" alt="pink room"> | <img src="pixel-room/shots/blue-room.png" width="420" alt="blue room"> |
 
-▶ [**watch the 2 min video**](pixel-room/shots/showcase.mp4) (sound on!! ♪) · [more pictures](pixel-room/#peek-inside-) · [what's new](CHANGELOG.md)
+▶ [**watch the 2 min video**](pixel-room/shots/showcase.mp4) (sound on!! ♪) · [more pictures](pixel-room/#peek-inside-) · [what's new](https://github.com/chiezuru/pinxie/releases)
 
 ## what u get
 

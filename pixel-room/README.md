@@ -64,7 +64,7 @@ the speed race in super n needs `ookla-speedtest-bin` from the aur, and starting
 | **super t** | light mode or dark mode |
 | **super o** | do not disturb |
 | **super r** | showcase mode for recording: ur notes, clipboard and calendar turn into make-believe ones |
-| **super l** | the lock screen, a kirby room that looks like a game title |
+| **super l** | the lock screen, a kirby room that looks like a game title. make it urs in super + , → lock screen |
 
 **in the room:** a clock, a calendar, pc stats, a cat that naps, a plant, and an air con that shows the real temperature. it gets dim at bedtime, and mochi the capybara lives in the bar. it naps when u're away and panics when the battery's low
 

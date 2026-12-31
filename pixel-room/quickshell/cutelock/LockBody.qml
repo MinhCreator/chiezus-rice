@@ -10,6 +10,7 @@ FocusScope {
     required property var root
     property string backgroundPath: ""
     property string shotPath: ""                  // cute-lock's screenshot of this screen ("" = none)
+    property var look: null
     property bool keepShot: false                 // test: don't delete it
     readonly property alias face: faceLoader.item
     readonly property alias melt: melt
@@ -21,7 +22,7 @@ FocusScope {
         anchors.fill: parent
         active: false
         focus: true
-        sourceComponent: Component { LockFace { lockUI: body.lockUI; root: body.root; backgroundPath: body.backgroundPath; live: !melt.on || melt.ended } }
+        sourceComponent: Component { LockFace { lockUI: body.lockUI; root: body.root; backgroundPath: body.backgroundPath; look: body.look; live: !melt.on || melt.ended } }
         Timer { running: true; interval: 60; onTriggered: faceLoader.active = true }        // after the first frame is on screen
         property bool late: false
         Timer { running: faceLoader.status === Loader.Ready; interval: 2500; onTriggered: faceLoader.late = true }   // go anyway if the video is slow
@@ -49,8 +50,11 @@ FocusScope {
         property real cols: Math.max(1, Math.round(width / 12))
         property real rim: 4 / Math.max(1, height)
         property color rimCol: "#f7a8cb"
+        readonly property string way: body.look ? body.look.enter : "melt"
+        property real mode: Math.max(0, ["melt", "curtain", "blocks", "iris", "fade"].indexOf(way))
+        property real aspect: width / Math.max(1, height)
         fragmentShader: Qt.resolvedUrl("melt.frag.qsb")
-        NumberAnimation on t { id: fall; running: melt.on && faceLoader.shown; to: 1; duration: 1300 }
+        NumberAnimation on t { id: fall; running: melt.on && faceLoader.shown; to: 1; duration: melt.way === "melt" ? 1300 : melt.way === "fade" ? 600 : 1000 }
         property bool ended: false                          // stays true once the melt has finished
         onTChanged: if (t >= 1 && !ended) { ended = true; if (!body.keepShot) Quickshell.execDetached(["rm", "-f", body.shotPath]); }
     }

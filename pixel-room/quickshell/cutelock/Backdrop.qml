@@ -2,6 +2,7 @@ import QtQuick
 import QtMultimedia
 import Quickshell
 import Quickshell.Io
+import "LockLook.js" as Look
 
 // Behind the lock face: the lock picture or video (Serpantinum's lock setting, else the Kirby room), and for the
 // Kirby room the same real-sun day/night light as my wallpaper (~/.config/cute/daynight/kirby).
@@ -15,7 +16,7 @@ Item {
     // melt). Until then a still of the lit room, saved by the previous lock, stands in for them.
     property bool live: true
     property bool busy: false                    // someone is typing: put off anything that stalls the screen
-    readonly property string roomCache: Quickshell.env("HOME") + "/.cache/cute/lock-room.ppm"     // uncompressed: writing a PNG this big froze the lock for ~2 s
+    readonly property string roomCache: Quickshell.env("HOME") + "/.cache/cute/lock-room-" + Qt.md5(path) + ".ppm"     // uncompressed: writing a PNG this big froze the lock for ~2 s
     readonly property bool quick: isVideo ? roomImg.status !== Image.Loading : still.status === Image.Ready
     property bool shown: false
     readonly property string dnDir: Quickshell.env("HOME") + "/.config/cute/daynight/kirby/"
@@ -45,7 +46,7 @@ Item {
     Item {
         id: dn
         anchors.fill: parent
-        readonly property bool wanted: bd.live && bd.path.indexOf("kirby-1-wallsflow-com") !== -1 && bd.isVideo && !cfgOff
+        readonly property bool wanted: bd.live && Look.isKirby(bd.path) && bd.isVideo && !cfgOff
         visible: wanted && bd.shown && maskImg.status === Image.Ready && lightImg.status === Image.Ready && beamImg.status === Image.Ready
         property real lat: 0
         property real lon: 0
@@ -136,6 +137,7 @@ Item {
 
     Image {                                      // the stand-in still, fading out once the real room is up
         id: roomImg
+        smooth: false
         anchors.fill: parent
         visible: bd.isVideo && opacity > 0
         source: bd.isVideo ? "file://" + bd.roomCache : ""
@@ -148,7 +150,7 @@ Item {
     Timer {                                      // keep the still fresh (the light changes through the day): once per lock,
         running: bd.isVideo && bd.settled && !bd.busy && !bd.grabbed; interval: 4000      // only after 4 s of no typing (it stalls ~0.5 s)
         onTriggered: { bd.grabbed = true; bd.grabToImage(g => {                              // written beside it, then moved in, so a half-written file is never read
-            if (g.saveToFile(bd.roomCache + ".new.ppm")) Quickshell.execDetached(["mv", "-f", bd.roomCache + ".new.ppm", bd.roomCache]);
-        }); }                                                          // (already at the screen's real pixel size)
+            if (g.saveToFile(bd.roomCache + ".new.ppm")) Quickshell.execDetached(["sh", "-c", "for f in \"${1%/*}\"/lock-room*.ppm; do case $f in \"$1\"*) ;; *) rm -f \"$f\" ;; esac; done; mv -f \"$1.new.ppm\" \"$1\"", "sh", bd.roomCache]);      // (only the newest picture's still is kept, they're big)
+        }, Qt.size(Math.round(bd.width / 2), Math.round(bd.height / 2))); }      // (half size is enough for pixel art, and four times quicker)
     }
 }

@@ -52,15 +52,17 @@ Item {
         let buf = new Array(W * H).fill(null);
         return { W, H, buf,
             put(x, y, col) { if (x >= 0 && y >= 0 && x < W && y < H) buf[y * W + x] = col; },
-            box(x, y, w, h, col) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put(x + i, y + j, col); } };
+            box(x, y, w, h, col) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put(x + i, y + j, col); },
+            text(x, y, t, col) { for (let ch of t) { let f = a.font[ch] || a.font[" "]; for (let j = 0; j < f.length; j++) for (let i = 0; i < f[j].length; i++) if (f[j][i] === "#") this.put(x + i, y + j, col); x += f[0].length + 1; } } };
     }
-    function lay(g, m, s) {             // every art pixel of the screen looks up its spot on the sheet
-        for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
-            let px = x + 0.5, py = y + 0.5, w = m.G * px + m.H * py + m.I;
+    function lay(g, m, s, n) {          // every art pixel of the screen looks up its spot on the sheet (n: cut finer, 1/n art pixel, so letters can tilt)
+        n = n || 1;
+        for (let y = 0; y < ah * n; y++) for (let x = 0; x < aw * n; x++) {
+            let px = (x + 0.5) / n, py = (y + 0.5) / n, w = m.G * px + m.H * py + m.I;
             let u = (m.A * px + m.B * py + m.C) / w * s.W, v = (m.D * px + m.E * py + m.F) / w * s.H;
             if (u < 0 || v < 0 || u >= s.W || v >= s.H) continue;
             let col = s.buf[Math.floor(v) * s.W + Math.floor(u)];
-            if (col) g.dot(x, y, 1, 1, col);
+            if (col) g.dot(x / n, y / n, 1 / n, 1 / n, col);
         }
     }
     function onSheet(m, s, u, v) {      // where a sheet spot lands on screen (for letters, kept whole)

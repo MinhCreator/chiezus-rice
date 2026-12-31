@@ -10,6 +10,7 @@ FocusScope {
     required property var lockUI                 // shared state in shell.qml
     required property var root                   // battery + fingerprint facts
     property string backgroundPath: ""
+    property var look: null                      // the choices from super + , → lock screen (LockLook.js)
     readonly property alias field: field
     property bool isUnlocking: lockUI.unlocking
     property bool inputActive: lockUI.inputActive
@@ -54,7 +55,7 @@ FocusScope {
         if (event.isAutoRepeat && event.key !== Qt.Key_Backspace) { event.accepted = true; return; }
         if (isUnlocking) { event.accepted = true; return; }
         if (!inputActive) {
-            if (event.key === Qt.Key_Escape) return;
+            if (event.key === Qt.Key_Escape) { if (lockUI.leave) lockUI.leave(); return; }      // (only the pretend lock, try.qml, has a leave)
             inputActive = true;
             if (event.text.length > 0 && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Tab, Qt.Key_Backspace].indexOf(event.key) < 0) field.insert(field.cursorPosition, event.text);
             restoreFocus();
@@ -68,13 +69,12 @@ FocusScope {
     Keys.onPressed: event => face.key(event)
 
     property bool live: true                     // start the video + light (LockBody holds them back until the melt is done)
-    // the video and the still-grab each stall the screen a moment, so they wait until you're not typing
-    // (latched: once the video runs it keeps running). Unlock straight away and the video never starts.
+    // the still-grab stalls the screen a moment, so it waits until you're not typing. The video starts right after the melt,
+    // typing or not (it used to wait too, so the room stayed a frozen picture if you typed at once)
     readonly property bool calm: !inputActive && field.text.length === 0
     property bool started: false
-    function maybeStart() { if (live && calm) started = true; }
+    function maybeStart() { if (live) started = true; }
     onLiveChanged: maybeStart()
-    onCalmChanged: maybeStart()
     Backdrop { id: backdrop; path: face.backgroundPath; live: face.started; busy: !face.calm }
     readonly property bool ready: backdrop.quick
 

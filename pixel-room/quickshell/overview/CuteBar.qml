@@ -289,7 +289,14 @@ Scope {
             function slot(k) { let s = where[k]; if (s === "off") return null; return spots(s)[order.indexOf(k)]; }
             // which box is the mouse over? only left-right matters, so the very top edge of the screen counts too
             function hovAt(p) { if (!near.hovered || !p) return false; let x = near.point.position.x; return x >= p.x - 4 && x <= p.x + p.width + 4; }
-            function opened(k) { let s = where[k]; let h = s === "left" ? pL.hovered : s === "right" ? pR.hovered : pM.hovered; return h || ((k === "song" || k === "bell") && bar.flash) || (k === "song" && bar.peek === "music"); }
+            function opened(k) { let s = where[k]; let h = s === "left" ? pL.hovered : s === "right" ? pR.hovered : pM.hovered; return h || (rests(s) && (near.hovered || linger.running)) || ((k === "song" || k === "bell") && bar.flash) || (k === "song" && bar.peek === "music"); }
+            // a box where every piece only shows on hover is empty, so there's nothing to point at: it opens when the mouse is anywhere on the bar
+            function rests(side) {
+                let has = k => where[k] === side;
+                let always = k => Cute.pref(k) === "always";
+                if (has("ws") || has("sky") || (has("song") && always("barSong") && bar.song) || (has("bell") && always("barBell")) || (has("tray") && always("barTray") && SystemTray.items.values.length > 0) || (has("bat") && always("barBattery") && bar.bat && bar.bat.isLaptopBattery)) return false;
+                return ["song", "bell", "tray", "bat"].some(has);
+            }
             // the clock shows while the mouse is anywhere over the weather's box (up to the very top edge of the screen)
             function hotAt(k) { let s = where[k]; return s === "left" ? pL.hot : s === "right" ? pR.hot : pM.hot; }      // the mouse is over the box this piece lives in (to the very top edge)
             readonly property bool over: hotAt("sky") || mm.containsMouse || bar.peek === "clock" || Cute.pref("barClock") === "always"
@@ -313,9 +320,9 @@ Scope {
             // only the pills catch the mouse (and the top edge while hidden), so the focus bunny stays clickable
             mask: Region {
                 Region { x: 0; y: 0; width: bar.autohide ? win.width : 0; height: win.up ? 42 : 2 }
-                Region { x: pL.x; y: 0; width: pL.empty ? 0 : pL.width; height: win.up ? 42 : 0 }
+                Region { x: pL.x; y: 0; width: pL.empty ? (win.rests("left") ? 120 : 0) : pL.width; height: !win.up ? 0 : pL.empty ? 2 : 42 }      // (an empty one still feels the mouse at the very top edge)
                 Region { x: pM.x; y: 0; width: pM.empty ? 0 : pM.width; height: win.up ? 42 : 0 }
-                Region { x: pR.x; y: 0; width: pR.empty ? 0 : pR.width; height: win.up ? 42 : 0 }
+                Region { x: pR.empty ? win.width - 152 : pR.x; y: 0; width: pR.empty ? (win.rests("right") ? 120 : 0) : pR.width; height: !win.up ? 0 : pR.empty ? 2 : 42 }
                 Region { x: isl.x - isl.extraL; y: 0; width: win.island ? isl.width + isl.extraL : 0; height: win.up && win.island ? isl.height + 24 : 0 }
             }
             HoverHandler { id: near; onHoveredChanged: if (!hovered) linger.restart() }

@@ -13,21 +13,22 @@ Art {
     Connections { target: Sys; function onCpuChanged() { r.redraw(); } function onMemChanged() { r.redraw(); } }
     function pc(v) { return String(Math.round(v * 100)).padStart(2, "0") + "%"; }
     glow: g => {
-        if (Room.blue) {                                // the monitor: only its own screen pixels (read off the picture, row by row), words written straight
+        if (Room.blue) {                                // the monitor: only its own screen pixels (read off the picture, row by row). Words and bars go on a flat plate, and the plate is tilted onto the screen
             let scr = { 1: [0, 15], 2: [0, 28], 3: [0, 28], 4: [0, 28], 5: [2, 29], 6: [2, 29], 7: [2, 29], 8: [3, 29], 9: [3, 29], 10: [3, 29],
                         11: [3, 30], 12: [3, 30], 13: [3, 30], 14: [4, 30], 15: [4, 30], 16: [4, 30], 17: [10, 31], 18: [19, 31], 19: [27, 31] };
-            let fill = (y, col, from, to) => { let r_ = scr[y]; if (!r_) return; let a_ = Math.max(r_[0], from ?? 0), b_ = Math.min(r_[1], to ?? 99); if (b_ >= a_) g.box(a_, y, b_ - a_ + 1, 1, col); };
-            let hot = t => t >= 85, pcs = v => Math.round(v * 100) + "%";
-            for (let y in scr) fill(+y, "#184cae");
-            fill(2, "#12408f"); g.dot(27, 2, 1, 1, "#ff9ac8"); g.dot(25, 2, 1, 1, "#8eddff");
+            let hot = t => t >= 85, pcs = v => v >= 0.995 ? "100" : Math.round(v * 100) + "%";
+            for (let y in scr) g.box(scr[y][0], +y, scr[y][1] - scr[y][0] + 1, 1, "#184cae");
+            let sh = sheet(29, 17);
+            sh.box(0, 0, 29, 1, "#12408f"); sh.box(26, 0, 1, 1, "#ff9ac8"); sh.box(24, 0, 1, 1, "#8eddff");
             let rows = page === 0 ? [["CPU", Sys.cpu, pcs(Sys.cpu), "#ff9ac8"], ["GPU", Sys.gpu, pcs(Sys.gpu), "#8eddff"]]
                      : page === 1 ? [["CPU", Math.min(1, Sys.cpuTemp / 100), Math.round(Sys.cpuTemp) + "°", hot(Sys.cpuTemp) ? "#ff5a6a" : "#ff9ac8"], ["GPU", Math.min(1, Sys.gpuTemp / 100), Math.round(Sys.gpuTemp) + "°", hot(Sys.gpuTemp) ? "#ff5a6a" : "#8eddff"]]
                      : [["RAM", Sys.mem, pcs(Sys.mem), "#c9b8ff"], ["SSD", Sys.disk, pcs(Sys.disk), "#cbefff"]];
             rows.forEach((q, i) => {
-                let ty = 3 + i * 7, by_ = 9 + i * 7, x0 = 4, x1 = 28, n = Math.max(q[1] > 0.01 ? 1 : 0, Math.round((x1 - x0 + 1) * Math.min(1, q[1])));
-                g.text(x0, ty, q[0], "#cbefff"); g.text(x1 + 1 - wide(q[2]), ty, q[2], q[3]);
-                fill(by_, "#2d62c4", x0, x1); if (n) fill(by_, q[3], x0, x0 + n - 1);
+                let y = 2 + i * 7, n = Math.max(q[1] > 0.01 ? 1 : 0, Math.round(25 * Math.min(1, q[1])));
+                sh.text(2, y, q[0], "#cbefff"); sh.text(27 - wide(q[2]), y, q[2], q[3]);
+                sh.box(2, y + 6, 25, 1, "#2d62c4"); sh.box(2, y + 6, n, 1, q[3]);
             });
+            lay(g, quad([0, 1], [29, 2.2], [32, 20], [4, 17]), sh, 4);
             return;
         }
         let hot = t => t >= 85;
