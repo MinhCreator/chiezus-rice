@@ -3,6 +3,8 @@ Description=Romaji for my cached song lyrics (~/.cache/cute/lyrics)
 After=graphical-session.target
 
 [Service]
+# no libraries, no service: without this it would try again every 3 seconds forever
+ExecCondition=/bin/sh -c '"%h/.config/quickshell/.venv/bin/python" -c "import pykakasi, cutlet, unidic_lite" 2>/dev/null'
 ExecStart=%h/.config/quickshell/.venv/bin/python %h/.config/quickshell/scripts/romaji-watcher.py
 Restart=always
 RestartSec=3

@@ -18,6 +18,7 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 - drag notes off the board into a chat, a folder or burrow
 - it opens fast even with 300 notes
 - the readme says how to turn the clipboard on
+- the lyrics helper stays quiet when its romaji libraries are missing
 - **trackpad gestures!!** three fingers left / right switches workspaces, down pulls the island open, up closes things or shows all ur workspaces, and a three finger tap opens the launcher. four fingers do songs and volume. change any of them in super + , → mouse & keys → gestures
 - **the island works with the keyboard**: super i, then arrows and enter, or the same letters as ur shortcuts (s = calendar, m = music). it opens over fullscreen stuff too
 - **the equalizer got a glow up**: little hills with an animal for every preset, cassettes and sounds. it works on whatever u listen on now, headphones too
