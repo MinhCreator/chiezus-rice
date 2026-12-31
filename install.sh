@@ -31,6 +31,12 @@ pink() { printf '\e[38;2;255;143;177m%s\e[0m\n' "$*"; }
 say()  { printf '  %s\n' "$*"; }
 run()  { if (( DRY )); then printf '  [dry run] %s\n' "$*"; else "$@"; fi; }
 
+# Hyprland reloads the moment one of its files changes, so halfway through copying it would look for files that aren't there yet
+HELD=0
+hold()    { if (( ! DRY )) && hyprctl version >/dev/null 2>&1; then HELD=1; hyprctl eval 'hl.config({ misc = { disable_autoreload = true } })' >/dev/null 2>&1 || true; fi; }
+release() { if (( HELD )); then HELD=0; hyprctl reload >/dev/null 2>&1 || true; fi; }     # everything is in place: read it once
+trap release EXIT                           # also when something goes wrong halfway
+
 # ---------- undo: put the last backup back ----------
 if (( RESTORE )); then
     root="$HOME/.local/state/pinxie-backup"
@@ -38,7 +44,9 @@ if (( RESTORE )); then
     [ -n "$last" ] || { echo "no backups in $root yet, so there's nothing to put back"; exit 0; }
     pink "✿ putting back the files from $(basename "$last")$( (( DRY )) && echo ' (dry run: nothing will change)')"
     n=$(find "$last" \( -type f -o -type l \) | wc -l)
+    hold
     run cp -a "$last/." "$HOME/"
+    release
     say "$n files put back where they were."
     say "files pinxie added that you didn't have before are still there. log out and back in so everything reloads <3"
     exit 0
@@ -100,6 +108,7 @@ put() {   # put SRC_DIR DEST_DIR: copy a folder's files into place, backing up w
     done < <(find "$from" \( -type f -o -type l \) -print0)
     say "$(basename "$from") → ${to/#$HOME/\~}  ($n files$( (( r )) && echo ", $r replaced and backed up"))$( (( DRY )) && echo '  [dry run]')"
 }
+hold
 put "$SRC/quickshell" "$HOME/.config/quickshell"
 put "$SRC/hypr"       "$HOME/.config/hypr"
 put "$SRC/bin"        "$HOME/.local/bin"
@@ -121,6 +130,10 @@ fi
 if (( ! DRY )); then
     S=.config/cute/daynight/scenes/scenes.json
     if [ -f "$BACKUP/$S" ] && jq -s '.[0] * .[1]' "$BACKUP/$S" "$HOME/$S" > "$HOME/$S.new" 2>/dev/null; then mv "$HOME/$S.new" "$HOME/$S"; else rm -f "$HOME/$S.new"; fi
+    # what u picked yourself stays too: colours and saved sets, light or dark, the equalizer, the showcase words
+    for S in .config/cute/modes/custom.json .config/cute/theme.json .config/cute/eq.json .config/cute/showcase.json; do
+        if [ -f "$BACKUP/$S" ] && jq -s '.[0] * .[1]' "$HOME/$S" "$BACKUP/$S" > "$HOME/$S.new" 2>/dev/null; then mv "$HOME/$S.new" "$HOME/$S"; else rm -f "$HOME/$S.new"; fi
+    done
     for m in dark light; do
         [ -d "$HOME/.config/cute/modes/$m.orig" ] && cp "$SRC/cute/modes/$m/"* "$HOME/.config/cute/modes/$m.orig/"
     done
@@ -141,6 +154,7 @@ if [ "$HOME" != /home/chiezu ] || [ "$USER" != chiezu ]; then
         else grep -qsI /home/chiezu "$f" && sed -i "s|/home/chiezu|$HOME|g" "$f"; fi
     done
 fi
+release
 run fc-cache -f >/dev/null
 # the pixel font isn't ours to share, so it comes from its maker's page
 if (( DRY )); then say "[dry run] get the pixelon font from dafont (if it isn't there yet)"
@@ -175,6 +189,7 @@ run systemctl --user daemon-reload
 if (( ${ROMAJI_BAD:-0} )); then say "skipping the romaji service (its libraries aren't there)"
 else run systemctl --user enable --now cute-romaji.service; fi
 run "$HOME/.local/bin/cute-apptheme" || say "couldn't colour the apps yet, run cute-apptheme later"     # kitty, GTK and Qt in pinxie's colours
+run "$HOME/.local/bin/cute-colors" refresh >/dev/null || say "couldn't match the colours to your wallpaper, pick it again in super + w"
 run systemctl --user enable --now cute-showcase.service
 if (( ASUS )); then run systemctl --user enable --now kbd-palette.service
 else say "not an ASUS laptop: skipping the keyboard colour service"; fi

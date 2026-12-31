@@ -10,13 +10,14 @@
   cute-colors room NAME              the wallpaper's room changed (cute-scene says so): wear its colours (modes/rooms.json),
                                      or the original ones for a room that has none. Each room keeps its own hue and picks.
   cute-colors follow on|off          should the colours follow the wallpaper at all?
+  cute-colors refresh                paint it all again for the wallpaper that's on (install.sh does this after an update)
 
 Always starts again from the original copy (modes/<mode>.orig/, made the first time), so nothing drifts and
 "reset" is exact. Changes my palette (~/.config/cute/theme.json + colors.json: kitty, gtk, qt, my panels...)
 and the app themes made from scratch in modes/<mode>/ (Spotify, Discord, WhatsApp, Claude Code), then copies those
 to the apps like theme-toggle does. Spotify / Discord / WhatsApp show it the next time they start.
 """
-import colorsys, fcntl, json, os, re, shutil, subprocess, sys
+import colorsys, fcntl, glob, json, os, re, shutil, subprocess, sys
 
 H = os.path.expanduser("~")
 MODES = H + "/.config/cute/modes"
@@ -276,6 +277,16 @@ def set_room(name, force=False):
     return True
 
 
+def refresh():
+    """after an update: the colours again from the (new) originals, for the room that's on the wall"""
+    st = load(STATE, {})
+    wall = st.get("wall")
+    if wall is None:                    # forgotten (updates used to do that): cute-scene wrote down what's on each screen
+        seen = [open(f).read().strip() for f in sorted(glob.glob(H + "/.cache/cute/wallpaper/scene_*"), key=os.path.getmtime)]
+        wall = next((s for s in reversed(seen) if s), None)
+    set_room(wall, True)
+
+
 def main():
     a = sys.argv[1:] or ["status"]
     lock = open(MODES + "/.lock", "w")
@@ -302,6 +313,9 @@ def main():
         st["follow"] = a[1] == "on"
         write(STATE, json.dumps(st, indent=2) + "\n")
         set_room(None)
+        print("ok")
+    elif a[0] == "refresh":
+        refresh()
         print("ok")
     elif a[0] == "reset":
         apply(m, 0, {})

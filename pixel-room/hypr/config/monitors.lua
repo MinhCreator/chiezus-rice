@@ -16,7 +16,12 @@ hl.monitor({
 })
 
 -- what u picked in the settings (super + , → screens) goes over the rules above
-dofile(os.getenv("HOME") .. "/.config/hypr/config/screens.lua")
+local picked = os.getenv("HOME") .. "/.config/hypr/config/screens.lua"
+local there = io.open(picked)               -- it can be missing for a moment while pinxie updates
+if there then
+	there:close()
+	dofile(picked)
+end
 
 hl.config({
 	xwayland = {
