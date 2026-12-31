@@ -24,6 +24,12 @@ Scope {
     readonly property PwNode out: Pipewire.defaultAudioSink
     readonly property PwNode mic: Pipewire.defaultAudioSource
     PwObjectTracker { objects: [o.out, o.mic].filter(x => x) }
+    // the equalizer sits in front of every output: if it gets muted, turned down or picked as the output, cute-eq hands that to the real one
+    readonly property PwNode eq: Pipewire.nodes.values.find(n => n.name === "cute_eq") ?? null
+    PwObjectTracker { objects: o.eq ? [o.eq] : [] }
+    readonly property bool eqWrong: !!eq && (eq === out || !!eq.audio && eq.ready && (eq.audio.muted || eq.audio.volume < 0.99))
+    onEqWrongChanged: if (eqWrong) heal.restart()
+    Timer { id: heal; interval: 250; onTriggered: if (o.eqWrong) Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/cute-eq", "heal"]) }
     readonly property bool mute: !!out && !!out.audio && out.audio.muted
     readonly property bool hush: !!mic && !!mic.audio && mic.audio.muted
     readonly property int vol: out && out.audio ? Math.round(out.audio.volume * 100) : 0
