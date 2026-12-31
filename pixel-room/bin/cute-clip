@@ -5,7 +5,7 @@
   cute-clip guard MINUTES          codes and things that look like passwords fall off after this long (0 = never)
 The rest is for the window. ID is a number, p:NAME for a pinned one, or - for text on stdin:
   list [open], copy, paste WINDOW together|each|form ID.., words, open, show, note, send, hold, qr, pin, name ID NAME DRAWER,
-  drop ID.., wipe, thumb ID FILE, thumbs DIR ID.., apps, toggle;  store text|image is called by wl-paste for everything I copy, read finds the words in pictures.
+  drop ID.., wipe, emit WINDOW text|file WHAT (paste this without a note), thumb ID FILE, thumbs DIR ID.., apps, toggle;  store text|image is called by wl-paste for everything I copy, read finds the words in pictures.
 Kept in ~/.local/state/cute-clipboard: pins/ and index.json (when, from which app, words in pictures). Marked passwords are never kept."""
 import sys, os, json, time, re, subprocess, hashlib, fcntl, tempfile, datetime, urllib.parse
 os.umask(0o077)
@@ -176,6 +176,8 @@ def paste(win, how, ids):
     if "-" in ids:                       # the board waits until I have the words; the rest goes on without it
         if os.fork(): os._exit(0)
         os.setsid(); n = os.open(os.devnull, os.O_RDWR); [os.dup2(n, i) for i in range(3)]
+    into(win, how, things)
+def into(win, how, things):              # presses paste in that window, once for each (the first one is on the clipboard already)
     if not re.fullmatch(r"0x[0-9a-f]+", win): return
     for _ in range(40):                  # wait until the board is put away and the window has the keyboard back
         if not re.search(rb"namespace: cute-pop\b", out("hyprctl", "layers", timeout=3)): break
@@ -210,6 +212,13 @@ def main(a):
     elif cmd == "list": listing("open" in x)
     elif cmd == "copy": d = b.get(x[0]); d and lay(d)
     elif cmd == "paste": paste(x[0], x[1], x[2:])
+    elif cmd == "emit" and len(x) == 3:   # an emoji or a sticker (Super+.): never a note of its own
+        if x[1] == "text": d = x[2].encode(); put(d, skip=True)
+        else:
+            d = open(x[2], "rb").read()
+            if picture(d) == "png": put(d, skip=True)
+            else: d = ("file://" + urllib.parse.quote(x[2]) + "\r\n").encode(); put(d, True, skip=True)      # a gif only keeps moving as a file
+        into(x[0], "each", [d])
     elif cmd == "thumb":
         d = b.get(x[0]); open(x[1] + ".part", "wb").write(d); os.replace(x[1] + ".part", x[1]); sys.exit(0 if d else 1)
     elif cmd == "thumbs":                # DIR ID..: says each ID once it is there

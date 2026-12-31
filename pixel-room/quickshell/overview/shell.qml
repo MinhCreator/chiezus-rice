@@ -377,6 +377,7 @@ ShellRoot {
         function toggle(): void { let p = root.load(emojiBox); if (p.open) p.close(); else p.show(); }
         function search(text: string): void { if (emojiBox.item) emojiBox.item.line.text = text; }   // for testing
         function tab(): void { if (emojiBox.item) emojiBox.item.swap(); }
+        function page(name: string): void { let p = root.load(emojiBox); if (!p.open) p.show(name); }      // emoji | kaomoji | symbols | stickers
         function pick(): void { if (emojiBox.item) emojiBox.item.pick(); }
     }
     CuteGate { id: gate; theme: root }      // admin password pop-up (cute-polkit on|off, gate.json)

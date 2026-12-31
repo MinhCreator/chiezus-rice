@@ -22,6 +22,11 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 - muting never gets stuck on the equalizer now, so earphones have sound when u plug them in
 - fredoka, the soft round font, comes with pinxie now
 - **the pixel font installs itself now**: the installer gets pixelon from its maker's page. already have pinxie? just update, or run `pinxie-font`
+- **the emoji machine got way better** (super .): enter drops the emoji right where u were typing, and the claw really grabs it now
+- it has symbols like ★ and →, and a page for ur own stickers and gifs. u can add ur own kaomoji too
+- collect a few emoji and drop them all at once, or keep them as a set. favourites get a little shelf, and it remembers skin colours and the words u search
+- one golden capsule hides in there every day, and the octopus grabs u a random one. press **how to play** for all the keys
+- picking an emoji doesn't leave a note on the clipboard board anymore
 - **trackpad gestures!!** three fingers left / right switches workspaces, down pulls the island open, up closes things or shows all ur workspaces, and a three finger tap opens the launcher. four fingers do songs and volume. change any of them in super + , → mouse & keys → gestures
 - **the island works with the keyboard**: super i, then arrows and enter, or the same letters as ur shortcuts (s = calendar, m = music). it opens over fullscreen stuff too
 - **the equalizer got a glow up**: little hills with an animal for every preset, cassettes and sounds. it works on whatever u listen on now, headphones too

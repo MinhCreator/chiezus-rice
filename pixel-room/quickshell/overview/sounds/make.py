@@ -64,6 +64,9 @@ def thump(f, ms, vol=1.0):
 save("splat", seq(noise(140, 1, 0.25, 1.4), slide(G, A / 2, 160, .5), gap=10), 0.20)
 save("knock", seq(thump(170, 70), thump(160, 70), gap=150), 0.30)
 save("pin", seq(slide(C2 * 1.5, G, 90, .6), thump(220, 60, .8), gap=90), 0.20)
+save("claw", seq(noise(24, .5, 0.5, 2.5), slide(C, G, 70, .5), gap=30), 0.10)                    # the claw machine (Super+.): it closes,
+save("plop", seq(slide(C2, E, 60, .8), thump(200, 50, .6), gap=45), 0.16)                      # and it drops
+save("golden", seq(note(G, 60, .7), note(C2, 60, .8), note(E * 2, 60, .8), note(G * 2, 60, .8), note(C2 * 2, 240), gap=62), 0.16)
 save("nom", seq(note(E, 45), note(C, 45), note(E, 45), note(C, 70), gap=75), 0.18)
 for i, f in enumerate([C, D, E, G, A * 2, C2, D * 2, E * 2]): save("p%d" % i, note(f, 320), 0.20)
 save("static", noise(110, 1, 0.9, 0.6), 0.05)      # between two stations (the tuner in the sound panel)
