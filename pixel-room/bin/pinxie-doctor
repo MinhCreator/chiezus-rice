@@ -70,7 +70,7 @@ if hasfont "Pixelon" || hasfont "Pixelon UI"; then add ok "the pixel font"
 else
     f=$(jq -r '.pixel // empty' ~/.config/cute/fonts.json 2>/dev/null)
     if [ -n "$f" ] && hasfont "$f"; then add ok "ur chosen font ($f)"
-    else add warn "no pixel font yet, so letters look like a normal font" "pick a font in super + , → look → fonts"; fi
+    else add warn "no pixel font yet, so letters look like a normal font" "run: pinxie-font   (or pick another one in super + , → look → fonts)"; fi
 fi
 hasfont "Maple Mono NF" && add ok "maple mono nf (the icons)" || add bad "maple mono nf isn't installed, so icons look like boxes" "install ttf-maplemono-nf (or run fc-cache -f and log in again)"
 hasfont "Fredoka" && add ok "fredoka (the soft letters)" || add warn "fredoka isn't installed, long texts use a plain font" "it's free on google fonts"

@@ -212,8 +212,9 @@ the day/night light masks are traced from them so they're in here too
 
 these aren't mine so i didn't upload them. it still works without them, it just looks way better with them :3
 
-- **pixelon font**: the shells want "Pixelon UI", which is my edited pixelon. install pixelon and rename
-  its family to "Pixelon UI" (fontforge works). without it you just get a normal font
+- **pixelon font** by StudioAKTYPE: the installer gets it for u from [their dafont page](https://www.dafont.com/pixelon.font)
+  and sets it up. it's free for personal use, pls buy a license from them if u make money with it. if the download
+  didn't work, run `pinxie-font`
 - **redloto2 cursor**: ur system's own cursor shows instead. put any cursor u have in `CURSOR` at the
   top of `hypr/config/env.lua`
 

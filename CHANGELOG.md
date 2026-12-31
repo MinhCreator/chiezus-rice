@@ -21,6 +21,7 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 - the lyrics helper stays quiet when its romaji libraries are missing
 - muting never gets stuck on the equalizer now, so earphones have sound when u plug them in
 - fredoka, the soft round font, comes with pinxie now
+- **the pixel font installs itself now**: the installer gets pixelon from its maker's page. already have pinxie? just update, or run `pinxie-font`
 - **trackpad gestures!!** three fingers left / right switches workspaces, down pulls the island open, up closes things or shows all ur workspaces, and a three finger tap opens the launcher. four fingers do songs and volume. change any of them in super + , → mouse & keys → gestures
 - **the island works with the keyboard**: super i, then arrows and enter, or the same letters as ur shortcuts (s = calendar, m = music). it opens over fullscreen stuff too
 - **the equalizer got a glow up**: little hills with an animal for every preset, cassettes and sounds. it works on whatever u listen on now, headphones too

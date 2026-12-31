@@ -142,6 +142,9 @@ if [ "$HOME" != /home/chiezu ] || [ "$USER" != chiezu ]; then
     done
 fi
 run fc-cache -f >/dev/null
+# the pixel font isn't ours to share, so it comes from its maker's page
+if (( DRY )); then say "[dry run] get the pixelon font from dafont (if it isn't there yet)"
+else python3 "$HOME/.local/bin/pinxie-font" || say "no pixel font for now, letters just look normal. try again any time with: pinxie-font"; fi
 
 # remember where pinxie lives, for the update button (super + , → me → pinxie updates)
 if (( DRY )); then say "[dry run] remember this folder for updates"
@@ -179,7 +182,7 @@ else say "not an ASUS laptop: skipping the keyboard colour service"; fi
 # ---------- 6. what's left for you ----------
 pink "6. almost done! a few things only you can do:"
 [ -f "$HOME/.config/cute/place.json" ] || say "• for the real sun and weather: echo '{\"lat\": YOUR_LAT, \"lon\": YOUR_LON}' > ~/.config/cute/place.json"
-fc-list | grep -qi "Pixelon UI" || say "• install the Pixelon pixel font (not included: it's someone else's font, see the README)"
+[ -n "$(fc-list "Pixelon UI")" ] || say "• get the pixel font: run pinxie-font"
 say "• check ~/.config/hypr/config/monitors.lua matches your screen (it's set up for a 2880x1800 laptop at scale 2)"
 say "• want your keys on screen in showcase mode (super r)? run: sudo $SRC/cute-keys/install.sh"
 say "• log out and pick Hyprland (uwsm) at the login screen"

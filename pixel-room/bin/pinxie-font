@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""pinxie-font: gets the pixel font for pinxie. The font is Pixelon by StudioAKTYPE (free for personal use), so it isn't in the repo:
+this downloads it from the maker's DaFont page and makes "Pixelon UI" out of it on this computer (same letters, a bit more line height).
+  pinxie-font          download it and set it up (does nothing if it's there already)
+  pinxie-font FILE     use a Pixelon .ttf or .zip you downloaded yourself
+  pinxie-font --again  do it again even if it's there"""
+import hashlib, io, os, struct, subprocess, sys, tempfile, zipfile
+PAGE = "https://www.dafont.com/pixelon.font"
+URL = "https://dl.dafont.com/dl/?f=pixelon"
+SUM = "d5c8a482e3f2044e835dc173007b17c2eec5fffd0812ebf55c67c8de8d3e617b"      # the Pixelon.ttf this was made with
+DEST = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "fonts/rice")
+
+def die(why): sys.exit(f"{why}\nu can also get it from {PAGE} and run: pinxie-font THE_FILE")
+def unzip(d):
+    if d[:2] != b"PK": return d
+    try:
+        with zipfile.ZipFile(io.BytesIO(d)) as z:
+            n = [i for i in z.infolist() if i.filename.lower().endswith((".ttf", ".otf")) and i.file_size < 5_000_000]
+            if n: return z.read(n[0])
+    except (zipfile.BadZipFile, RuntimeError): pass
+    die("there's no font in that zip")
+
+def tables(d):
+    r = {}
+    for i in range(struct.unpack(">H", d[4:6])[0]):
+        t, _, o, l = struct.unpack(">4sIII", d[12 + 16 * i:28 + 16 * i]); r[t] = bytearray(d[o:o + l])
+    return r
+def names(b):
+    _, c, s = struct.unpack(">HHH", b[:6]); r = {}
+    for k in range(c):
+        p, _, _, n, l, o = struct.unpack(">6H", b[6 + 12 * k:18 + 12 * k])
+        if p == 3: r[n] = b[s + o:s + o + l].decode("utf-16-be")
+    return r
+def pack_names(n):
+    rec, txt = b"", b""
+    for p, e, lang, enc in ((1, 0, 0, "mac_roman"), (3, 1, 1033, "utf-16-be")):
+        for k in sorted(n):
+            if p == 1 and k not in (1, 2, 3, 4, 6): continue
+            s = n[k].encode(enc, "replace"); rec += struct.pack(">6H", p, e, lang, k, len(s), len(txt)); txt += s
+    c = len(rec) // 12
+    return struct.pack(">HHH", 0, c, 6 + 12 * c) + rec + txt
+def total(b): b = bytes(b) + b"\0" * (-len(b) % 4); return sum(struct.unpack(f">{len(b) // 4}I", b)) & 0xffffffff
+def build(d, bold):
+    t = tables(d); style = "Bold" if bold else "Regular"; full = "Pixelon UI" + (" Bold" if bold else "")
+    n = names(t[b"name"]); n.update({1: "Pixelon UI", 2: style, 3: "Pixelon UI " + style, 4: full, 6: "PixelonUI-" + style}); t[b"name"] = pack_names(n)
+    struct.pack_into(">hhh", t[b"hhea"], 4, 970, -240, 0)                  # the line height, or text boxes cut the letters off
+    struct.pack_into(">hhhHH", t[b"OS/2"], 68, 970, -240, 0, 970, 240)
+    if bold: struct.pack_into(">H", t[b"OS/2"], 4, 700); struct.pack_into(">H", t[b"OS/2"], 62, 0x20); struct.pack_into(">H", t[b"head"], 44, 1)
+    struct.pack_into(">I", t[b"head"], 8, 0); k = len(t); e = k.bit_length() - 1; at = 12 + 16 * k; at0 = at; dirs, body = b"", b""
+    for g in sorted(t):
+        dirs += struct.pack(">4sIII", g, total(t[g]), at, len(t[g])); b = bytes(t[g]) + b"\0" * (-len(t[g]) % 4)
+        if g == b"head": head = at
+        body += b; at += len(b)
+    f = bytearray(d[:4] + struct.pack(">HHHH", k, 16 << e, e, 16 * k - (16 << e)) + dirs + body)
+    struct.pack_into(">I", f, head + 8, (0xB1B0AFBA - total(f)) & 0xffffffff)
+    return bytes(f)
+
+def main(a):
+    if a and a[0] in ("-h", "--help"): print(__doc__); return
+    if not a and subprocess.run(["fc-list", "Pixelon UI"], capture_output=True).stdout.strip(): print("the pixel font is here already"); return
+    if a and a[0] != "--again":
+        try: d = unzip(open(a[0], "rb").read())
+        except OSError as e: sys.exit(f"can't read {a[0]}: {e.strerror}")
+    else:
+        print("getting pixelon by StudioAKTYPE (free for personal use) from dafont...")
+        r = subprocess.run(["curl", "-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-time", "40", "--max-filesize", "5000000", URL], capture_output=True)
+        if r.returncode: die("couldn't download the pixel font :(")
+        d = unzip(r.stdout)
+        if hashlib.sha256(d).hexdigest() != SUM: die("the font on dafont isn't the one pinxie knows, so i left it alone")
+    try:
+        if names(tables(d)[b"name"]).get(1) != "Pixelon": die("that isn't the pixelon font")
+        made = {w: build(d, w == "Bold") for w in ("Regular", "Bold")}
+    except (struct.error, KeyError, UnicodeDecodeError): die("that file isn't a font i can read")
+    os.makedirs(DEST, exist_ok=True)
+    for w, f in made.items():
+        h, tmp = tempfile.mkstemp(dir=DEST, prefix=".font"); os.write(h, f); os.close(h); os.chmod(tmp, 0o644); os.replace(tmp, f"{DEST}/PixelonUI-{w}.ttf")
+    subprocess.run(["fc-cache", os.path.dirname(DEST)]); print("the pixel font is ready ♡")
+main(sys.argv[1:])
