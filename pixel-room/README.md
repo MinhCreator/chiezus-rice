@@ -130,6 +130,7 @@ wanna give it its own colours too? add them to `~/.config/cute/modes/rooms.json`
 | the sun or weather is wrong | set where u live in settings → wallpaper |
 | nothing dances to the music | install `cava` |
 | the island pops up too much | settings → top bar → style → island extras, turn off **news pop-ups** |
+| super c is empty | the clipboard starts off. click the note on the board, or run `cute-clip on` |
 | the cursor is the plain one | put ur cursor theme's name in `CURSOR` at the top of `~/.config/hypr/config/env.lua` |
 | widgets or the lock screen sit in the wrong spot | open an issue with ur screen size pls, i made it on 1440x900 |
 | an update broke something | `./install.sh --restore` puts ur old files back |
