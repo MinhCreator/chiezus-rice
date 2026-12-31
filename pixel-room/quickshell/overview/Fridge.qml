@@ -3,6 +3,7 @@
 // Checklists: "- [ ] thing" lines (NoteChecks.js). Ctrl+L makes a line a checklist item, Ctrl+Enter ticks it, Enter continues
 // the list; in read mode the pixel boxes tick with a click.
 // Drawings (Studio.qml) hang here too: drawings/ID.png next to the notes file. Click the big one to draw on it.
+// The switch on the freezer (Ctrl+D, me.json notesTidy): a note whose boxes are all ticked, or whose alarm is done, bins itself. Pinned ones stay.
 // Ctrl+V hangs a picture (notepic.py), "remind" sets an alarm (NoteClock.qml, Reminders.qml), "2 + 3 =" is added up (NoteSums.js).
 import QtQuick
 import Quickshell
@@ -26,7 +27,7 @@ Pop {
     property var notes: []
     readonly property string gallery: file.replace(/[^\/]*$/, "") + "drawings/"
     function art(x) { return x && (x.drawing || x.picture) && /^note_\d+$/.test(x.id) ? "file://" + gallery + x.id + ".png#" + x.updatedAt : ""; }
-    function sweep() { let g = gone; gone = null; if (g && art(g.note)) Quickshell.execDetached(["rm", "-f", "--", gallery + g.note.id + ".png", gallery + g.note.id + ".json", gallery + g.note.id + ".gif"].concat(/^bg_\d+\.png$/.test(g.note.bg) ? [gallery + g.note.bg] : [])); }      // no more undo: its picture goes too
+    function sweep() { let g = gone; gone = null; let f = g ? Chk.files(gallery, g.note) : []; if (f.length) Quickshell.execDetached(["rm", "-f", "--"].concat(f)); }      // no more undo: its picture goes too
     property bool ok: false             // the file was read; before that nothing is ever written
     property string err: ""
     property string query: ""
@@ -59,7 +60,7 @@ Pop {
     Timer { running: n.open; repeat: true; interval: 500; onTriggered: n.beat++ }
 
     function show() { err = ""; query = ""; sweep(); read = false; open = true; store.reload(); if (!pick(cur)) pick(shown.length ? shown[0].id : ""); desk.forceActiveFocus(); }
-    onOpenChanged: if (!open) { save(); sweep(); }
+    onOpenChanged: if (!open) { save(); if (leaving) tidied(); sweep(); }
     function auto(text) { let f = text.trim().split("\n")[0]; return f.length > 25 ? f.slice(0, 25) + "..." : f; }
     function hue(x) { let h = 0; for (let c of String(x.id)) h = (h * 31 + c.charCodeAt(0)) % 9973; return h; }
     function pick(id) {
@@ -72,7 +73,7 @@ Pop {
     }
     property bool filling: false
     function add() { save(); query = ""; cur = "note_" + Date.now(); fresh = true; read = false; filling = true; head.text = ""; pen.text = ""; filling = false; dirty = false; pen.forceActiveFocus(); Cute.sfx("ok"); }
-    function touched() { if (filling || !cur) return; dirty = true; later.restart(); }
+    function touched() { if (filling || !cur) return; dirty = true; later.restart(); if (leaving === cur) { falling = false; drop.stop(); waiting.restart(); } }
     Timer { id: later; interval: 700; onTriggered: n.save() }
     function write(list) { notes = list; if (ok) store.setText(JSON.stringify(list)); }
     function save() {
@@ -95,6 +96,27 @@ Pop {
         sweep(); gone = { note: notes[i], at: i }; forget.restart(); write(notes.filter(y => y.id !== id)); Cute.sfx("off"); desk.forceActiveFocus();
         cur = ""; pick(shown.length ? shown[Math.max(0, Math.min(at, shown.length - 1))].id : "");
     }
+    // ---- done? off it goes (only when the switch is on) ----
+    readonly property bool tidy: !!Cute.pref("notesTidy")
+    property string leaving: ""         // this note is finished: a moment to change your mind, then it drops off the door
+    property bool falling: false
+    onTidyChanged: if (!tidy) stay()
+    function stay() { waiting.stop(); drop.stop(); leaving = ""; falling = false; }
+    function setTidy(on) { Cute.setPref("notesTidy", on); said = on ? "done notes go bye bye!" : "i'll keep them all"; hush.restart(); Cute.sfx(on ? "on" : "off"); }
+    function ticked() {                 // a box was just ticked or unticked
+        save(); let done = tidy && note && !note.pinned && Chk.finished(note);
+        if (!done) { if (leaving === cur) stay(); return; }
+        if (leaving && leaving !== cur) tidied();
+        falling = false; leaving = cur; waiting.restart(); said = "all done!"; hush.restart();
+    }
+    function tidied() {
+        let id = leaving; stay(); save(); let i = notes.findIndex(y => y.id === id);
+        if (i < 0 || notes[i].pinned || !Chk.finished(notes[i])) return;       // changed its mind
+        if (id === cur) { bin(id); return; }
+        sweep(); gone = { note: notes[i], at: i }; forget.restart(); write(notes.filter(y => y.id !== id)); Cute.sfx("off");
+    }
+    Timer { id: waiting; interval: 2200; onTriggered: { n.save(); let x = n.notes.find(y => y.id === n.leaving); if (!x || x.pinned || !Chk.finished(x)) n.stay(); else { n.falling = true; drop.restart(); } } }
+    Timer { id: drop; interval: 520; onTriggered: n.tidied() }
     function undo() { if (!gone) return; let l = notes.slice(); l.splice(Math.min(gone.at, l.length), 0, gone.note); let id = gone.note.id; gone = null; write(l); pick(id); Cute.sfx("ok"); }
     Timer { id: forget; interval: 8000; onTriggered: n.sweep() }
     function copy() { if (!pen.text && !art(note)) return; Quickshell.execDetached(pen.text ? ["wl-copy", "--", pen.text] : ["sh", "-c", "wl-copy --type image/png < \"$1\"", "sh", gallery + cur + ".png"]); said = "copied!"; hush.restart(); Cute.sfx("ok"); }
@@ -114,7 +136,7 @@ Pop {
         let L = lineAt(pen.cursorPosition), m = L.text.match(Chk.CHECK); if (!m) return false;
         let at = L.a + Chk.boxAt(L.text), keep = pen.cursorPosition;
         pen.remove(at, at + 1); pen.insert(at, m[2] === " " ? "x" : " "); pen.cursorPosition = keep;
-        Cute.sfx(m[2] === " " ? "on" : "off"); return true;
+        Cute.sfx(m[2] === " " ? "on" : "off"); ticked(); return true;
     }
     function nextItem() {                                   // Enter inside a checklist: a new box, or the end of the list
         let L = lineAt(pen.cursorPosition), m = L.text.match(Chk.CHECK); if (!m) return false;
@@ -129,7 +151,7 @@ Pop {
         else if (Chk.CHECK.test(L.text)) { pen.cursorPosition = L.b; nextItem(); }
         else { pen.cursorPosition = L.b; pen.insert(L.b, "\n- [ ] "); }
     }
-    function tickRead(i) { let keep = flick.contentY; pen.text = Chk.toggle(pen.text, i); save(); flick.contentY = keep; Cute.sfx("tick"); }
+    function tickRead(i) { let keep = flick.contentY; pen.text = Chk.toggle(pen.text, i); save(); flick.contentY = keep; Cute.sfx("tick"); ticked(); }
 
     function ago(ms) { let s = (Date.now() - ms) / 1000; return s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : s < 129600 ? Math.round(s / 3600) + " h ago" : s < 864000 ? Math.round(s / 86400) + " days ago" : Qt.formatDate(new Date(ms), "d MMM yyyy"); }
 
@@ -147,6 +169,7 @@ Pop {
         ok = true; err = "";
         let was = note ? JSON.stringify(note) : ""; notes = l;
         if (wanted && l.some(x => x.id === wanted)) { let w = wanted; wanted = ""; if (!dirty) pick(w); }
+        if (cur && was && !note && !dirty) { cur = ""; desk.forceActiveFocus(); }       // thrown away somewhere else (the penguin with the alarm)
         if (open && !cur && !typing && shown.length) pick(shown[0].id);
         if (cur && !dirty && !fresh && note && JSON.stringify(note) !== was) { filling = true; if (head.text !== note.title) head.text = note.title || ""; if (pen.text !== note.content) pen.text = note.content || ""; filling = false; }       // changed somewhere else
     }
@@ -166,6 +189,7 @@ Pop {
                 else if (ctrl && Vim.key(e, n.typing) === Qt.Key_Z) n.undo();
                 else if (ctrl && e.key === Qt.Key_V) n.paste();
                 else if (ctrl && e.key === Qt.Key_R) n.askClock();
+                else if (ctrl && e.key === Qt.Key_D) n.setTidy(!n.tidy);
                 else if (ctrl && Vim.key(e, n.typing) === Qt.Key_C) n.copy();
                 else if (ctrl && Vim.key(e, n.typing) === Qt.Key_P) n.pin(n.cur);
                 else if (Vim.key(e, n.typing) === Qt.Key_Left) n.move(-1);
@@ -201,6 +225,17 @@ Pop {
         }
         Text { anchors.right: parent.left; anchors.rightMargin: -474; y: 40; text: n.query ? n.shown.length + " found" : n.notes.length + (n.notes.length === 1 ? " note" : " notes"); color: Qt.darker(n.steel, 2.6); font { family: n.theme.font; pixelSize: 15 } }
 
+        Item {                      // the switch on the freezer: finished notes bin themselves
+            id: tid
+            x: 474 - width; y: 10; width: tw.implicitWidth + 42; height: 24
+            Text { id: tw; y: 5; text: "bin when done"; color: Qt.darker(n.steel, 2.6); font { family: n.theme.font; pixelSize: 15 } }
+            PixBox { x: parent.width - 36; y: 2; width: 36; height: 20; radius: 8; u: 4; color: n.tidy ? "#8fdccd" : Qt.darker(n.steel, 1.25); line: Qt.darker(n.steel, 2.1)
+                Behavior on color { ColorAnimation { duration: 160 } }
+                Rectangle { x: n.tidy ? 20 : 4; y: 4; width: 12; height: 12; color: "#fff6fa"; Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutQuad } } } }
+            transform: Hop { press: tm.pressed; high: 3 }
+            MouseArea { id: tm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: n.setTidy(!n.tidy) }
+        }
+
         GridView {
             id: door
             x: 24; y: 98; width: 456; height: 356; clip: true
@@ -214,9 +249,11 @@ Pop {
                 readonly property int h: n.hue(modelData)
                 readonly property color paper: modelData.picture ? "#fff6fa" : n.papers[h % 5]
                 readonly property string art: n.art(modelData)
-                width: 152; height: 120
+                readonly property bool bye: n.leaving === modelData.id
+                width: 152; height: 120; z: bye ? 2 : 0
                 Item {
-                    x: 6; y: 8 + (it.on ? -3 : 0); width: 138; height: 106
+                    property real fell: it.bye && n.falling ? 1 : 0; Behavior on fell { NumberAnimation { duration: 480; easing.type: Easing.InBack } }
+                    x: 6 + (it.bye && !n.falling ? (n.beat % 2 ? 2 : -2) : 0); y: 8 + (it.on ? -3 : 0) + Math.round(fell * 75) * 4; opacity: 1 - fell * 0.7; width: 138; height: 106
                     rotation: it.on || it.art ? 0 : [-2, 1.5, -1, 2][it.h % 4]
                     transform: Hop { press: im.pressed; high: 5 }
                     Rectangle { x: 4; y: it.on ? 8 : 4; width: parent.width; height: parent.height; color: Qt.alpha(n.ink, 0.28) }
@@ -338,7 +375,7 @@ Pop {
         PixSprite { visible: kaching.running; art: "coin"; c: 4; body: "#fbd45f"; accent: "#e0a030"; x: 794; y: 384 - Math.round(Math.sin(kaching.t * Math.PI) * 10) * 4; z: 4 }
         NumberAnimation { id: kaching; property real t: 0; target: kaching; property: "t"; from: 0; to: 1; duration: 620 }
         PixBox { visible: n.said !== ""; x: 848 - width; y: 362; z: 5; width: sp.implicitWidth + 22; height: 28; radius: 8; u: 4; color: "#fff6fa"; line: n.ink; Text { id: sp; anchors.centerIn: parent; text: n.said; color: n.ink; font { family: n.theme.font; pixelSize: 12 } } }
-        PixSprite { id: peng; art: "penguin"; c: 5; body: "#6f7fc4"; accent: "#ffb05f"; alive: n.open; mood: n.said || n.gone ? "happy" : "awake"; x: 768; y: 470 - height; transform: Hop { press: pm.pressed; high: 12 } MouseArea { id: pm; anchors.fill: parent; onClicked: Cute.click() } }
+        PixSprite { id: peng; art: "penguin"; c: 5; body: "#6f7fc4"; accent: "#ffb05f"; alive: n.open; mood: n.said || n.gone || n.leaving ? "happy" : "awake"; x: 768; y: 470 - height; transform: Hop { press: pm.pressed; high: 12 } MouseArea { id: pm; anchors.fill: parent; onClicked: Cute.click() } }
     }
     Item {
         width: parent.width; height: 22

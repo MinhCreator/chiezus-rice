@@ -51,5 +51,15 @@ function toggle(text, i) {
     return l.join("\n");
 }
 
+// every box is ticked (false when there are none)
+function finished(x) { var c = count(x && x.content); return c[1] > 0 && c[0] === c[1]; }
+
+// the picture files that belong to a note (in the drawings folder), for when it's thrown away for good
+function files(gallery, x) {
+    if (!x || !(x.drawing || x.picture) || !/^note_\d+$/.test(x.id)) return [];
+    var f = [gallery + x.id + ".png", gallery + x.id + ".json", gallery + x.id + ".gif"];
+    return /^bg_\d+\.png$/.test(x.bg) ? f.concat(gallery + x.bg) : f;
+}
+
 // for a card's little preview: boxes as [ ] and [x]
 function preview(content) { return String(content || "").replace(new RegExp(PREFIX.source, "gm"), function (a, sp, x) { return sp + (x === " " ? "[ ] " : "[x] "); }); }
