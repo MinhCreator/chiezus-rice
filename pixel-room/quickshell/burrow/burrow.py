@@ -355,6 +355,13 @@ def cmd_touch(p):
     out(ok=True, made=[t])
 
 
+def cmd_words(dest, text):                # words dropped on a folder (a note from the clipboard board, a line from a page)
+    n = re.sub(r'[\x00-\x1f/\\:*?"<>|]+', " ", text.strip().split("\n")[0]).strip(" .")[:40].strip() or "words"
+    t = unique(dest, n + ".txt")
+    with open(t, "x", encoding="utf-8") as f: f.write(text)
+    out(ok=True, made=[t])
+
+
 def cmd_template(tpl, dest):
     t = unique(dest, os.path.basename(tpl))
     Copier([tpl]).tree(tpl, t)
@@ -1633,6 +1640,7 @@ def main():
             "empty": cmd_empty,
             "mkdir": lambda: cmd_mkdir(r[0]),
             "touch": lambda: cmd_touch(r[0]),
+            "words": lambda: cmd_words(r[0], r[1]),
             "template": lambda: cmd_template(r[0], r[1]),
             "compress": lambda: cmd_compress(r[0], r[1:]),
             "extract": lambda: cmd_extract(*r[:3]),

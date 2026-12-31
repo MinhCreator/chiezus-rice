@@ -49,7 +49,7 @@ the speed race in super n needs `ookla-speedtest-bin` from the aur, and starting
 | **super shift m** | an aquarium that shows how busy ur computer is |
 | **super shift j** | all ur notes, on a fridge |
 | **super e** | burrow, the mole that looks after ur files |
-| **super c** | everything u copied (it starts off, click the board to turn it on) |
+| **super c** | everything u copied, enter pastes it (it starts off, click the board to turn it on) |
 | **super shift s** | screenshot, a puppy takes it for u |
 | **super shift c** | a chameleon that copies any colour on the screen |
 | **super .** | emoji, it's a claw machine :3 |

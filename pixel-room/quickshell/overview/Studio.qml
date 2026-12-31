@@ -117,6 +117,7 @@ Pop {
         sheet = { id: id }; due = false; dirty = true; past = []; future = []; rev++; board.all();
     }
 
+    function sketch(f) { if (lay.running) return; hang(); blank(); photo(f); }       // what was there is on the fridge, or one undo away
     function dab(x, y, w, h, c) {       // paint squares x..x+w
         let x1 = Math.min(gw, x + w), y1 = Math.min(gh, y + h); x = Math.max(0, x); y = Math.max(0, y); if (x1 <= x || y1 <= y) return;
         for (let j = y; j < y1; j++) cells.fill(c, j * gw + x, j * gw + x1);

@@ -319,7 +319,7 @@ ShellRoot {
     readonly property int appsAwake: DesktopEntries.applications.values.length      // reads the list of apps at login, so the first open is instant
     LazyLoader {                 // Super + C: clipboard
         id: clipBox
-        CuteClips { theme: root; onVisibleChanged: if (!visible) Qt.callLater(root.unload, clipBox) }
+        CuteClips { theme: root; onDraw: f => toolbox.paint(f); onVisibleChanged: if (!visible) Qt.callLater(root.unload, clipBox) }
     }
     IpcHandler {
         target: "clips"

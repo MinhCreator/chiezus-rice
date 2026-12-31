@@ -10,6 +10,13 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 - the mole does the work himself with a little cart, empty folders have a sleeping ladybug, and new files twinkle till u open them
 - **the launcher finds files too** (super d): type words in any order, or stuff like "pdf invoice" or "today". it can look inside notes, pdfs and word files
 - press tab in the launcher and ur last 8 files are little moons
+- **the clipboard got a big glow up** (super c): click a note or press enter and it goes straight into the app u were in. ctrl c only copies
+- pick a few notes (ctrl space) and paste them together, or let it fill in a form for u
+- right click a note to see it big: change the words, make a qr code, draw on a picture, send it to ur fridge or phone, or give it a name and a drawer
+- the search looks through the whole text now, words inside pictures too, and stuff like "today" or the app it came from
+- u choose which apps can't pin things up, and codes and passwords fall off by themselves after 5 minutes
+- drag notes off the board into a chat, a folder or burrow
+- it opens fast even with 300 notes
 - **trackpad gestures!!** three fingers left / right switches workspaces, down pulls the island open, up closes things or shows all ur workspaces, and a three finger tap opens the launcher. four fingers do songs and volume. change any of them in super + , → mouse & keys → gestures
 - **the island works with the keyboard**: super i, then arrows and enter, or the same letters as ur shortcuts (s = calendar, m = music). it opens over fullscreen stuff too
 - **the equalizer got a glow up**: little hills with an animal for every preset, cassettes and sounds. it works on whatever u listen on now, headphones too

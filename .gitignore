@@ -9,6 +9,7 @@ __pycache__/
 **/lock-picture
 **/notes.json
 **/clip.json
+**/clips.json
 **/bar.json
 **/me.json
 **/gate.json

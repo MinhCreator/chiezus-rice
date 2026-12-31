@@ -1,56 +1,278 @@
-#!/bin/bash
-# The memory behind my clipboard (Super+C, ~/.config/quickshell/overview/CuteClips.qml). Uses cliphist.
-#   cute-clip on | off | status      remember what I copy, or not
-#   list, copy ID, drop ID, pin ID, thumb ID FILE, send ID, wipe     used by the window (send = to my phone, LocalSend). ID is a number, or p:NAME for a pinned one
-#   store text|image                 called by wl-paste for everything you copy (passwords marked as secret are skipped)
-umask 077
-db=${CUTE_CLIP_DB:-$HOME/.cache/cliphist/db}; pins=${CUTE_CLIP_PINS:-$HOME/.local/state/cute-clipboard/pins}
+#!/usr/bin/env python3
+"""The memory behind my clipboard (Super+C, ~/.config/quickshell/overview/CuteClips.qml). Uses cliphist.
+  cute-clip on | off | status      remember what I copy, or not
+  cute-clip never APP on | off     don't remember what I copy in APP (its window class), or do
+  cute-clip guard MINUTES          codes and things that look like passwords fall off after this long (0 = never)
+The rest is for the window. ID is a number, p:NAME for a pinned one, or - for text on stdin:
+  list [open], copy, paste WINDOW together|each|form ID.., words, open, show, note, send, hold, qr, pin, name ID NAME DRAWER,
+  drop ID.., wipe, thumb ID FILE, thumbs DIR ID.., apps, toggle;  store text|image is called by wl-paste for everything I copy, read finds the words in pictures.
+Kept in ~/.local/state/cute-clipboard: pins/ and index.json (when, from which app, words in pictures). Marked passwords are never kept."""
+import sys, os, json, time, re, subprocess, hashlib, fcntl, tempfile, datetime, urllib.parse
+os.umask(0o077)
+E = os.environ.get
+HOME = os.path.expanduser("~")
+STATE = E("XDG_STATE_HOME") or HOME + "/.local/state"
+SHOW = STATE + "/cute/showcase"
+PREFS = HOME + "/.config/cute/clips.json"
+FLAG = HOME + "/.config/quickshell/overview/clip.json"
+MINE = (E("XDG_RUNTIME_DIR") or "/tmp") + "/cute-clip-mine"
+NOTES = E("QUICK_NOTE_FILE") or STATE + "/cute/quickactions/notes.json"
+now = lambda: int(time.time() * 1000)
+
+def load(f, d):
+    try:
+        j = json.load(open(f, encoding="utf8")); return j if isinstance(j, type(d)) else d
+    except (OSError, ValueError): return d
+def save(f, j):                          # whole file or nothing
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    fd, t = tempfile.mkstemp(dir=os.path.dirname(f), prefix=".clip")
+    with os.fdopen(fd, "w", encoding="utf8") as o: json.dump(j, o, ensure_ascii=False)
+    os.replace(t, f)
+def out(*a, **k):
+    try: return subprocess.run(a, capture_output=True, **k).stdout
+    except (OSError, subprocess.TimeoutExpired): return b""
+def go(*a): subprocess.Popen(a, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+def me(*a): go(sys.executable, os.path.abspath(__file__), *a)
+def md5(b): return hashlib.md5(b).hexdigest()
+def hypr(*a):
+    try: return json.loads(out("hyprctl", "-j", *a, timeout=3))
+    except ValueError: return None
+def prefs(): return {"never": [], "minutes": 5, **load(PREFS, {})}
+
+class Board:
+    def __init__(s, db, pins, index): s.db, s.pins, s.file = db, pins, index; os.makedirs(pins, exist_ok=True); os.makedirs(os.path.dirname(db), exist_ok=True)
+    def c(s, *a, data=None, wide=300): return subprocess.run(["cliphist", "-db-path", s.db, "-max-items", "300", "-preview-width", str(wide), *a], input=data, capture_output=True).stdout
+    def __enter__(s): s.lock = open(s.file + ".lock", "w"); fcntl.flock(s.lock, fcntl.LOCK_EX); s.i = s.index(); s.was = json.dumps(s.i); return s.i
+    def __exit__(s, *e):
+        if not e[0] and json.dumps(s.i) != s.was: save(s.file, s.i)
+        s.lock.close()
+    def index(s): return {"things": {}, "ids": {}, "pins": {}, "seen": 0, **load(s.file, {})}
+    def rows(s, wide=300): return [l.split("\t", 1) for l in s.c("list", wide=wide).decode(errors="replace").split("\n") if "\t" in l]
+    def pin(s, id):
+        n = id[2:]
+        return s.pins + "/" + n if re.fullmatch(r"[0-9a-f]{32}", n) else None
+    def get(s, id):
+        if id == "-": return sys.stdin.buffer.read()
+        if id.startswith("p:"):
+            try: return open(s.pin(id) or "", "rb").read()
+            except OSError: return b""
+        return s.c("decode", data=(id + "\t").encode()) if id.isdigit() else b""
+    def cut(s, ids):
+        if ids: s.c("delete", data="".join(i + "\t\n" for i in ids).encode())
+    def key(s, id, i): return id[2:] if id.startswith("p:") else i["ids"].get(id, "")
+    def sweep(s):                        # codes whose time is up, and notes about things that are gone
+        with s as i:
+            late = {k for k, t in i["things"].items() if 0 < t.get("soon", 0) <= now()}
+            gone = [id for id, k in i["ids"].items() if k in late]
+            s.cut(gone)
+            here = {r[0] for r in s.rows(1)}; pins = set(os.listdir(s.pins))
+            i["ids"] = {a: k for a, k in i["ids"].items() if a in here}
+            keep = set(i["ids"].values()) | pins
+            i["things"] = {k: t for k, t in i["things"].items() if k in keep}
+            i["pins"] = {k: t for k, t in i["pins"].items() if k in pins}
+
+real = Board(E("CUTE_CLIP_DB") or HOME + "/.cache/cliphist/db", E("CUTE_CLIP_PINS") or STATE + "/cute-clipboard/pins", E("CUTE_CLIP_INDEX") or STATE + "/cute-clipboard/index.json")
 # showcase mode (cute-showcase): the board shows make-believe instead; what I copy meanwhile is still kept in my real list
-show=${XDG_STATE_HOME:-$HOME/.local/state}/cute/showcase
-if [ -z "$CUTE_CLIP_DB" ] && grep -qs '"on": *true' "$show.json" && [ -d "$show" ]; then
-    [ "$1" = store ] && also=$show/clips.db || { db=$show/clips.db; pins=$show/clip-pins; }
-fi
-flag=$HOME/.config/quickshell/overview/clip.json
-C() { cliphist -db-path "$db" -max-items 300 -preview-width 300 "$@"; }
-pinfile() { local n=${1#p:}; [[ $n =~ ^[0-9a-f]{32}$ ]] && echo "$pins/$n"; }
-get() { case $1 in p:*) cat "$(pinfile "$1")" ;; *[!0-9]* | "") return 1 ;; *) printf '%s\t' "$1" | C decode ;; esac; }
-mkdir -p "$pins" "$(dirname "$db")"
-case $1 in
-    store)
-        case $CLIPBOARD_STATE in sensitive | nil | clear) exit 0 ;; esac
-        # a copied picture often brings a text version along: only keep the picture
-        [ "$2" = text ] && wl-paste --list-types 2>/dev/null | grep -q '^image/' && exit 0
-        if [ -n "$also" ]; then t=$(mktemp); cat > "$t"; C store < "$t"; cliphist -db-path "$also" store < "$t"; rm -f "$t"; else C store; fi ;;
-    list)
-        for f in $(ls -t "$pins"); do
-            t=$(file -b --mime-type "$pins/$f")
-            case $t in
-                image/*) printf 'p:%s\t[[ binary data %s %s %s ]]\n' "$f" "$(numfmt --to=iec-i --suffix=B --format='%.0f' "$(stat -c %s "$pins/$f")" | sed 's/\([0-9]\)\([A-Z]\)/\1 \2/')" "${t#image/}" "$(magick identify -format '%wx%h' "$pins/$f[0]" 2>/dev/null)" ;;
-                *) printf 'p:%s\t%s\n' "$f" "$(head -c 1200 "$pins/$f" | tr -s '\n\t\r ' ' ' | cut -c1-300)" ;;
-            esac
-        done
-        C list 2>/dev/null; true ;;
-    copy) get "$2" | wl-copy ;;
-    thumb) get "$2" > "$3.part" && mv "$3.part" "$3" ;;
-    send)                                           # to my phone with LocalSend; the copies are cleared after a day
-        d=$HOME/.cache/cute/to-phone; mkdir -p "$d"; find "$d" -type f -mmin +1440 -delete 2>/dev/null
-        f="$d/clip-$(date +%H%M%S)"; get "$2" > "$f" || exit 1
-        t=$(file -b --mime-type "$f"); case $t in image/*) ext=${t#image/} ;; *) ext=txt ;; esac
-        mv "$f" "$f.$ext"; f="$f.$ext"
-        chmod 644 "$f"; setsid -f localsend "$f" >/dev/null 2>&1 ;;
-    pin)
-        case $2 in
-            p:*) f=$(pinfile "$2") && [ -f "$f" ] && C store < "$f" && rm "$f" ;;       # unpin: back to the normal list
-            *) t=$(mktemp -p "$pins" .new.XXXX) && get "$2" > "$t" && [ -s "$t" ] && mv "$t" "$pins/$(md5sum < "$t" | cut -c1-32)" && printf '%s\t' "$2" | C delete; rm -f "$t" ;;
-        esac ;;
-    drop) case $2 in p:*) f=$(pinfile "$2") && rm -f "$f" ;; *[!0-9]* | "") exit 1 ;; *) printf '%s\t' "$2" | C delete ;; esac ;;
-    wipe) C wipe; true ;;       # pinned ones stay
-    on)
-        [ -s "$db" ] || rm -f "$db"      # first time: bring the old list along
-        echo '{"on":true}' > "$flag"; echo "my clipboard is on" ;;
-    off) echo '{"on":false}' > "$flag"; echo "clipboard history is off" ;;
-    status) grep -q true "$flag" 2>/dev/null && echo "my clipboard is on, $(C list 2>/dev/null | wc -l) things" || echo "clipboard history is off" ;;
-    toggle)                                         # Super+C
-        qs -c overview ipc call clips toggle >/dev/null || { hyprctl notify 3 6000 0 "the clipboard didn't open, try super ctrl alt r" >/dev/null 2>&1; echo "couldn't open the clipboard: is the shell running? (qs -c overview)" >&2; exit 1; } ;;
-    *) sed -n '2,5s/^# *//p' "$0"; exit 2 ;;
-esac
+demo = Board(SHOW + "/clips.db", SHOW + "/clip-pins", SHOW + "/clip-index.json") if not E("CUTE_CLIP_DB") and load(SHOW + ".json", {}).get("on") and os.path.isdir(SHOW) else None
+b = demo or real
+
+NAMES = {"vesktop": "discord", "zapzap": "whatsapp", "code": "vs code", "burrow": "burrow", "org.quickshell": "my desktop", "com.obsproject.studio": "obs"}
+def nice(c):                             # app.zen_browser.zen -> zen
+    c = c.lower(); l = [w for w in c.split(".") if w not in ("desktop", "client", "app")] or [c]
+    return NAMES.get(c) or NAMES.get(l[-1]) or re.sub(r"[-_](desktop|bin|browser|stable)$", "", l[-1]).replace("_", " ").replace("-", " ")
+def picture(d): return next((n for m, n in ((b"\x89PNG", "png"), (b"\xff\xd8\xff", "jpeg"), (b"GIF8", "gif"), (b"BM", "bmp")) if d.startswith(m)), "webp" if d[:4] == b"RIFF" and d[8:12] == b"WEBP" else "")
+def files(t): l = t.split(); return [urllib.parse.unquote(x[7:]) for x in l] if l and all(x.startswith("file:///") for x in l) else []
+def secret(t):                           # a code you got sent, a key, or a word nobody would type by hand
+    t = t.strip()
+    if re.fullmatch(r"\d{6}|\d{3}[ -]\d{3}|[A-Z]-\d{6}", t): return True
+    if not 8 <= len(t) <= 300 or re.search(r"\s", t): return False
+    if re.match(r"(gh[pousr]_|github_pat_|glpat-|sk-|AKIA|xox[abprs]-|eyJ[\w-]+\.eyJ)", t): return True
+    if len(t) > 64 or re.match(r"(https?:|www\.|file:|mailto:|[/~#@]|\.{1,2}/)", t, re.I) or re.search(r"\.[A-Za-z][A-Za-z0-9]{1,4}$|@[\w-]+\.|/", t): return False
+    kinds = [bool(re.search(p, t)) for p in (r"[a-z]", r"[A-Z]", r"\d", r"[^A-Za-z0-9]")]
+    kind = lambda c: 0 if c.islower() else 1 if c.isupper() else 2 if c.isdigit() else 3
+    turns = sum(kind(x) != kind(y) for x, y in zip(t, t[1:]))
+    if re.fullmatch(r"[A-Za-z]+([-_][A-Za-z0-9]+)+|[0-9a-fA-F-]+", t): return False          # some-file_name2, a hash or an id
+    return kinds[2] and sum(kinds) >= 3 and turns >= 4
+
+def store(kind):
+    if E("CLIPBOARD_STATE") in ("sensitive", "nil", "clear"): return
+    d = sys.stdin.buffer.read()
+    if not d.strip(): return
+    # a copied picture often brings a text version along: only keep the picture
+    if kind == "text" and re.search(rb"^image/", out("wl-paste", "--list-types", timeout=3), re.M): return
+    k = md5(d); m = load(MINE, {}); own = m.get("k") == k and now() - m.get("t", 0) < 15000        # I took it off the board myself
+    if own and m.get("skip"): return
+    app = "" if own else ((hypr("activewindow") or {}).get("class") or "")
+    p = prefs()
+    if app and app in p["never"]: return
+    for x in ([real] if not demo else [demo] if own else [real, demo]):
+        if own and os.path.exists(x.pins + "/" + k): continue            # a pinned one is on the board already
+        with x as i:
+            x.c("store", data=d); r = x.rows(1)
+            if not r: continue
+            i["ids"] = {a: c for a, c in i["ids"].items() if c != k}; i["ids"][r[0][0]] = k
+            t = i["things"].setdefault(k, {}); t["t"] = now()
+            if app: t["app"] = app
+            if kind == "text" and p["minutes"] and secret(d[:400].decode(errors="replace")): t["soon"] = now() + int(p["minutes"] * 60000); go("sh", "-c", 'sleep "$1"; exec "$2" sweep', "sh", str(int(p["minutes"] * 60) + 1), os.path.abspath(__file__))
+    if kind == "image": me("read")
+
+def read():                              # the words in pictures, one at a time and out of the way
+    lock = open(real.file + ".read", "w")
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: return
+    os.nice(19); env = {**os.environ, "OMP_THREAD_LIMIT": "1"}; tried = set()
+    while True:
+        i = real.index()
+        todo = [(a, i["ids"].get(a, "")) for a, t in real.rows(60) if t.startswith("[[ binary data")] + [("p:" + n, n) for n in os.listdir(real.pins)]
+        todo = [x for x in todo if x[0] not in tried and "words" not in i["things"].get(x[1], {})]
+        if not todo: return
+        id, _ = todo[0]; tried.add(id); d = real.get(id); k = md5(d); w = None
+        if picture(d) and len(d) < 40e6:
+            try: w = " ".join(subprocess.run(["tesseract", "-", "-", "--psm", "11"], input=d, capture_output=True, timeout=30, env=env).stdout.decode(errors="replace").split())[:6000]
+            except (OSError, subprocess.TimeoutExpired): w = ""
+        with real as i:
+            if not id.startswith("p:"): i["ids"][id] = k
+            if w is not None: i["things"].setdefault(k, {})["words"] = w
+
+def size(n): return f"{n / 1048576:.1f} MiB" if n >= 1048576 else f"{max(1, n // 1024)} KiB"
+def listing(opening):
+    b.sweep(); i = b.index(); l = []; pretend = ["zen", "discord", "burrow", "zen", "kitty"]
+    def row(id, k, text, full, pic="", sz="", dim=""):
+        t = i["things"].get(k, {}); p = i["pins"].get(k, {}) if id.startswith("p:") else {}
+        r = {"id": id, "text": text, "pinned": id.startswith("p:"), "image": bool(pic), "size": sz, "dim": dim, "t": t.get("t", 0), "app": nice(t["app"]) if t.get("app") else "",
+             "words": t.get("words", "")[:6000], "name": p.get("name", ""), "drawer": p.get("drawer", ""), "soon": t.get("soon", 0) if not id.startswith("p:") else 0, "files": len(files(full)) if not pic else 0}
+        if len(full) > len(text): r["full"] = full[:100000]
+        if demo and not r["t"]: n = len(l); r["t"] = now() - (n * n * 9 + n * 17 + 2) * 60000; r["app"] = pretend[n % 5]
+        l.append(r)
+    for n in sorted(os.listdir(b.pins), key=lambda n: -os.path.getmtime(b.pins + "/" + n)):
+        if not b.pin("p:" + n): continue
+        f = b.pins + "/" + n; d = open(f, "rb").read(200000); pic = picture(d)
+        if pic:
+            try: from PIL import Image; dim = "%d x %d" % Image.open(f).size
+            except Exception: dim = ""
+            row("p:" + n, n, "", "", pic, size(os.path.getsize(f)), dim)
+        else: t = " ".join(d.decode(errors="replace").split()); row("p:" + n, n, t[:300], t)
+    for id, t in b.rows(100000):
+        m = re.fullmatch(r"\[\[ binary data ([\d.]+ \w+) (\w+)(?: (\d+)x(\d+))? ?\]\]", t)
+        if m: row(id, i["ids"].get(id, ""), "", "", m[2], m[1], f"{m[3]} x {m[4]}" if m[3] else "")
+        else: row(id, i["ids"].get(id, ""), t[:300], t)
+    print(json.dumps({"seen": i["seen"], "list": l}, ensure_ascii=False))
+    if opening:
+        with b as i: i["seen"] = now()
+        if not demo: me("read", "later")
+
+def put(d, uris=False, skip=False):      # on the clipboard, and the watcher knows it was me (skip: not worth a note of its own)
+    save(MINE, {"k": md5(d), "t": now(), "skip": skip})
+    kind = "image/" + picture(d) if picture(d) else "text/uri-list" if uris else "text/plain;charset=utf-8"
+    subprocess.run(["wl-copy", "--type", kind], input=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def lay(d, skip=False): t = d[:200000].decode(errors="replace"); put(d, not picture(d) and bool(files(t)), skip)
+
+TERMS = re.compile(r"kitty|foot|alacritty|ghostty|wezterm|konsole|terminal|xterm", re.I)
+def paste(win, how, ids):
+    things = [d for d in map(b.get, ids) if d]
+    if not things: sys.exit("nothing to paste")
+    if how == "together": things = [b"\n".join(d.rstrip(b"\n") for d in things if not picture(d)) or things[0]]
+    lay(things[0], how == "together" and len(ids) > 1)
+    if "-" in ids:                       # the board waits until I have the words; the rest goes on without it
+        if os.fork(): os._exit(0)
+        os.setsid(); n = os.open(os.devnull, os.O_RDWR); [os.dup2(n, i) for i in range(3)]
+    if not re.fullmatch(r"0x[0-9a-f]+", win): return
+    for _ in range(40):                  # wait until the board is put away and the window has the keyboard back
+        if not re.search(rb"namespace: cute-pop\b", out("hyprctl", "layers", timeout=3)): break
+        time.sleep(0.05)
+    def front(): a = hypr("activewindow") or {}; return a if a.get("address") == win else None
+    time.sleep(0.08); a = front()
+    if not a: return                     # you went somewhere else: it's on the clipboard, that's all
+    def press(mods, key): out("hyprctl", "dispatch", 'hl.dsp.send_shortcut({ mods = "%s", key = "%s", window = "address:%s" })' % (mods, key, win), timeout=3)
+    for n, d in enumerate(things):
+        if n:
+            time.sleep(0.45 if picture(things[n - 1]) else 0.25)
+            if not front(): return       # stop if you leave
+            if how == "form": press("", "Tab"); time.sleep(0.08)
+            lay(d); time.sleep(0.12)
+        press("CTRL SHIFT" if TERMS.search(a.get("class", "")) else "CTRL", "V")
+
+def hold(id, where="from-board"):        # as a real file, to drag or send; the copies are cleared after a day
+    d = b.get(id); box = HOME + "/.cache/cute/" + where; os.makedirs(box, exist_ok=True)
+    for f in os.listdir(box):
+        if time.time() - os.path.getmtime(box + "/" + f) > 86400: os.unlink(box + "/" + f)
+    if not d: sys.exit("nothing there")
+    e = picture(d).replace("jpeg", "jpg") or "txt"
+    base = f"{box}/{'picture' if e != 'txt' else 'words'} {datetime.datetime.now():%H.%M.%S}"; f = f"{base}.{e}"; n = 1
+    while os.path.exists(f): n += 1; f = f"{base} {n}.{e}"
+    open(f, "wb").write(d); os.chmod(f, 0o644); return f
+
+def main(a):
+    cmd, x = (a[0] if a else ""), a[1:]
+    if cmd == "store": store(x[0] if x else "text")
+    elif cmd == "read": time.sleep(5 if "later" in x else 0); read()
+    elif cmd == "sweep": real.sweep()
+    elif cmd == "list": listing("open" in x)
+    elif cmd == "copy": d = b.get(x[0]); d and lay(d)
+    elif cmd == "paste": paste(x[0], x[1], x[2:])
+    elif cmd == "thumb":
+        d = b.get(x[0]); open(x[1] + ".part", "wb").write(d); os.replace(x[1] + ".part", x[1]); sys.exit(0 if d else 1)
+    elif cmd == "thumbs":                # DIR ID..: says each ID once it is there
+        for id in x[1:]:
+            d = b.get(id); f = x[0] + "/" + id.replace(":", "")
+            if d: open(f + ".part", "wb").write(d); os.replace(f + ".part", f); print(id, flush=True)
+    elif cmd == "text": sys.stdout.buffer.write(b.get(x[0]))
+    elif cmd == "words":
+        i = b.index(); w = i["things"].get(b.key(x[0], i), {}).get("words", ""); w and put(w.encode())
+        if not w: sys.exit("no words in it")
+    elif cmd in ("open", "show"):
+        t = b.get(x[0]).decode(errors="replace").strip(); f = files(t)
+        if f: go(HOME + "/.local/bin/burrow", f[0]) if cmd == "show" and os.path.exists(HOME + "/.local/bin/burrow") else go("xdg-open", f[0] if cmd == "open" else os.path.dirname(f[0]))
+        elif re.fullmatch(r"(https?://|www\.)\S+", t, re.I): go("xdg-open", t if "://" in t else "https://" + t)
+        else: sys.exit("not a link")
+    elif cmd == "note":
+        d = b.get(x[0])
+        if demo: return                  # the fridge is make-believe too
+        if picture(d): f = hold(x[0]); r = subprocess.run([sys.executable, HOME + "/.config/quickshell/overview/notepic.py", NOTES], env={**os.environ, "NOTEPIC_FROM": f}, stdout=subprocess.DEVNULL); sys.exit(r.returncode)
+        r = subprocess.run([HOME + "/.local/bin/quick-note", d.decode(errors="replace").strip()[:100000]]); sys.exit(r.returncode)
+    elif cmd == "send": go("localsend", hold(x[0], "to-phone"))
+    elif cmd == "hold": print(hold(x[0]))
+    elif cmd == "qr":
+        r = subprocess.run(["qrencode", "-t", "ASCII", "-m", "0", "-l", "L"], input=b.get(x[0]).strip(), capture_output=True)
+        if r.returncode or not r.stdout.strip(): sys.exit("too long")
+        print("\n".join(re.sub(r"(.)\1", r"\1", l.ljust(len(r.stdout.decode().split("\n")[0]))).replace(" ", ".") for l in r.stdout.decode().split("\n") if l.strip()))
+    elif cmd in ("pin", "name"):
+        id = x[0]
+        with b as i:
+            if id.startswith("p:") and cmd == "pin":            # unpin: back to the normal list
+                d = b.get(id); k = id[2:]
+                if d: b.c("store", data=d); os.unlink(b.pin(id)); i["pins"].pop(k, None); i["ids"][b.rows(1)[0][0]] = k; i["things"].setdefault(k, {}).setdefault("t", now())
+                return
+            if not id.startswith("p:"):
+                d = b.get(id)
+                if not d: sys.exit("nothing there")
+                k = md5(d); t = tempfile.mkstemp(dir=os.path.dirname(b.pins), prefix=".pin")[1]; open(t, "wb").write(d); os.replace(t, b.pins + "/" + k)
+                b.cut([id]); i["ids"].pop(id, None); i["things"].get(k, {}).pop("soon", None); id = "p:" + k
+            if cmd == "name" and os.path.exists(b.pin(id) or ""):
+                p = {"name": x[1].strip()[:40], "drawer": x[2].strip().lower()[:20]}; i["pins"][id[2:]] = {a: v for a, v in p.items() if v}
+        print(id)
+    elif cmd == "drop":
+        for id in x:
+            if id.startswith("p:"): f = b.pin(id); f and os.path.exists(f) and os.unlink(f)
+        b.cut([id for id in x if id.isdigit()]); b.sweep()
+    elif cmd == "wipe": b.c("wipe"); b.sweep(); [os.unlink(os.path.join(HOME, ".cache/cute/from-board", f)) for f in (os.listdir(HOME + "/.cache/cute/from-board") if os.path.isdir(HOME + "/.cache/cute/from-board") else [])]      # pinned ones stay
+    elif cmd == "apps":
+        p = prefs()
+        if demo: c = {"zen": 0, "discord": 0, "kitty": 0, "burrow": 0, "bank app": 1}; print(json.dumps({"minutes": p["minutes"], "apps": [{"app": k, "name": k, "never": bool(v)} for k, v in c.items()]})); return
+        c = {w.get("class", "") for w in hypr("clients") or []} | {t.get("app", "") for t in real.index()["things"].values()} | set(p["never"])
+        print(json.dumps({"minutes": p["minutes"], "apps": sorted(({"app": k, "name": nice(k), "never": k in p["never"]} for k in c if k), key=lambda k: (not k["never"], k["name"]))}))
+    elif cmd == "never" and len(x) == 2:
+        if demo: return
+        p = prefs(); p["never"] = [k for k in p["never"] if k != x[0]] + ([x[0]] if x[1] == "on" else []); save(PREFS, p)
+    elif cmd == "guard" and x and x[0].isdigit():
+        if not demo: save(PREFS, {**prefs(), "minutes": min(1440, int(x[0]))})
+    elif cmd == "on":
+        if os.path.exists(real.db) and not os.path.getsize(real.db): os.unlink(real.db)
+        open(FLAG, "w").write('{"on":true}\n'); print("my clipboard is on")
+    elif cmd == "off": open(FLAG, "w").write('{"on":false}\n'); print("clipboard history is off")
+    elif cmd == "status": print(f"my clipboard is on, {len(b.rows(1))} things" if load(FLAG, {}).get("on") else "clipboard history is off")
+    elif cmd == "toggle":                # Super+C
+        if subprocess.run(["qs", "-c", "overview", "ipc", "call", "clips", "toggle"], stdout=subprocess.DEVNULL).returncode:
+            out("hyprctl", "notify", "3", "6000", "0", "the clipboard didn't open, try super ctrl alt r"); sys.exit("couldn't open the clipboard: is the shell running? (qs -c overview)")
+    else: print(__doc__); sys.exit(2)
+main(sys.argv[1:])

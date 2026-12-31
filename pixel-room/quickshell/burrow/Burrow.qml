@@ -495,6 +495,7 @@ FocusScope {
     function pathsOf(d) { return (d.urls || []).map(u => String(u)).filter(u => u.startsWith("file://")).map(u => decodeURIComponent(u.slice(7))); }
     function dropInto(dest, d) {
         let ps = pathsOf(d).filter(p => p !== dest);
+        if (!ps.length && !(d.urls || []).some(u => String(u).startsWith("file:")) && (d.text || "").trim() && d.text.length < 100000) { Store.words(dest, d.text); d.accept(Qt.CopyAction); return; }
         if (!ps.length) { say("I can only carry files", "awake"); return; }
         let a = d.proposedAction;
         if (a === Qt.CopyAction) Store.copy(dest, ps);

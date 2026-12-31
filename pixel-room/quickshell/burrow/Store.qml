@@ -330,6 +330,10 @@ Singleton {
             say: r => (kind === "mkdir" ? "dug a new tunnel: “" : "made “") + base(r.made[0]) + "”",
             undo: r => ({ label: "new", undo: [["trash", ...r.made]], redo: [[kind, path]] }) });
     }
+    function words(dest, text) {    // dropped words become a little file
+        job(["words", dest, text], { title: "making a file", say: r => "made “" + base(r.made[0]) + "”",
+            undo: r => ({ label: "new", undo: [["trash", ...r.made]], redo: [["words", dest, text]] }) });
+    }
     function fromTemplate(tpl, dest) {
         job(["template", tpl, dest], { title: "making a file", say: r => "made “" + base(r.made[0]) + "”",
             undo: r => ({ label: "new", undo: [["trash", ...r.made]], redo: [["template", tpl, dest]] }) });

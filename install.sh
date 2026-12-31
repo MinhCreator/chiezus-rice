@@ -55,7 +55,7 @@ OFFICIAL=(
     hyprland uwsm xdg-desktop-portal-hyprland quickshell
     qt6-multimedia-ffmpeg qt6-shadertools qt6-5compat qt6-svg qt6-wayland
     kitty fuzzel fastfetch grim slurp satty wl-clipboard cliphist wf-recorder
-    jq fd poppler imagemagick ffmpeg zbar tesseract tesseract-data-eng zenity
+    jq fd poppler imagemagick ffmpeg zbar qrencode tesseract tesseract-data-eng zenity
     libnotify playerctl brightnessctl cava rclone xdg-utils
     pipewire pipewire-pulse wireplumber rtkit
     networkmanager power-profiles-daemon bluez-utils upower
