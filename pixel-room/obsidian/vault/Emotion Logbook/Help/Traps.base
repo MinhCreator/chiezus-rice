@@ -1,0 +1,19 @@
+filters:
+  and:
+    - file.inFolder("Emotion Logbook/Help/Traps")
+    - file.ext == "md"
+properties:
+  note.sounds_like:
+    displayName: Sounds like
+views:
+  - type: cards
+    name: Traps
+    order:
+      - file.name
+      - sounds_like
+    sort:
+      - property: number
+        direction: ASC
+    image: note.picture
+    imageAspectRatio: 0.77
+    cardSize: 200

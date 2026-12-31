@@ -1,0 +1,123 @@
+/* Emotion Logbook: only affects notes with cssclasses "emotion-logbook" */
+.emotion-logbook {
+  --le-ink: #5a3648; --le-soft: #8a4f69; --le-card: #fffafc; --le-line: #f6cfdc;
+  --le-pink: #ffe3ec; --le-accent: #c2447a;
+  --font-text: "Fredoka", "Nunito", "Quicksand", var(--font-interface-theme), sans-serif;
+  --le-angry: #ffc4bd; --le-disgusted: #e2d4fa; --le-sad: #c6e1fb; --le-happy: #ffedb3; --le-surprised: #c3f0f2; --le-scared: #c8f0d6;
+  --text-normal: var(--le-ink); --link-color: var(--le-accent); --link-color-hover: var(--le-ink);
+  --italic-color: var(--le-soft); --bold-color: var(--le-ink); --h2-color: var(--le-ink);
+  --inline-title-color: var(--le-ink);
+}
+.theme-dark .emotion-logbook {
+  --le-ink: #fff2f6; --le-soft: #f2c6d3; --le-card: #4f2f3d; --le-line: #7f4f62;
+  --le-pink: #5c3647; --le-accent: #ffa6c1;
+  --le-angry: #7a3f45; --le-disgusted: #5b4878; --le-sad: #3d5675; --le-happy: #6e5a30; --le-surprised: #2f6066; --le-scared: #37614a;
+}
+.emotion-logbook :is(.markdown-preview-sizer, .cm-content, .inline-title) { font-family: var(--font-text); color: var(--le-ink); }
+.emotion-logbook .inline-title { font-weight: 600; }
+.logbook-home .inline-title, :is(.logbook-home, .logbook-guide) .metadata-container { display: none !important; }
+.emotion-logbook .metadata-property:is([data-property-key="cssclasses"], [data-property-key="example"]) { display: none !important; }
+.emotion-logbook .metadata-container { background: var(--le-feel, var(--le-pink)) !important; border: 0 !important; border-radius: 24px !important; box-shadow: none !important; padding: 14px 18px !important; }
+.emotion-logbook .metadata-container::before, .emotion-logbook .metadata-container::after { display: none; }
+
+/* section titles */
+.emotion-logbook.markdown-rendered h2,
+.emotion-logbook .cm-line.HyperMD-header-2 { font-family: var(--font-text); font-weight: 600; font-size: 1.2em; color: var(--le-ink); }
+.emotion-logbook.markdown-rendered h2 { width: fit-content; padding: .2em .9em; border: 0; border-radius: 99px; background: var(--le-feel, var(--le-pink)); }
+.emotion-logbook .cm-line.HyperMD-header-2 { width: fit-content; padding: .2em .9em !important; border: 0; border-radius: 99px; background: var(--le-feel, var(--le-pink)); }
+.emotion-logbook :is(em, .cm-em) { color: var(--le-soft); }
+.emotion-logbook img[src*=".svg"] { border: 0; border-radius: 24px; box-shadow: none; }
+
+.feel-angry { --le-feel: var(--le-angry); } .feel-disgusted { --le-feel: var(--le-disgusted); } .feel-sad { --le-feel: var(--le-sad); }
+.feel-happy { --le-feel: var(--le-happy); } .feel-surprised { --le-feel: var(--le-surprised); } .feel-scared { --le-feel: var(--le-scared); }
+
+/* boxes */
+.emotion-logbook .callout { --cb: var(--le-card); background: var(--cb); border: 2px solid var(--le-line); border-radius: 24px; padding: 14px 20px; box-shadow: none; color: var(--le-ink); }
+.emotion-logbook .callout .callout-title { color: var(--le-ink); background: none; font-weight: 600; font-family: var(--font-text); }
+.emotion-logbook .callout :is(.callout-content, .callout-title-inner) { color: var(--le-ink); background: none; }
+.emotion-logbook .callout .callout-title-inner { font-weight: 600 !important; text-shadow: none; -webkit-text-stroke: 0; }
+.emotion-logbook .callout .callout-icon { display: none; }
+.emotion-logbook .callout[data-callout="feel"] { text-align: center; }
+.emotion-logbook .callout[data-callout="feel"] .callout-title { justify-content: center; font-size: 1.25em; }
+.emotion-logbook .callout[data-callout="feel"] .external-link { background-image: none; padding: 0; text-decoration: none; }
+.emotion-logbook .callout[data-callout="feel"] img { width: 138px; margin: 4px; cursor: pointer; transition: transform .18s ease-out; }
+.emotion-logbook .callout[data-callout="feel"] a:is(:hover, :focus-visible) img { transform: translateY(-5px) rotate(-2deg); }
+.emotion-logbook .callout[data-callout="short"] { --cb: var(--le-pink); width: fit-content; border: 0; border-radius: 99px; padding: 6px 18px; }
+.emotion-logbook .callout[data-callout="ask"] { --cb: var(--le-happy); border: 0; }
+.emotion-logbook .callout[data-callout="example-box"] { --cb: var(--le-disgusted); border: 0; }
+.emotion-logbook .callout[data-callout="feel-angry"] { --cb: var(--le-angry); border: 0; }
+.emotion-logbook .callout[data-callout="feel-disgusted"] { --cb: var(--le-disgusted); border: 0; }
+.emotion-logbook .callout[data-callout="feel-sad"] { --cb: var(--le-sad); border: 0; }
+.emotion-logbook .callout[data-callout="feel-happy"] { --cb: var(--le-happy); border: 0; }
+.emotion-logbook .callout[data-callout="feel-surprised"] { --cb: var(--le-surprised); border: 0; }
+.emotion-logbook .callout[data-callout="feel-scared"] { --cb: var(--le-scared); border: 0; }
+.emotion-logbook .callout table { background: none; width: 100%; }
+.emotion-logbook .callout :is(th, td, tr) { background: none !important; color: var(--le-ink); border-color: color-mix(in srgb, var(--le-ink) 15%, transparent); }
+
+/* base cards */
+.emotion-logbook .bases-cards-item { border-radius: 20px; background: var(--le-card); border: 2px solid var(--le-line); box-shadow: none; overflow: hidden; }
+.emotion-logbook .bases-cards-item:hover { border-color: var(--le-accent); }
+@media (prefers-reduced-motion: reduce) { .emotion-logbook img { transition: none !important; } }
+.logbook-guide .bases-toolbar { display: none; }
+.logbook-home .bases-toolbar-new-item-menu { display: none; }
+.emotion-logbook { --metadata-label-width: 10.5em; --metadata-label-width-active: 10.5em; }
+.emotion-logbook .metadata-property-key { width: 10.5em !important; min-width: 10.5em; }
+.emotion-logbook :is(.markdown-preview-sizer, .cm-content) :is(th, td) { white-space: normal; vertical-align: top; }
+
+/* Life Journal */
+.weekday-1 { --le-feel: var(--lj-1, #ffdccb); } .weekday-2 { --le-feel: var(--lj-2, #d2f0d0); } .weekday-3 { --le-feel: var(--lj-3, #e2d4fa); }
+.weekday-4 { --le-feel: var(--lj-4, #ffd3dd); } .weekday-5 { --le-feel: var(--lj-5, #ffedb3); } .weekday-6 { --le-feel: var(--lj-6, #cfe6fd); } .weekday-7 { --le-feel: var(--lj-7, #dcdaf8); }
+.theme-dark { --lj-1: #734a3c; --lj-2: #3c6142; --lj-3: #5b4878; --lj-4: #78404f; --lj-5: #6e5a30; --lj-6: #3d5675; --lj-7: #4d4a7d; }
+.life-journal .inline-title { display: none; }
+.life-journal.markdown-rendered h1, .life-journal .cm-line.HyperMD-header-1 { font-family: var(--font-text); font-weight: 600; font-size: 1.6em; color: var(--le-ink); background: none; border: 0; }
+.life-journal .callout[data-callout="feel"] img { width: 170px; }
+.life-journal input[type="checkbox"].task-list-item-checkbox { appearance: none; -webkit-appearance: none; width: 1.25em; height: 1.25em; border: 0 !important; background: var(--le-line) !important; box-shadow: none !important; border-radius: 0; cursor: pointer;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21C2 14 1 9 2.500 6 4.500 2 10 2 12 6.500 14 2 19.500 2 21.500 6 23 9 22 14 12 21z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.life-journal input[type="checkbox"].task-list-item-checkbox:checked { background: #f2709c !important; }
+.life-journal input[type="checkbox"].task-list-item-checkbox::after { display: none !important; }
+.life-journal input[type="checkbox"].task-list-item-checkbox:focus-visible { background: var(--le-accent) !important; }
+.life-journal :is(.HyperMD-task-line[data-task="x"], .task-list-item.is-checked) { text-decoration: none !important; color: var(--le-ink) !important; }
+
+/* Diary */
+.diary-page .metadata-container { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 0 18px !important; }
+.diary-page .metadata-container::before { content: "Did I do it today?"; display: block; font-family: var(--font-text); font-weight: 600; font-size: 1.15em; color: var(--le-ink); margin: 0 0 8px 4px; }
+.diary-page :is(.metadata-properties-heading, .metadata-add-button, .metadata-error-container), .diary-page .metadata-property[data-property-key="cssclasses"] { display: none !important; }
+.diary-page .metadata-content { display: block !important; }
+.diary-page .metadata-properties { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px; }
+.diary-page .metadata-property { position: relative; display: flex; align-items: center; margin: 0 !important; padding: 8px 16px !important; min-height: 46px; border: 2px solid var(--le-line) !important; border-radius: 18px !important; background: var(--le-card, transparent) !important; box-shadow: none !important; }
+.diary-page .metadata-property:has(input:checked) { background: var(--le-feel) !important; border-color: transparent !important; }
+.diary-page .metadata-property:has(input:focus-visible) { outline: 2px solid var(--le-accent); }
+.diary-page .metadata-property-icon { display: none; }
+.diary-page .metadata-property-key { flex: 1; width: auto !important; max-width: none !important; min-width: 0 !important; border: 0 !important; background: none !important; display: flex; align-items: center; }
+.diary-page .metadata-property-key::before { font-size: 1.25em; margin-right: 10px; }
+.diary-page .metadata-property-key-input { font-family: var(--font-text) !important; font-weight: 500; font-size: 1em !important; color: var(--le-ink) !important; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; width: 100% !important; text-transform: none; }
+.diary-page .metadata-property-value { flex: 0 0 auto !important; width: auto !important; border: 0 !important; background: none !important; padding: 0 !important; position: static !important; }
+.diary-page [data-property-key="move my body"] .metadata-property-key::before { content: "🏃"; }
+.diary-page [data-property-key="eat real food"] .metadata-property-key::before { content: "🍚"; }
+.diary-page [data-property-key="touch grass"] .metadata-property-key::before { content: "🌱"; }
+.diary-page [data-property-key="tidy up"] .metadata-property-key::before { content: "🧹"; }
+.diary-page [data-property-key="drink water"] .metadata-property-key::before { content: "🥤"; }
+.diary-page [data-property-key="make something"] .metadata-property-key::before { content: "✨"; }
+.diary-page .metadata-property input[type="checkbox"], .life-journal .bases-view input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; border: 0 !important; background: none !important; box-shadow: none !important; outline: 0; cursor: pointer; }
+.diary-page .metadata-property input[type="checkbox"] { position: static !important; }
+:is(.diary-page .metadata-property, .life-journal .bases-view) input[type="checkbox"]::before { content: ""; display: block; width: 22px; height: 22px; background: var(--le-line); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21C2 14 1 9 2.500 6 4.500 2 10 2 12 6.500 14 2 19.500 2 21.500 6 23 9 22 14 12 21z'/%3E%3C/svg%3E") center / contain no-repeat; }
+:is(.diary-page .metadata-property, .life-journal .bases-view) input[type="checkbox"]:checked::before { background: #f2709c; }
+.life-journal .bases-view input[type="checkbox"]::after { display: none !important; }
+/* the whole card is the button */
+.diary-page .metadata-property input[type="checkbox"]::after { content: "" !important; display: block !important; position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; background: none !important; -webkit-mask: none !important; opacity: 1 !important; transform: none !important; margin: 0 !important; }
+.diary-page .metadata-property :is(.metadata-property-key, .metadata-property-key-input, .metadata-property-value) { outline: 0 !important; box-shadow: none !important; border: 0 !important; background: none !important; }
+.life-journal.logbook-home .bases-toolbar { display: none; }
+.life-journal .bases-table-header-icon { display: none; }
+/* photos look like polaroids */
+.diary-page .image-embed:not([src$=".svg"]) img { max-width: min(100%, 440px); max-height: 520px; padding: 10px 10px 34px; background: #fffefc; border-radius: 6px; box-shadow: 0 4px 14px rgba(90, 54, 72, .22); margin: 8px 4px; transform: rotate(-.8deg); }
+
+/* Think Deeper */
+.logbook-guide h3 { font-family: var(--font-text); font-weight: 600; font-size: 1.08em; color: var(--le-accent); margin-bottom: 0; }
+.logbook-home .callout[data-callout="feel"] .internal-link { text-decoration: none; background: none; }
+.logbook-home .callout[data-callout="feel"] .internal-link img { width: 170px; }
+.logbook-guide .bases-group-property { display: none; }
+.logbook-guide .bases-group-heading { font-family: var(--font-text); font-weight: 600; }
+.logbook-guide .bases-group-value { padding-inline-start: 20px; }
+
+/* No giant link tooltip when hovering the buttons */
+body:has(.emotion-logbook a[href^="obsidian://"]:hover) > .tooltip { display: none !important; }

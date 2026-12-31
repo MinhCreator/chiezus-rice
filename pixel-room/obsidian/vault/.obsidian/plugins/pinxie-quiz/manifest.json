@@ -1,0 +1,9 @@
+{
+  "id": "pinxie-quiz",
+  "name": "Pinxie Quiz",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Practise your question::answer flashcards by typing the answer or picking one of four. Never changes Spaced Repetition's schedule.",
+  "author": "chiezuru",
+  "isDesktopOnly": false
+}

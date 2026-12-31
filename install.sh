@@ -114,7 +114,7 @@ if [ -f "$HOME/.config/obsidian/obsidian.json" ] && command -v jq >/dev/null; th
     while IFS= read -r v; do
         [ -d "$v/.obsidian" ] && [[ $v == "$HOME"/* ]] || continue
         grep -qs 'pinxie: keep mine' "$v/.obsidian/themes/Pinxie/theme.css" && continue      # someone's own edited copy
-        put "$SRC/obsidian/Pinxie" "$v/.obsidian/themes/Pinxie"
+        put "$SRC/obsidian/vault/.obsidian/themes/Pinxie" "$v/.obsidian/themes/Pinxie"
     done < <(jq -r '.vaults[]?.path // empty' "$HOME/.config/obsidian/obsidian.json" 2>/dev/null)
 fi
 # rooms made with cute-room-kit stay in the list, and the colours start from the new originals

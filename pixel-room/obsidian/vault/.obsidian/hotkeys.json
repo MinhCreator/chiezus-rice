@@ -1,0 +1,10 @@
+{
+  "pinxie-quiz:start-quiz": [
+    {
+      "modifiers": [
+        "Alt"
+      ],
+      "key": "Q"
+    }
+  ]
+}

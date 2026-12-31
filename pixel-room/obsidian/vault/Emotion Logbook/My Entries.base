@@ -1,0 +1,50 @@
+filters:
+  and:
+    - file.inFolder("Emotion Logbook/Entries")
+    - file.ext == "md"
+formulas:
+  day: if(date, date(date), file.ctime)
+  shown: if(example, "Example", formula.day.format("D MMM YYYY"))
+  picture: if(feeling, file("Emotion Logbook/Images/card " + feeling.lower() + ".svg"), "")
+properties:
+  file.name:
+    displayName: What happened
+  formula.shown:
+    displayName: Date
+  note.feeling:
+    displayName: Feeling
+  note.feeling_words:
+    displayName: Exact words
+  note.thinking_trap:
+    displayName: Thinking trap
+views:
+  - type: cards
+    name: Cards
+    order:
+      - file.name
+      - formula.shown
+    sort:
+      - property: formula.day
+        direction: DESC
+    image: formula.picture
+    imageAspectRatio: 0.77
+    cardSize: 190
+  - type: table
+    name: Table
+    order:
+      - formula.shown
+      - file.name
+      - feeling
+      - feeling_words
+      - thinking_trap
+    sort:
+      - property: formula.day
+        direction: DESC
+    rowHeight: medium
+    columnSize:
+      formula.shown: 120
+      file.name: 300
+      note.feeling: 120
+      note.feeling_words: 320
+      note.thinking_trap: 260
+newItemFolder: Emotion Logbook/Entries

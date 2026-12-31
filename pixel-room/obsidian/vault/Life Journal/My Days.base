@@ -1,0 +1,101 @@
+filters:
+  and:
+    - file.inFolder("Life Journal/Days")
+    - file.ext == "md"
+    - file.name.length == 10
+formulas:
+  photos: file.embeds.filter(/\.(png|jpe?g|webp|gif|avif|bmp)/i.matches(value.toString()))
+  cover: if(formula.photos.length > 0, formula.photos[0], file("Life Journal/Images/cover " + date(file.name).format("E") + ".svg"))
+  day: date(file.name).format("ddd, D MMM YYYY")
+  short: date(file.name).format("ddd D MMM")
+  done: if(note["move my body"], "🏃", "") + if(note["eat real food"], "🍚", "") + if(note["touch grass"], "🌱", "") + if(note["tidy up"], "🧹", "") + if(note["drink water"], "🥤", "") + if(note["make something"], "✨", "")
+properties:
+  formula.day:
+    displayName: Day
+  formula.short:
+    displayName: Day
+  formula.done:
+    displayName: I did
+  note.move my body:
+    displayName: 🏃 Move
+  note.eat real food:
+    displayName: 🍚 Real food
+  note.touch grass:
+    displayName: 🌱 Grass
+  note.tidy up:
+    displayName: 🧹 Tidy
+  note.drink water:
+    displayName: 🥤 Water
+  note.make something:
+    displayName: ✨ Made
+views:
+  - type: cards
+    name: Stories
+    order:
+      - formula.day
+      - formula.done
+    sort:
+      - property: file.name
+        direction: DESC
+    image: formula.cover
+    imageAspectRatio: 0.77
+    cardSize: 190
+  - type: table
+    name: Last 7 days
+    filters:
+      and:
+        - date(file.name) > today() - "7d"
+    order:
+      - formula.short
+      - move my body
+      - eat real food
+      - touch grass
+      - tidy up
+      - drink water
+      - make something
+    sort:
+      - property: file.name
+        direction: DESC
+    summaries:
+      move my body: Checked
+      eat real food: Checked
+      touch grass: Checked
+      tidy up: Checked
+      drink water: Checked
+      make something: Checked
+    columnSize:
+      formula.short: 95
+      note.move my body: 80
+      note.eat real food: 108
+      note.touch grass: 88
+      note.tidy up: 88
+      note.drink water: 82
+      note.make something: 118
+  - type: table
+    name: All days
+    order:
+      - formula.short
+      - move my body
+      - eat real food
+      - touch grass
+      - tidy up
+      - drink water
+      - make something
+    sort:
+      - property: file.name
+        direction: DESC
+    summaries:
+      move my body: Checked
+      eat real food: Checked
+      touch grass: Checked
+      tidy up: Checked
+      drink water: Checked
+      make something: Checked
+    columnSize:
+      formula.short: 95
+      note.move my body: 80
+      note.eat real food: 108
+      note.touch grass: 88
+      note.tidy up: 88
+      note.drink water: 82
+      note.make something: 118

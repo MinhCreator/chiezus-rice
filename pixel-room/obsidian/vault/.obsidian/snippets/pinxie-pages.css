@@ -1,0 +1,28 @@
+/* the pixel look for the diary, feelings and study pages (goes on top of the other two) */
+.study-cute, .emotion-logbook { --sc-font: var(--font-interface); }
+body :is(.study-cute, .emotion-logbook).markdown-rendered :is(h1, h2, h3, h4, h5, h6),
+body :is(.study-cute, .emotion-logbook) .callout-title { font-family: var(--font-interface) !important; font-weight: 400 !important; }
+body .study-cute .callout[data-callout="shelf"] .callout-content { padding: .7em 1.1em .5em !important; }
+body :is(.study-cute, .emotion-logbook) img { border-radius: 0 !important; }
+body .emotion-logbook .metadata-container { border-radius: 0 !important;
+  box-shadow: 0 0 0 3px var(--pxc-ink), 0 9px 0 0 var(--pxi-drop) !important; }
+body .study-cute .callout[data-callout="level"] ul::after { border-radius: 0 !important; font-family: var(--font-interface);
+  box-shadow: 0 -2px 0 0 var(--pxc-ink), 0 2px 0 0 var(--pxc-ink), -2px 0 0 0 var(--pxc-ink), 2px 0 0 0 var(--pxc-ink); }
+body .study-cute .callout[data-callout="card"] { border: 0 !important; }
+body .emotion-logbook .bases-cards-item, body .emotion-logbook .callout[data-callout="short"] { border-radius: 0 !important; }
+body .study-cute input[type="checkbox"].task-list-item-checkbox {
+  width: 21px !important; height: 18px !important;
+  -webkit-mask: var(--px-heart) center / 21px 18px no-repeat !important; mask: var(--px-heart) center / 21px 18px no-repeat !important;
+  background: color-mix(in srgb, var(--pxi-text) 30%, transparent) !important;
+}
+body .study-cute input[type="checkbox"].task-list-item-checkbox:checked { background: var(--pxc-pink) !important; }
+
+/* title bars: a candy colour for every feeling, always with dark ink on it */
+body .callout:is([data-callout^="feel"], [data-callout="short"], [data-callout="ask"], [data-callout="card"], [data-callout="example-box"], [data-callout="level"]) { --pxi-bar: var(--pxc-sky); }
+body .callout:is([data-callout="feel-happy"], [data-callout="ask"]) { --pxi-bar: var(--pxc-butter); }
+body .callout:is([data-callout="feel-angry"], [data-callout="card"]) { --pxi-bar: var(--pxc-pink); }
+body .callout:is([data-callout="feel-scared"], [data-callout="level"]) { --pxi-bar: var(--pxc-teal); }
+body .callout:is([data-callout="feel-disgusted"], [data-callout="example-box"]) { --pxi-bar: var(--pxc-mauve); }
+body .callout[data-callout="feel-surprised"] { --pxi-bar: var(--pxc-peach); }
+/* short labels have no room for the window dots */
+body .callout[data-callout="short"] > .callout-title::after { display: none !important; }

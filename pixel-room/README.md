@@ -89,7 +89,17 @@ changed something and don't like it? click **undo changes**. spotify, zapzap and
 
 there's a matching theme for ur notes, dark and light. the installer puts it in ur vaults, then pick **pinxie** in obsidian's settings → appearance → themes
 
-no pinxie desktop? copy the `obsidian/Pinxie` folder into `.obsidian/themes/` in ur vault. a note called `Home` goes on top, and notes that start with `00` turn into little doors
+want everything? there's a whole starter vault in `obsidian/vault`:
+
+- **a home page** with little doors to all ur rooms
+- **a diary** that makes a page for today, with hearts for the things u did
+- **a feelings logbook**: tap the kitty that fits and write. it has a calm down kit, thinking traps and some philosophers too
+- **a study room** with quests, u collect a heart for every part
+- **a quiz game** (alt q) with points and combos. it uses any note tagged `flashcards/something` with `question::answer` lines
+
+copy the folder somewhere, then in obsidian: **open folder as vault**. it asks if u trust it, that's for the quiz (the code is in `.obsidian/plugins/pinxie-quiz`)
+
+only want the theme and no pinxie desktop? copy `obsidian/vault/.obsidian/themes/Pinxie` into `.obsidian/themes/` in ur own vault
 
 ## make ur own room
 
@@ -154,7 +164,7 @@ wanna look inside or change things? here's where everything lives
 | `hypr` | hyprland's settings, in lua | `~/.config/hypr/` |
 | `cute` | colours, sounds and the day/night light | `~/.config/cute/` |
 | `kitty` | the terminal | `~/.config/kitty/` |
-| `obsidian` | the theme for ur notes | `.obsidian/themes/` in ur vaults |
+| `obsidian` | the theme for ur notes, and a starter vault | the theme goes in ur vaults, the starter vault stays here |
 | `bin` | the scripts everything calls | `~/.local/bin/` |
 | `fonts`, `share` | fonts, and the screenshot + drawing helpers | `~/.local/share/` |
 | `systemd` | keyboard lights and lyrics romaji | `~/.config/systemd/user/` |

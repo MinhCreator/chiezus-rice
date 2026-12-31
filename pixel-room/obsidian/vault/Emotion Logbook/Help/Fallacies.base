@@ -1,0 +1,24 @@
+filters:
+  and:
+    - file.inFolder("Emotion Logbook/Help/Fallacies")
+    - file.ext == "md"
+properties:
+  note.sounds_like:
+    displayName: Sounds like
+  note.group:
+    displayName: Group
+views:
+  - type: cards
+    name: Fallacies
+    groupBy:
+      property: note.group
+      direction: ASC
+    order:
+      - file.name
+      - sounds_like
+    sort:
+      - property: number
+        direction: ASC
+    image: note.picture
+    imageAspectRatio: 0.77
+    cardSize: 200

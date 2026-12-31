@@ -1,0 +1,9 @@
+{
+  "cssTheme": "Pinxie",
+  "theme": "system",
+  "enabledCssSnippets": [
+    "emotion-logbook",
+    "study-cute",
+    "pinxie-pages"
+  ]
+}
