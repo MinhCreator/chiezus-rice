@@ -1,4 +1,4 @@
-// made by make.py, don't edit
+// her eyes, head and hair that follow the mouse. edited by hand; it used to be made by a script
 import QtQuick
 import Quickshell
 import Quickshell.Io as EyesIo
