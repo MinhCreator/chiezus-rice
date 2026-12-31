@@ -1,4 +1,5 @@
 // Super+Shift+Z: the bear's bakery. Timer = a cake in the oven, stopwatch = the kitchen clock, pomodoro = tomatoes on the shelf.
+// More cakes can bake at once (they wait on the bear's shelf, each with its name); finished tomatoes grow on the vine.
 // The counting itself is in Kitchen.qml and goes on when this is closed.
 import QtQuick
 import Quickshell
@@ -27,6 +28,9 @@ Pop {
     onOpenChanged: if (!open && ready) Kitchen.reset()
     function go() { if (typed) { Kitchen.set(typedMs); typed = ""; } Kitchen.toggle(); Cute.sfx(Kitchen.active ? "on" : "off"); }
     function mode(m) { typed = ""; Kitchen.mode = m; Cute.sfx("tick"); }
+    property bool vine: false
+    readonly property var doughs: ["#ffc8e6", "#b8efdf", "#dcc8ff", "#ffcfae"]
+    function another() { typed = ""; if (Kitchen.another()) Cute.sfx("on"); else Cute.sfx("bad"); }
     function reset() { typed = ""; Kitchen.reset(); Cute.sfx("off"); }
 
     Item {
@@ -47,6 +51,9 @@ Pop {
                 else if (Vim.key(e, true) === Qt.Key_Down && n.timer) { Kitchen.add(-60000); Cute.sfx("tick"); }
                 else if (Vim.key(e, true) === Qt.Key_Backspace) n.typed = n.typed.slice(0, -1);
                 else if (e.text === "r") n.reset();
+                else if (e.text === "a" && n.timer) n.another();
+                else if (e.text === "t" && n.timer) label.forceActiveFocus();
+                else if (e.text === "v" && n.pomo) { n.vine = !n.vine; Cute.sfx("tick"); }
                 else if (e.text === "l" && n.watch) { Kitchen.lap(); Cute.sfx("tick"); }
                 else if (e.text === "n" && n.pomo) { Kitchen.skip(); Cute.sfx("tick"); }
                 else if (/^[0-9]$/.test(e.text) && n.timer && !Kitchen.active) { if (n.typed.length < 6 && (n.typed || e.text !== "0")) n.typed += e.text; Cute.sfx("tap"); }
@@ -55,9 +62,32 @@ Pop {
             }
         }
 
+        // the other cakes, cooling (or still baking) on two shelves
+        Repeater { model: Kitchen.others.length > 2 ? 2 : Kitchen.others.length ? 1 : 0; Item { required property int index; x: 4; y: 46 + index * 80; Rectangle { width: 176; height: 6; color: Qt.darker("#c99066", 1.4) } Rectangle { y: 6; width: 176; height: 4; color: Qt.rgba(0.1, 0, 0.05, 0.35) } } }
+        Repeater {
+            model: Kitchen.others.length
+            Item {
+                id: mini
+                required property int index
+                readonly property var o: Kitchen.others[index] || ({ name: "", end: 0, left: 0, full: 1, ding: false })
+                readonly property real rest: o.end ? Math.max(0, o.end - Kitchen.now) : o.left
+                readonly property real p: o.ding ? 1 : 1 - rest / Math.max(1, o.full)
+                readonly property color dough: n.doughs[index]
+                x: 8 + index % 2 * 86; y: 6 + Math.floor(index / 2) * 80; width: 82; height: 72
+                transform: Hop { press: mim.pressed; high: 6 }
+                Item { y: mini.o.ding && n.beat % 2 ? -4 : 0
+                    PixBox { x: 15; y: 32 - height; width: 52; height: 4 * Math.round((12 + 16 * mini.p) / 4); radius: 6; u: 4; color: mini.dough; line: Qt.darker(mini.dough, 1.8) }
+                    PixBox { x: 11; y: 30; width: 60; height: 10; radius: 4; u: 4; color: Cute.mauve; line: Qt.darker(Cute.mauve, 1.9) }
+                    PixSprite { visible: mini.o.ding; art: "heart"; c: 2; body: "#e8476f"; x: 34; y: -10 } }
+                Rectangle { x: 0; y: 48; width: 82; height: 26; color: "#fff6fa" }
+                Text { x: 4; y: 49; width: 74; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; textFormat: Text.PlainText; text: mini.o.name || "a cake"; color: n.ink; font { family: n.theme.font; pixelSize: 12 } }
+                Text { x: 4; y: 61; width: 74; horizontalAlignment: Text.AlignHCenter; text: mini.o.ding ? "ready!" : Kitchen.clock(mini.rest); color: mini.o.end || mini.o.ding ? "#c23c66" : Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 } }
+                MouseArea { id: mim; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { n.typed = ""; Kitchen.swap(mini.index); Cute.sfx("on"); } }
+            }
+        }
         // pans on the wall
-        Rectangle { x: 14; y: 60; width: 132; height: 6; color: Qt.darker("#c99066", 1.6) }
-        Repeater { model: [[28, Cute.k("#ff8fb1"), 34], [72, "#a3e6da", 28], [112, "#fbe5b8", 22]]; Item { required property var modelData; x: modelData[0]; y: 64; Rectangle { width: 4; height: 26; color: Cute.crust } PixBox { x: 2 - parent.modelData[2] / 2; y: 24; width: parent.modelData[2]; height: width; radius: 12; u: 4; color: parent.modelData[1]; line: Qt.darker(color, 1.9) } } }
+        Rectangle { visible: !Kitchen.others.length; x: 14; y: 60; width: 132; height: 6; color: Qt.darker("#c99066", 1.6) }
+        Repeater { model: Kitchen.others.length ? [] : [[28, Cute.k("#ff8fb1"), 34], [72, "#a3e6da", 28], [112, "#fbe5b8", 22]]; Item { required property var modelData; x: modelData[0]; y: 64; Rectangle { width: 4; height: 26; color: Cute.crust } PixBox { x: 2 - parent.modelData[2] / 2; y: 24; width: parent.modelData[2]; height: width; radius: 12; u: 4; color: parent.modelData[1]; line: Qt.darker(color, 1.9) } } }
 
         // the bear
         Rectangle { x: 22; y: scene.floor - 4; width: 140; height: 8; color: Qt.rgba(0.1, 0, 0.05, 0.4) }
@@ -136,6 +166,14 @@ Pop {
                     Rectangle { x: -4; y: -10; width: 8; height: 8; color: Cute.accent }
                 }
             }
+            PixBox {                    // name tag on the door
+                visible: n.timer; x: 78; y: 366; width: 160; height: 32; radius: 8; u: 4; color: label.activeFocus ? "#ffffff" : "#fff6fa"; line: label.activeFocus ? Cute.accent : Qt.darker(n.steel, 2.1)
+                TextInput { id: label; anchors.fill: parent; anchors.margins: 8; clip: true; maximumLength: 18; horizontalAlignment: TextInput.AlignHCenter; verticalAlignment: TextInput.AlignVCenter; selectByMouse: true; color: n.ink; selectionColor: Cute.accent; font { family: n.theme.font; pixelSize: 15 }
+                    Binding on text { value: Kitchen.name; when: !label.activeFocus }
+                    onTextEdited: Kitchen.call(text)
+                    Keys.onPressed: e => { if (e.key === Qt.Key_Escape || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Tab) { keys.forceActiveFocus(); e.accepted = true; } }
+                    Text { anchors.centerIn: parent; visible: !parent.text && !parent.activeFocus; text: "what is it?"; color: Qt.alpha(n.ink, 0.4); font: parent.font } }
+            }
             Rectangle { x: 54; y: 222; width: 8; height: 48; color: "#ffffff"; opacity: 0.16 } Rectangle { x: 66; y: 222; width: 4; height: 32; color: "#ffffff"; opacity: 0.16 }
             Repeater { model: n.hot || n.ready ? 5 : 0; Rectangle { required property int index; readonly property int t: (n.beat + index * 3) % 8; x: 90 + index * 34 + (t % 2 ? 4 : 0); y: -6 - t * 6; width: 8; height: 8; color: "#fff6fa"; opacity: 0.45 - t * 0.05 } }       // steam
         }
@@ -146,7 +184,7 @@ Pop {
             Rectangle { x: 6; y: 6; width: parent.width; height: parent.height; color: Qt.rgba(0.1, 0, 0.05, 0.4) }
             Rectangle { anchors.fill: parent; color: "#fff6fa" } Rectangle { width: parent.width; height: 40; color: n.timer ? Cute.peach : n.watch ? Cute.mint : Cute.accent }
             PixBox { x: 84; y: -10; width: 48; height: 18; radius: 6; u: 3; color: Cute.mauve }
-            Text { x: 14; y: 12; text: n.timer ? "bake for" : n.watch ? "rounds" : "tomato plan"; color: n.ink; font { family: n.theme.font; pixelSize: 19 } }
+            Text { x: 14; y: 12; text: n.timer ? "bake for" : n.watch ? "rounds" : n.vine ? "tomato vine" : "tomato plan"; color: n.ink; font { family: n.theme.font; pixelSize: 19 } }
             Grid {
                 visible: n.timer; x: 14; y: 54; columns: 2; spacing: 10
                 Repeater {
@@ -168,8 +206,22 @@ Pop {
                     Text { anchors.right: parent.right; anchors.rightMargin: 6; y: 8; text: Kitchen.exact(parent.at); color: Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 12 } } }
             }
             Text { visible: n.watch && !Kitchen.laps.length; x: 14; y: 54; width: 190; wrapMode: Text.Wrap; text: "press L to write down a round"; color: Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 15 } }
+            Item {                      // the vine: seven pots, a tomato for every one you finished
+                visible: n.pomo && n.vine; x: 10; y: 48; width: 196; height: 284
+                Repeater { model: 3; Rectangle { required property int index; x: -2; y: 16 + index * 64; width: 198; height: 4; color: "#d9a56a" } }
+                Repeater { model: Kitchen.week
+                    Item { id: pot; required property var modelData; required property int index; readonly property bool today: index === 6; readonly property int k: Math.min(8, modelData.n); x: index * 28; width: 28
+                        Rectangle { x: 12; y: 4; width: 4; height: 196; color: "#d9a56a" }
+                        Repeater { model: pot.k ? pot.k * 5 + 4 : 3; Rectangle { required property int index; x: 12 + (index % 4 < 2 ? 0 : 4); y: 196 - index * 4; width: 4; height: 4; color: "#4f9a5f" } }
+                        Repeater { model: Math.max(1, pot.k); Rectangle { required property int index; x: index % 2 ? 4 : 16; y: 186 - index * 20; width: 8; height: 4; color: "#7fc98f" } }
+                        Repeater { model: pot.k; PixSprite { required property int index; art: "tomato"; c: 2; body: "#f2665f"; x: index % 2 ? 12 : 0; y: 176 - index * 20 + (pot.today && index === pot.k - 1 && n.beat % 4 === 0 ? -2 : 0) } }
+                        PixBox { x: 2; y: 196; width: 24; height: 20; radius: 4; u: 4; color: pot.today ? Cute.accent : "#c98a5a"; line: Qt.darker(color, 1.6) } Rectangle { x: 0; y: 196; width: 28; height: 6; color: Qt.lighter(pot.today ? Cute.accent : "#c98a5a", 1.15) }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; y: 220; text: pot.modelData.d; color: pot.today ? "#c23c66" : Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 12 } }
+                    } }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; y: 248; readonly property int all: Kitchen.week.reduce((a, x) => a + x.n, 0); text: all ? all + (all === 1 ? " tomato" : " tomatoes") + " this week" : "nothing grew yet"; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
+            }
             Column {
-                visible: n.pomo; x: 14; y: 54; spacing: 12
+                visible: n.pomo && !n.vine; x: 14; y: 54; spacing: 12
                 Repeater {
                     model: ["work", "short rest", "long rest", "tomatoes"]
                     Item { id: row; required property string modelData; required property int index; width: 186; height: 54
@@ -184,8 +236,10 @@ Pop {
         Row {
             x: 530; y: 384; spacing: 8
             CuteChip { text: "reset"; onTapped: n.reset() }
+            CuteChip { visible: n.timer; text: "another cake"; on: true; tint: Cute.mint; onTapped: n.another() }
             CuteChip { visible: n.watch; text: "lap"; on: true; tint: Cute.mint; onTapped: Kitchen.lap() }
-            CuteChip { visible: n.pomo; text: "next part"; on: true; tint: Cute.mint; onTapped: Kitchen.skip() }
+            CuteChip { visible: n.pomo; text: "next"; on: true; tint: Cute.mint; onTapped: Kitchen.skip() }
+            CuteChip { visible: n.pomo; text: "vine"; on: n.vine; tint: "#f2665f"; onTapped: n.vine = !n.vine }
         }
     }
     Item {

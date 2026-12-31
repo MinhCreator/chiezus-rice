@@ -1116,6 +1116,18 @@ oblbabdo
 obbbbddo
 .obbddo.
 ..oooo.."""),
+"alarm": full("""
+..oo...oo..
+.oaao.oaao.
+.oaaoooaao.
+..obbbbbo..
+.obwwmwwbo.
+.obwwmwwbo.
+.obwwmmwbo.
+.obwwwwwbo.
+..obbbbbo..
+..ooooooo..
+.oo.....oo."""),
 "tomato": full("""
 ....z...
 .zzzzz..

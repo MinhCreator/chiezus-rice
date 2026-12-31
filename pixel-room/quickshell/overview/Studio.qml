@@ -1,8 +1,13 @@
 // Super+Shift+D: the fox's studio. A pixel drawing on an easel, 320 x 220 little squares. It stays there when you close this
 // (~/.local/state/cute-draw.json); "save" puts a picture in Pictures/Drawings (draw.py).
+// Every drawing also hangs on the fridge (Super+Shift+J) as a note: by itself when you close this, or with "new" (a fresh sheet).
+// Drawing on updates the same note; "clear" starts a different one.
+// A photo can lie under the paper (Ctrl+V, "photo", or a picture from the fridge). The pages on the line are a flip-book: 2 to 8 of
+// them, the fox flips through, and they are saved as a GIF.
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "Pix.js" as Pix
 
 Pop {
     id: n
@@ -29,22 +34,90 @@ Pop {
     property var future: []
     property bool dirty: false
     property string said: ""
+    property var sheet: ({ id: "" })    // the note this drawing belongs to (shared by its undo steps); empty = not on the fridge yet
+    property var pages: [cells]         // the flip-book; cells is always pages[page]
+    property int page: 0
+    property int pace: 4                // pages a second
+    property bool play: false
+    property int rev: 0                 // something was painted: the little pages on the line look again
+    property string bg: ""              // a photo under the paper (a file in `fridge`)
+    property var sel: null              // a part cut out with the scissors: { x, y, w, h }
+    property string stampArt: "heart"
+    readonly property var stamps: ["heart", "bigstar", "flower", "bow", "sparkle", "moon", "cat", "bunny"]
+    readonly property var stampSizes: [1, 2, 3, 4, 6]
+    onBrushChanged: sel = null
+    function painted() { return !!bg || pages.some(p => p.some(c => c)); }
+    function setCells(a) { cells = a; pages[page] = a; }
+    function state() { return { pages: pages.slice(), page: page, s: sheet, bg: bg }; }
+    function goPage(i) { if (i === page || i < 0 || i >= pages.length) return; sel = null; page = i; cells = pages[i]; board.all(); }
+    function flipTo(d) { goPage((page + d + pages.length) % pages.length); Cute.sfx("tick"); }
+    function addPage() { if (pages.length >= 8) { say("that's all the pages!"); Cute.sfx("bad"); return; } play = false; remember(); let l = pages.slice(); l.splice(page + 1, 0, cells.slice()); pages = l; page++; cells = pages[page]; rev++; board.all(); Cute.sfx("on"); }
+    function binPage() { if (pages.length < 2) return; play = false; remember(); let l = pages.slice(); l.splice(page, 1); pages = l; page = Math.min(page, l.length - 1); cells = pages[page]; rev++; board.all(); Cute.sfx("off"); }
+    Timer { running: n.open && n.play && n.pages.length > 1; repeat: true; interval: 1000 / n.pace; onTriggered: n.goPage((n.page + 1) % n.pages.length) }
+
+    function stampAt(x, y) {            // a little picture from the tray, in your colour
+        let R = Pix.art[stampArt], k = stampSizes[size], W = R[0].length, X = x - Math.floor(W * k / 2), Y = y - Math.floor(R.length * k / 2);
+        let pal = { a: colour, b: colour, o: "#3a1f2b", m: "#3a1f2b", w: "#fff9fc", h: "#ffffff", d: Qt.darker(colour, 1.25), l: Qt.lighter(colour, 1.18), k: Qt.tint(colour, Qt.alpha("#ff6f9c", 0.75)), z: "#fbd45f", p: "#ff8fb1", "2": "#3a1f2b", "5": "#3a1f2b" };
+        if (stampArt === "cat" || stampArt === "bunny") pal.a = "#ff8fb1";
+        if (stampArt === "bow") pal.w = Qt.darker(colour, 1.25);
+        for (let j = 0; j < R.length; j++) for (let i = 0; i < W; i++) { let q = R[j][i]; if (q === ".") continue; let c = code(String(pal[q] ?? colour).slice(0, 7)); dab(X + i * k, Y + j * k, k, k, c); if (mirror) dab(gw - 1 - X - i * k - k + 1, Y + j * k, k, k, c); }
+    }
+    function shape(x0, y0, x1, y1, c) { // box or circle, as thick as the brush
+        if (brush === "box") { stroke(x0, y0, x1, y0, c); stroke(x1, y0, x1, y1, c); stroke(x1, y1, x0, y1, c); stroke(x0, y1, x0, y0, c); return; }
+        let cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = Math.abs(x1 - x0) / 2, ry = Math.abs(y1 - y0) / 2, k = Math.max(16, Math.ceil((rx + ry) * 4));
+        for (let i = 0; i < k; i++) stamp(Math.round(cx + Math.cos(i / k * 6.2832) * rx), Math.round(cy + Math.sin(i / k * 6.2832) * ry), c);
+    }
+    function inSel(x, y) { return !!sel && x >= sel.x && y >= sel.y && x < sel.x + sel.w && y < sel.y + sel.h; }
+    function lift() {                   // the cut-out part leaves the paper
+        remember(); let s = sel, b = new Uint8Array(s.w * s.h);
+        for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) { let o = (s.y + j) * gw + s.x + i; b[j * s.w + i] = cells[o]; cells[o] = 0; }
+        raft.buf = b; raft.bw = s.w; raft.bh = s.h; board.all(); raft.requestPaint();
+    }
+    function drop() {                   // ... and lands (empty squares stay see-through)
+        let s = sel, b = raft.buf; if (!b) return; raft.buf = null;
+        for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) { let x = s.x + i, y = s.y + j, c = b[j * s.w + i]; if (c && x >= 0 && y >= 0 && x < gw && y < gh) cells[y * gw + x] = c; }
+        let x = Math.max(0, s.x), y = Math.max(0, s.y), r = Math.min(gw, s.x + s.w), t = Math.min(gh, s.y + s.h); sel = r - x > 2 && t - y > 2 ? { x: x, y: y, w: r - x, h: t - y } : null; rev++; board.all(); Cute.sfx("ok");
+    }
+    function snip() { if (!sel) return; lift(); raft.buf = null; sel = null; rev++; Cute.sfx("off"); }
+
+    function photo(from) { if (lay.running) return; lay.command = ["python3", Quickshell.shellPath("notepic.py"), "--easel", fridge].concat(from ? [from] : []); lay.running = true; }
+    Process { id: lay; stdout: StdioCollector { onStreamFinished: { let f = text.trim(); if (!/^bg_\d+\.png$/.test(f)) return; n.remember(); n.bg = f; board.all(); n.say("draw all over it!"); Cute.sfx("ok"); } } onExited: c => { if (c !== 0) { n.say(c === 3 ? "copy a picture first" : "that didn't work"); Cute.sfx("bad"); } } }
+    property bool due: false            // something changed since it was hung up
+    property bool booted: false
+    readonly property string fridge: (Quickshell.env("QUICK_NOTE_FILE") || (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/cute/quickactions/notes.json").replace(/[^\/]*$/, "") + "drawings/"
     property int beat: 0
     Timer { running: n.open; repeat: true; interval: 500; onTriggered: n.beat++ }
     Timer { id: hush; interval: 2600; onTriggered: n.said = "" }
     function say(t) { said = t; hush.restart(); }
-    readonly property var kit: [["pencil", "󰏫", "P"], ["brush", "󰃣", "B"], ["spray", "󰙥", "S"], ["line", "󰕞", "L"], ["fill", "󰉦", "F"], ["rubber", "󰇾", "E"]]
+    readonly property var kit: [["pencil", "󰏫", "P"], ["brush", "󰃣", "B"], ["spray", "󰙥", "S"], ["line", "󰕞", "L"], ["fill", "󰉦", "F"], ["rubber", "󰇾", "E"], ["box", "󰝣", "R"], ["circle", "󰝦", "C"], ["stamp", "󰋑", "H"], ["move", "󰩫", "X"]]
 
-    function show() { said = ""; mixing = false; open = true; keys.forceActiveFocus(); board.all(); }
-    onOpenChanged: if (!open) keepIt()
+    function show() { boot(); said = ""; mixing = false; open = true; keys.forceActiveFocus(); board.all(); }
+    onOpenChanged: { play = false; if (!open) { if (raft.buf) drop(); hang(); keepIt(); } }
     function code(c) { c = String(c).toLowerCase(); let i = table.indexOf(c); if (i < 0) { if (table.length > 254) return 1; table.push(c); i = table.length - 1; } return i; }
 
-    function remember() { past.push(cells.slice()); if (past.length > 40) past.shift(); future = []; pastChanged(); dirty = true; }
-    function undo() { if (!past.length) return; future.push(cells); cells = past.pop(); pastChanged(); futureChanged(); dirty = true; board.all(); Cute.sfx("off"); }
-    function redo() { if (!future.length) return; past.push(cells); cells = future.pop(); pastChanged(); futureChanged(); dirty = true; board.all(); Cute.sfx("on"); }
-    function clear() { if (!cells.some(c => c)) return; remember(); cells = new Uint8Array(gw * gh); board.all(); Cute.sfx("off"); say("a fresh sheet (undo brings it back)"); }
+    function remember() { past.push(state()); setCells(cells.slice()); if (past.length > 40) past.shift(); future = []; pastChanged(); dirty = due = true; }
+    function turnTo(p) { pages = p.pages.slice(); page = p.page; cells = pages[page]; sheet = p.s; bg = p.bg; sel = null; play = false; rev++; pastChanged(); futureChanged(); dirty = due = true; board.all(); }
+    function undo() { if (!past.length) return; future.push(state()); turnTo(past.pop()); Cute.sfx("off"); }
+    function redo() { if (!future.length) return; past.push(state()); turnTo(future.pop()); Cute.sfx("on"); }
+    function blank() { remember(); sheet = { id: "" }; bg = ""; sel = null; play = false; pages = [new Uint8Array(gw * gh)]; page = 0; cells = pages[0]; due = false; rev++; board.all(); }
+    function clear() {
+        if (pages.length > 1) { if (!cells.some(c => c)) return; play = false; remember(); setCells(new Uint8Array(gw * gh)); rev++; board.all(); Cute.sfx("off"); return; }      // in a flip-book only this page
+        if (!painted()) return; blank(); Cute.sfx("off"); say("a fresh sheet (undo brings it back)"); }
+    function another() { if (!painted()) return; hang(); blank(); Cute.sfx("ok"); say("it's on your fridge!"); }
+    function hang() {                   // put it on the fridge as a note, or freshen up the note it already has
+        if (!due || Showcase.on || !painted()) return;        // (showcase mode has a make-believe fridge: it waits)
+        if (!sheet.id) sheet.id = "note_" + Date.now();
+        due = false; dirty = true; keepIt();
+        Quickshell.execDetached(["python3", Quickshell.shellPath("draw.py"), "note", file]);
+    }
+    function fetch(id) {                // from the fridge: go on with an old drawing
+        if (id === sheet.id || !/^note_\d+$/.test(id)) return;
+        hang(); shelf.path = fridge + id + ".json";
+        if (!take(shelf.text())) { blank(); photo(fridge + id + ".png"); return; }       // a photo: draw on a copy of it
+        sheet = { id: id }; due = false; dirty = true; past = []; future = []; rev++; board.all();
+    }
 
-    function box(x, y, w, h, c) {       // paint squares x..x+w
+    function dab(x, y, w, h, c) {       // paint squares x..x+w
         let x1 = Math.min(gw, x + w), y1 = Math.min(gh, y + h); x = Math.max(0, x); y = Math.max(0, y); if (x1 <= x || y1 <= y) return;
         for (let j = y; j < y1; j++) cells.fill(c, j * gw + x, j * gw + x1);
         board.todo.push([x, y, x1 - x, y1 - y, c]);
@@ -53,10 +126,10 @@ Pop {
         let s = chunky ? Math.max(4, sizes[size]) : sizes[size];
         for (let m = 0; m < (mirror ? 2 : 1); m++) {
             let X = m ? gw - 1 - x : x;
-            if (chunky) box(Math.floor(X / 4) * 4 - (s > 4 ? (s - 4) / 2 - (s - 4) / 2 % 4 : 0), Math.floor(y / 4) * 4 - (s > 4 ? (s - 4) / 2 - (s - 4) / 2 % 4 : 0), s, s, c);
-            else if (brush === "spray") { let r = s + 3; for (let i = 0; i < s + 2; i++) { let a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * r; box(Math.round(X + Math.cos(a) * q), Math.round(y + Math.sin(a) * q), 1, 1, c); } }
-            else if (brush === "brush" && s > 1 || brush === "rubber" && s > 4) { let r = s * 0.75; for (let j = -Math.floor(r); j <= r; j++) { let k = Math.floor(Math.sqrt(r * r - j * j)); box(X - k, y + j, 2 * k + 1, 1, c); } }
-            else box(X - (s >> 1), y - (s >> 1), s, s, c);
+            if (chunky) dab(Math.floor(X / 4) * 4 - (s > 4 ? (s - 4) / 2 - (s - 4) / 2 % 4 : 0), Math.floor(y / 4) * 4 - (s > 4 ? (s - 4) / 2 - (s - 4) / 2 % 4 : 0), s, s, c);
+            else if (brush === "spray") { let r = s + 3; for (let i = 0; i < s + 2; i++) { let a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * r; dab(Math.round(X + Math.cos(a) * q), Math.round(y + Math.sin(a) * q), 1, 1, c); } }
+            else if (brush === "brush" && s > 1 || brush === "rubber" && s > 4) { let r = s * 0.75; for (let j = -Math.floor(r); j <= r; j++) { let k = Math.floor(Math.sqrt(r * r - j * j)); dab(X - k, y + j, 2 * k + 1, 1, c); } }
+            else dab(X - (s >> 1), y - (s >> 1), s, s, c);
         }
     }
     function stroke(x0, y0, x1, y1, c) {
@@ -74,33 +147,39 @@ Pop {
             for (let d of [-1, 1]) { let q = b + d; if (q < 0 || q >= gh) continue; let run = false; for (let i = l; i <= r; i++) { let hit = cells[q * gw + i] === was; if (hit && !run) st.push([i, q]); run = hit; } }
         }
     }
+    readonly property var drags: ["line", "box", "circle"]
     function down(x, y, rub) {
         remember(); let c = rub || brush === "rubber" ? 0 : code(colour);
-        if (brush === "fill" && !rub) { fill(x, y, c); if (mirror) fill(gw - 1 - x, y, c); board.all(); Cute.sfx("ok"); }
-        else if (brush !== "line" || rub) { stamp(x, y, c); board.requestPaint(); }
+        if (brush === "stamp" && !rub) { stampAt(x, y); board.requestPaint(); Cute.sfx("tap"); }
+        else if (brush === "fill" && !rub) { fill(x, y, c); if (mirror) fill(gw - 1 - x, y, c); board.all(); Cute.sfx("ok"); }
+        else if (!drags.includes(brush) || rub) { stamp(x, y, c); board.requestPaint(); }
     }
-    function move(x0, y0, x1, y1, rub) { if (brush === "fill" && !rub || brush === "line" && !rub) return; stroke(x0, y0, x1, y1, rub || brush === "rubber" ? 0 : code(colour)); board.requestPaint(); }
-    function up(x0, y0, x1, y1, rub) { if (brush === "line" && !rub) { stroke(x0, y0, x1, y1, code(colour)); board.requestPaint(); } }
+    function move(x0, y0, x1, y1, rub) { if ((brush === "fill" || brush === "stamp" || drags.includes(brush)) && !rub) return; stroke(x0, y0, x1, y1, rub || brush === "rubber" ? 0 : code(colour)); board.requestPaint(); }
+    function up(x0, y0, x1, y1, rub) { if (drags.includes(brush) && !rub) { if (brush === "line") stroke(x0, y0, x1, y1, code(colour)); else shape(x0, y0, x1, y1, code(colour)); board.requestPaint(); } rev++; }
 
-    function pack() { let o = [], c = cells[0], k = 0; for (let v of cells) if (v === c) k++; else { o.push(k, c); c = v; k = 1; } o.push(k, c); return JSON.stringify({ w: gw, h: gh, table: table, paints: paints, rle: o }); }
+    function rle(a) { let o = [], c = a[0], k = 0; for (let v of a) if (v === c) k++; else { o.push(k, c); c = v; k = 1; } o.push(k, c); return o; }
+    function pack() { return JSON.stringify({ w: gw, h: gh, table: table, paints: paints, note: sheet.id, due: due, bg: bg, page: page, pace: pace, rle: rle(pages[0]), more: pages.slice(1).map(rle) }); }
     function keepIt() { if (!dirty) return; dirty = false; store.setText(pack()); }
     function send(what) { if (out.running) return; dirty = true; keepIt(); out.command = ["python3", Quickshell.shellPath("draw.py"), what, file]; out.running = true; }
     Process { id: out; stdout: StdioCollector { onStreamFinished: { let t = text.trim(); if (t) { n.say(t === "clipboard" ? "copied!" : "saved in Pictures/Drawings"); Cute.sfx("ok"); } } } onExited: c => { if (c !== 0) { n.say("that didn't work"); Cute.sfx("bad"); } } }
     FileView {
         id: store
         path: n.file; blockLoading: true; blockWrites: true; printErrors: false
-        onLoaded: {
+    }
+    FileView { id: shelf; blockLoading: true; printErrors: false }
+    function boot() { if (booted) return; booted = true; let d = take(store.text()); if (d) { sheet = { id: /^note_\d+$/.test(d.note) ? d.note : "" }; due = d.due ?? true; } }
+    function take(text) {
             try {
-                let d = JSON.parse(text()); if (d.w !== n.gw || d.h !== n.gh) return;
-                let a = new Uint8Array(n.gw * n.gh), p = 0; for (let i = 0; i < d.rle.length; i += 2) { a.fill(d.rle[i + 1], p, p + d.rle[i]); p += d.rle[i]; }
-                n.table = d.table; n.cells = a; if (d.paints && d.paints.length === 12) n.paints = d.paints;
-            } catch (e) {}
-        }
+                let d = JSON.parse(text); if (d.w !== n.gw || d.h !== n.gh) return null;
+                let l = [d.rle].concat(d.more || []).slice(0, 8).map(r => { let a = new Uint8Array(n.gw * n.gh), p = 0; for (let i = 0; i < r.length; i += 2) { a.fill(r[i + 1], p, p + r[i]); p += r[i]; } return a; });
+                n.table = d.table; n.pages = l; n.page = Math.min(l.length - 1, d.page || 0); n.cells = l[n.page]; n.bg = /^bg_\d+\.png$/.test(d.bg) ? d.bg : ""; n.pace = [2, 4, 8, 12].includes(d.pace) ? d.pace : 4; n.sel = null; n.rev++; if (d.paints && d.paints.length === 12) n.paints = d.paints;
+                return d;
+            } catch (e) { return null; }
     }
 
     Item {
         id: scene
-        width: parent.width; height: 470
+        width: parent.width; height: 536
         Item {
             id: keys
             focus: n.open
@@ -112,12 +191,17 @@ Pop {
                 else if (ctrl && e.key === Qt.Key_Y) n.redo();
                 else if (ctrl && e.key === Qt.Key_S) n.send("save");
                 else if (ctrl && e.key === Qt.Key_C) n.send("copy");
+                else if (ctrl && e.key === Qt.Key_N) n.another();
+                else if (ctrl && e.key === Qt.Key_V) n.photo("");
                 else if (ctrl) return;
                 else if (t === "[" || e.key === Qt.Key_Down) n.size = Math.max(0, n.size - 1);
                 else if (t === "]" || e.key === Qt.Key_Up) n.size = Math.min(4, n.size + 1);
                 else if (e.key === Qt.Key_Left) n.slot = (n.slot + 11) % 12;
                 else if (e.key === Qt.Key_Right) n.slot = (n.slot + 1) % 12;
                 else if (/^[0-9]$/.test(t)) n.slot = (Number(t) + 9) % 10;
+                else if (t === " ") { if (n.pages.length > 1) n.play = !n.play; }
+                else if (t === "," || t === ".") { n.play = false; n.flipTo(t === "." ? 1 : -1); }
+                else if (e.key === Qt.Key_Delete) n.snip();
                 else if (t === "m") n.mirror = !n.mirror;
                 else if (t === "g") n.chunky = !n.chunky;
                 else { let k = n.kit.find(x => x[2].toLowerCase() === t); if (!k) return; n.brush = k[0]; }
@@ -127,10 +211,35 @@ Pop {
 
         // the easel
         Rectangle { x: 318; y: -26; width: 20; height: 40; color: "#a8703f" } Rectangle { x: 318; y: -26; width: 4; height: 40; color: "#c98f5a" }
-        Rectangle { x: 80; y: 440; width: 16; height: 60; color: "#8a5830" } Rectangle { x: 560; y: 440; width: 16; height: 60; color: "#8a5830" }
+        Rectangle { x: 80; y: 440; width: 16; height: 108; color: "#8a5830" } Rectangle { x: 560; y: 440; width: 16; height: 108; color: "#8a5830" }
         Rectangle { x: 10; y: 12; width: 652; height: 452; color: Qt.rgba(0.1, 0, 0.05, 0.35) }
         Rectangle { x: 0; y: 4; width: 656; height: 454; color: Cute.k("#e9d3dc") }
         Rectangle { x: 0; y: 454; width: 656; height: 14; color: "#a8703f" } Rectangle { x: 0; y: 454; width: 656; height: 4; color: "#c98f5a" }
+        Rectangle { x: 8; y: 10; width: 640; height: 440; color: n.table[0] }
+        Image { x: 8; y: 10; width: 640; height: 440; visible: !!n.bg; source: n.bg ? "file://" + n.fridge + n.bg : ""; asynchronous: true }
+        // the pages, pegged on a line under the easel
+        Repeater { model: 41; Rectangle { required property int index; x: index * 16; y: 478 + Math.round(Math.sin(index / 40 * Math.PI) * 3) * 2; width: 16; height: 2; color: "#fff6fa" } }
+        Repeater {
+            model: n.pages.length < 8 ? n.pages.length + 1 : 8
+            Item {
+                id: peg
+                required property int index
+                readonly property bool plus: index >= n.pages.length
+                readonly property bool on: index === n.page
+                x: 8 + index * 81; y: 482 + (on ? 2 : 0) + (n.beat + index) % 4 * (n.play ? 1 : 0); width: 72; height: 52
+                transform: Hop { press: pgm.pressed; high: 4 }
+                Rectangle { x: 3; y: 4; width: 72; height: 52; color: Qt.rgba(0.1, 0, 0.05, 0.35) }
+                Rectangle { anchors.fill: parent; color: peg.plus ? Qt.alpha("#fff6fa", 0.55) : "#fff6fa"; border { width: peg.on && !peg.plus ? 4 : 0; color: Cute.accent } }
+                Canvas {
+                    visible: !peg.plus; x: 4; y: 4; width: 64; height: 44; renderStrategy: Canvas.Immediate
+                    readonly property string key: [n.rev, n.pages.length, peg.plus].join(); onKeyChanged: requestPaint()
+                    onPaint: { let g = getContext("2d"), a = n.pages[peg.index]; g.clearRect(0, 0, 64, 44); if (!a) return; for (let y = 0; y < 44; y++) for (let x = 0; x < 64; x++) { let c = 0, o = y * 5 * n.gw + x * 5; for (let k of [2 * n.gw + 2, 0, n.gw + 1, 3 * n.gw + 3]) if (!c) c = a[o + k]; if (c) { g.fillStyle = n.table[c]; g.fillRect(x, y, 1, 1); } } }
+                }
+                Text { visible: peg.plus; anchors.centerIn: parent; text: "+"; color: n.ink; font { family: n.theme.font; pixelSize: 31 } }
+                Rectangle { x: 32; y: -6; width: 8; height: 14; color: [Cute.butter, Cute.mint, Cute.pink, Cute.mauve][peg.index % 4] } Rectangle { x: 35; y: -6; width: 2; height: 14; color: Qt.rgba(0.1, 0, 0.05, 0.3) }
+                MouseArea { id: pgm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { if (peg.plus) n.addPage(); else { n.play = false; n.goPage(peg.index); Cute.sfx("tick"); } } }
+            }
+        }
         Canvas {
             id: board
             property var todo: []
@@ -141,23 +250,49 @@ Pop {
             onPaint: {
                 let g = getContext("2d"), p = n.px;
                 if (whole) {
-                    whole = false; todo = []; g.fillStyle = n.table[0]; g.fillRect(0, 0, width, height);
+                    whole = false; todo = []; g.clearRect(0, 0, width, height);
                     for (let y = 0; y < n.gh; y++) for (let x = 0, o = y * n.gw; x < n.gw;) { let c = n.cells[o + x], e = x + 1; while (e < n.gw && n.cells[o + e] === c) e++; if (c) { g.fillStyle = n.table[c]; g.fillRect(x * p, y * p, (e - x) * p, p); } x = e; }
                 }
-                for (let [x, y, w, h, c] of todo) { g.fillStyle = n.table[c]; g.fillRect(x * p, y * p, w * p, h * p); }
+                for (let [x, y, w, h, c] of todo) if (!c) g.clearRect(x * p, y * p, w * p, h * p); else { g.fillStyle = n.table[c]; g.fillRect(x * p, y * p, w * p, h * p); }
                 todo = [];
             }
-            Text { visible: !n.past.length && !n.dirty && !n.cells.some(c => c); anchors.centerIn: parent; text: "draw something!"; color: Qt.alpha(n.ink, Cute.isLight ? 0.45 : 0.25); font { family: n.theme.font; pixelSize: 31 } }
+            Text { visible: !n.past.length && !n.dirty && !n.painted(); anchors.centerIn: parent; text: "draw something!"; color: Qt.alpha(n.ink, Cute.isLight ? 0.45 : 0.25); font { family: n.theme.font; pixelSize: 31 } }
             Rectangle { visible: n.mirror; x: 319; width: 2; height: parent.height; color: Qt.alpha(Cute.accent, 0.35) }
             Repeater { model: n.chunky ? 79 : 0; Rectangle { required property int index; x: (index + 1) * 8; width: 1; height: 440; color: Qt.alpha(n.ink, 0.06) } }
             Repeater { model: n.chunky ? 54 : 0; Rectangle { required property int index; y: (index + 1) * 8; height: 1; width: 640; color: Qt.alpha(n.ink, 0.06) } }
+            Canvas {                    // the page before this one, faintly, to draw along
+                anchors.fill: parent; opacity: 0.16; visible: n.page > 0 && !n.play; renderStrategy: Canvas.Immediate
+                readonly property string key: [n.page, n.play, n.pages.length].join(); onKeyChanged: requestPaint()
+                onPaint: { let g = getContext("2d"), a = n.pages[n.page - 1]; g.clearRect(0, 0, width, height); if (!a || n.play) return; for (let y = 0; y < n.gh; y++) for (let x = 0, o = y * n.gw; x < n.gw;) { let c = a[o + x], e = x + 1; while (e < n.gw && a[o + e] === c) e++; if (c) { g.fillStyle = n.table[c]; g.fillRect(x * 2, y * 2, (e - x) * 2, 2); } x = e; } }
+            }
+            Canvas {                    // the part you are carrying
+                id: raft
+                property var buf: null
+                property int bw: 0
+                property int bh: 0
+                visible: !!buf; x: n.sel ? n.sel.x * 2 : 0; y: n.sel ? n.sel.y * 2 : 0; width: Math.max(1, bw * 2); height: Math.max(1, bh * 2); renderStrategy: Canvas.Immediate
+                onPaint: { let g = getContext("2d"); g.clearRect(0, 0, width, height); if (buf) for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { let c = buf[j * bw + i]; if (c) { g.fillStyle = n.table[c]; g.fillRect(i * 2, j * 2, 2, 2); } } }
+            }
+            Item {                      // stitches round it
+                readonly property var r: hand.cutting ? { x: Math.min(hand.x0, hand.x1), y: Math.min(hand.y0, hand.y1), w: Math.abs(hand.x1 - hand.x0) + 1, h: Math.abs(hand.y1 - hand.y0) + 1 } : n.sel
+                visible: !!r; x: r ? r.x * 2 : 0; y: r ? r.y * 2 : 0; width: r ? r.w * 2 : 0; height: r ? r.h * 2 : 0
+                Repeater { model: parent.visible ? Math.floor(parent.width / 12) : 0; Item { required property int index; x: index * 12 + n.beat % 2 * 4; Rectangle { y: -2; width: 6; height: 2; color: "#e8476f" } Rectangle { y: parent.parent.height; width: 6; height: 2; color: "#e8476f" } } }
+                Repeater { model: parent.visible ? Math.floor(parent.height / 12) : 0; Item { required property int index; y: index * 12 + n.beat % 2 * 4; Rectangle { x: -2; width: 2; height: 6; color: "#e8476f" } Rectangle { x: parent.parent.width; width: 2; height: 6; color: "#e8476f" } } }
+            }
+            PixSprite { visible: hand.containsMouse && n.brush === "stamp" && !hand.pressed; art: n.stampArt; c: n.stampSizes[n.size] * 2; body: n.colour; accent: n.stampArt === "cat" || n.stampArt === "bunny" ? "#ff8fb1" : n.colour; opacity: 0.55; x: hand.gx({ x: hand.mouseX }) * 2 - Math.floor(width / 4) * 2; y: hand.gy({ y: hand.mouseY }) * 2 - Math.floor(height / 4) * 2 }
+            Repeater {                  // box or circle on its way
+                model: hand.pressed && !hand.rub && (n.brush === "box" || n.brush === "circle") ? 48 : 0
+                Rectangle { required property int index; readonly property real t: index / 48; readonly property bool round_: n.brush === "circle"; readonly property real u: t * 4 % 1; readonly property int side: Math.floor(t * 4)
+                    readonly property real fx: round_ ? 0.5 + Math.cos(t * 6.2832) / 2 : [u, 1, 1 - u, 0][side]; readonly property real fy: round_ ? 0.5 + Math.sin(t * 6.2832) / 2 : [0, u, 1, 1 - u][side]
+                    x: Math.round(hand.x0 + (hand.x1 - hand.x0) * fx) * 2 - 1; y: Math.round(hand.y0 + (hand.y1 - hand.y0) * fy) * 2 - 1; width: 4; height: 4; color: n.colour }
+            }
             Repeater {                  // line on its way
                 model: hand.pressed && n.brush === "line" && !hand.rub ? 40 : 0
                 Rectangle { required property int index; x: (hand.x0 + (hand.x1 - hand.x0) * index / 39) * 2 - 1; y: (hand.y0 + (hand.y1 - hand.y0) * index / 39) * 2 - 1; width: 4; height: 4; color: n.colour }
             }
             Rectangle {                 // how big the brush is
                 readonly property int s: (n.chunky ? Math.max(4, n.sizes[n.size]) : n.sizes[n.size] * (n.brush === "brush" ? 1.5 : 1) + (n.brush === "spray" ? 6 + n.sizes[n.size] : 0)) * 2
-                visible: hand.containsMouse && n.brush !== "fill"; width: Math.max(6, s); height: width; x: hand.mouseX - width / 2; y: hand.mouseY - height / 2; color: "transparent"; border { width: 1; color: Qt.alpha(n.ink, 0.6) }
+                visible: hand.containsMouse && !["fill", "stamp", "move"].includes(n.brush); width: Math.max(6, s); height: width; x: hand.mouseX - width / 2; y: hand.mouseY - height / 2; color: "transparent"; border { width: 1; color: Qt.alpha(n.ink, 0.6) }
             }
             MouseArea {
                 id: hand
@@ -166,21 +301,26 @@ Pop {
                 property int x1: 0
                 property int y1: 0
                 property bool rub: false
-                anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.CrossCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                property bool cutting: false
+                property bool carrying: false
+                property var from: null
+                anchors.fill: parent; hoverEnabled: true; cursorShape: n.brush === "move" && n.sel && n.inSel(gx({ x: mouseX }), gy({ y: mouseY })) ? (carrying ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.CrossCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
                 function gx(m) { return Math.max(0, Math.min(n.gw - 1, Math.floor(m.x / n.px))); }
                 function gy(m) { return Math.max(0, Math.min(n.gh - 1, Math.floor(m.y / n.px))); }
-                onPressed: m => { x0 = x1 = gx(m); y0 = y1 = gy(m); rub = m.button === Qt.RightButton; n.mixing = false;
+                onPressed: m => { x0 = x1 = gx(m); y0 = y1 = gy(m); rub = m.button === Qt.RightButton; n.mixing = false; n.play = false;
                     if (m.button === Qt.MiddleButton) { let c = n.cells[y0 * n.gw + x0]; let i = n.paints.findIndex(p => p.toLowerCase() === n.table[c]); if (i >= 0) n.slot = i; m.accepted = false; return; }
-                    n.down(x0, y0, rub); }
-                onPositionChanged: m => { if (!pressed) return; let a = gx(m), b = gy(m); if (n.brush === "line" && !rub) { x1 = a; y1 = b; return; } n.move(x1, y1, a, b, rub); x1 = a; y1 = b; }
-                onReleased: n.up(x0, y0, x1, y1, rub)
+                    if (n.brush === "move" && !rub) { if (n.inSel(x0, y0)) { from = n.sel; n.lift(); carrying = true; Cute.sfx("tick"); } else { n.sel = null; cutting = true; } return; }
+                    n.sel = null; n.down(x0, y0, rub); }
+                onPositionChanged: m => { if (!pressed) return; let a = gx(m), b = gy(m); if (carrying) { n.sel = { x: from.x + a - x0, y: from.y + b - y0, w: from.w, h: from.h }; return; } if ((cutting || n.drags.includes(n.brush)) && !rub) { x1 = a; y1 = b; return; } n.move(x1, y1, a, b, rub); x1 = a; y1 = b; }
+                onReleased: { if (carrying) { carrying = false; n.drop(); } else if (cutting) { cutting = false; let w = Math.abs(x1 - x0) + 1, h = Math.abs(y1 - y0) + 1; if (w > 3 && h > 3) { n.sel = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: w, h: h }; Cute.sfx("on"); } } else n.up(x0, y0, x1, y1, rub); }
+                onCanceled: { if (carrying) { carrying = false; n.drop(); } cutting = false; }
                 onWheel: w => n.size = Math.max(0, Math.min(4, n.size + (w.angleDelta.y > 0 ? 1 : -1)))
             }
         }
 
         // the fox, and the things on the right
         Item {
-            x: 676; y: 0; width: 212; height: 470
+            x: 676; y: 0; width: 212; height: 536
             PixSprite { art: "foxy"; c: 6; body: "#ff9f5f"; accent: "#ff6f9c"; alive: n.open; mood: n.said ? "happy" : "awake"; look: -1; x: 100; y: -22; transform: Hop { press: fm.pressed; high: 10 } MouseArea { id: fm; anchors.fill: parent; onClicked: Cute.click() } }
             Rectangle { x: 0; y: 92; width: 212; height: 10; color: "#a8703f" }
             Rectangle { x: 0; y: 102; width: 212; height: 4; color: Qt.rgba(0.1, 0, 0.05, 0.4) }
@@ -188,23 +328,32 @@ Pop {
             Rectangle { x: 26; y: 40; width: 4; height: 22; color: "#fbe3a6" } Rectangle { x: 26; y: 34; width: 4; height: 6; color: n.colour }
 
             Grid {                      // tools
-                x: 2; y: 118; columns: 3; spacing: 8
+                x: 0; y: 114; columns: 5; spacing: 5
                 Repeater {
                     model: n.kit
                     Item {
                         id: t
                         required property var modelData
                         readonly property bool on: n.brush === modelData[0]
-                        width: 64; height: 46
+                        width: 38; height: 48
                         transform: Hop { press: tm.pressed; high: 4 }
                         PixBox { anchors.fill: parent; radius: 10; u: 4; color: t.on ? Cute.butter : tm.containsMouse ? Cute.surface1 : Cute.surface0; line: Cute.isLight && !t.on ? Cute.surface2 : "transparent" }
-                        PixIcon { anchors.centerIn: parent; icon: t.modelData[1]; size: 26; color: t.on || Cute.isLight ? n.ink : "#fff6fa" }
+                        PixIcon { anchors.centerIn: parent; icon: t.modelData[1]; size: 24; color: t.on || Cute.isLight ? n.ink : "#fff6fa" }
                         MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { n.brush = t.modelData[0]; Cute.click(); } }
                     }
                 }
             }
+            Row {                       // the stamp tray takes the place of the sizes (the wheel makes a stamp bigger)
+                visible: n.brush === "stamp"; x: 0; y: 226; spacing: 3
+                Repeater { model: n.stamps
+                    Item { id: st; required property string modelData; readonly property bool on: n.stampArt === modelData; width: 24; height: 38
+                        transform: Hop { press: stm.pressed; high: 4 }
+                        PixBox { anchors.fill: parent; radius: 6; u: 3; color: st.on ? Cute.butter : "#fff6fa" }
+                        PixSprite { anchors.centerIn: parent; art: st.modelData; c: width_ > 12 ? 1 : 2; readonly property int width_: Pix.art[st.modelData][0].length; body: n.colour; accent: width_ > 12 ? "#ff8fb1" : n.colour }
+                        MouseArea { id: stm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { n.stampArt = st.modelData; Cute.click(); } } } }
+            }
             Row {                       // sizes
-                x: 2; y: 228; spacing: 5
+                visible: n.brush !== "stamp"; x: 2; y: 228; spacing: 5
                 Repeater {
                     model: 5
                     Item { id: z; required property int index; width: 37; height: 36
@@ -244,15 +393,19 @@ Pop {
                 CuteChip { text: "clear"; onTapped: n.clear() }
                 CuteChip { text: "mirror"; on: n.mirror; tint: Cute.mint; onTapped: n.mirror = !n.mirror }
                 CuteChip { text: "chunky"; on: n.chunky; tint: Cute.mint; onTapped: n.chunky = !n.chunky }
+                CuteChip { visible: n.pages.length > 1; text: n.play ? "stop" : "flip!"; on: true; tint: Cute.butter; onTapped: n.play = !n.play }
+                CuteChip { visible: n.pages.length > 1; text: ({ 2: "slow", 4: "normal", 8: "quick", 12: "zoom!" })[n.pace]; onTapped: { let l = [2, 4, 8, 12]; n.pace = l[(l.indexOf(n.pace) + 1) % 4]; n.dirty = n.due = true; } }
+                CuteChip { visible: n.pages.length > 1; text: "bin page"; onTapped: n.binPage() }
+                CuteChip { visible: !!n.sel; text: "bin the cut-out"; onTapped: n.snip() }
             }
         }
     }
     Item {
         width: parent.width; height: 28
-        Row { spacing: 8; CuteChip { text: "save"; on: true; tint: Cute.butter; onTapped: n.send("save") } CuteChip { text: "copy"; on: true; tint: Cute.pink; onTapped: n.send("copy") } }
-        Text { x: 136; anchors.verticalCenter: parent.verticalCenter; visible: !!n.said; text: n.said; color: Cute.butter; font { family: n.theme.font; pixelSize: 12 } }
-        KeyHints { x: 136; anchors.verticalCenter: parent.verticalCenter; visible: !n.said; theme: n.theme
-            hints: [["right_click", "rub out"], ["wheel", "size"], ["P B S L F E", "tools"], ["Ctrl Z", "undo"], ["Ctrl S", "save"]] }
+        Row { spacing: 8; CuteChip { text: "save"; on: true; tint: Cute.butter; onTapped: n.send("save") } CuteChip { text: "new"; on: true; tint: Cute.mint; onTapped: n.another() } CuteChip { text: "photo"; on: true; tint: Cute.mauve; onTapped: n.photo("") } CuteChip { text: "copy"; on: true; tint: Cute.pink; onTapped: n.send("copy") } }
+        Text { x: 276; anchors.verticalCenter: parent.verticalCenter; visible: !!n.said; text: n.said; color: Cute.butter; font { family: n.theme.font; pixelSize: 12 } }
+        KeyHints { x: 276; anchors.verticalCenter: parent.verticalCenter; visible: !n.said; theme: n.theme
+            hints: [["right_click", "rub out"], ["wheel", "size"], ["Ctrl Z", "undo"], [", .", "pages"], ["Space", "flip"]] }
     }
 
     back: [

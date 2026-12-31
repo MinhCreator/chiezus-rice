@@ -349,6 +349,15 @@ ShellRoot {
     }
     function unload(box) { let i = box.item; if (i && !i.open && !i.keep && !(i.visible ?? i.shown)) box.active = false; }
     function load(box) { box.active = true; return box.item; }
+    IpcHandler {                 // puts away whichever pop-up is open (cute-swipe, three fingers up)
+        target: "pops"
+        function close(): string {
+            let hit = "none";
+            for (let b of [moodBox, emojiBox, clipBox, wallBox, goBox, keysBox, noteBox, shopBox]) if (b.item && b.item.open) { b.item.close(); hit = "closed"; }
+            if (toolbox.now) { toolbox.close(); hit = "closed"; }
+            return hit;
+        }
+    }
     IpcHandler {
         target: "keys"
         function toggle(): void { root.load(keysBox).toggle(); }
@@ -372,7 +381,7 @@ ShellRoot {
     }
     CuteGate { id: gate; theme: root }      // admin password pop-up (cute-polkit on|off, gate.json)
     KeyCast { gate: gate }        // showcase mode: the keys I press, at the bottom (cute-showcase, Super+R)
-    Toolbox { theme: root }       // Super+Shift+J notes, Super+K calculator, Super+Shift+Z M D timer, system, draw
+    Toolbox { id: toolbox; theme: root }       // Super+Shift+J notes, Super+K calculator, Super+Shift+Z M D timer, system, draw
     LazyLoader {                  // the screenshot drawing desk (cute-cam "draw on it", through ~/.local/share/cute-paint/satty)
         id: paintBox
         PaintDesk { theme: root; onVisibleChanged: if (!visible) Qt.callLater(() => { if (paintBox.item && !paintBox.item.visible) paintBox.active = false; }) }

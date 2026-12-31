@@ -1,5 +1,5 @@
-// System (Super+B): the ghost is the battery. Bell = notifications, power button = lock, sleep, off.
-// Notifications: Notes.qml (mine or Serpantinum's, through cute/CuteBridge.qml).
+// System (Super+B): the ghost is the battery. Bell = notifications. The five big keys at the bottom: lock, sleep, log out, restart, turn off
+// (L S O R P). The last three want to be held for a second (mouse or key), so nothing closes by accident.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -7,28 +7,131 @@ import Quickshell.Networking
 import Quickshell.Bluetooth
 import Quickshell.Services.UPower
 import Quickshell.Services.Pipewire
+import Quickshell.Services.Mpris
 
 CutePanel {
     id: w
     panel: "system"
     bodyW: 400
-    bodyH: 506
+    bodyH: page === "home" ? 268 + stack.height + 92 : 506
 
     readonly property var bat: UPower.displayDevice
-    readonly property real charge: bat && bat.ready ? bat.percentage : 0
-    readonly property bool plugged: !UPower.onBattery
+    readonly property real charge: Panels.force.charge !== undefined ? Number(Panels.force.charge) : bat && bat.ready ? bat.percentage : 0
+    readonly property bool plugged: Panels.force.plug !== undefined ? Panels.force.plug === "1" : !UPower.onBattery
+    readonly property bool eating: plugged && charge < 0.995 && (Panels.force.plug === "1" || !!bat && bat.state === UPowerDeviceState.Charging)
     readonly property PwNode out: Pipewire.defaultAudioSink
     readonly property var bt: Bluetooth.defaultAdapter
-    property string page: "home"         // home, notes, power, time
-    onPageChanged: act = ""
+    property string page: "home"         // home, notes, time, edit
+    property alias drawer: editor.tab
+    onPageChanged: { act = ""; calm(); }
     property int beat: 0
     Timer { running: w.shown; repeat: true; interval: 120; onTriggered: w.beat++ }
     function turn(p) { page = page === p ? "home" : p; Cute.click(); }
-    keys.Keys.onEscapePressed: if (page !== "home") turn("home"); else close()
+    keys.Keys.onPressed: e => { if (e.key === Qt.Key_C && !e.modifiers) { turn("edit"); e.accepted = true; return; }
+        if (page !== "home" || e.modifiers || e.isAutoRepeat) return;
+        let i = [Qt.Key_L, Qt.Key_S, Qt.Key_O, Qt.Key_R, Qt.Key_P].indexOf(e.key);
+        if (i >= 0) { typed = e.key; offDown(i); e.accepted = true; } else letGo(); }
+    keys.Keys.onReleased: e => { if (!e.isAutoRepeat && typed && e.key === typed) { typed = 0; letGo(); e.accepted = true; } }
+    Connections { target: w.keys; function onActiveFocusChanged() { if (w.typed && !w.keys.activeFocus) { w.typed = 0; w.letGo(); } } }     // the keyboard went elsewhere: never go on by itself
+    onOpenChanged: if (!open) { typed = 0; calm(); }
+    esc: () => { if (page !== "home") { turn("home"); return true; } if (armed && !going) { letGo(); return true; } return false; }
     property real light: 0.5
-    property string act: ""             // what the ghost on the power page acts out: the button you point at
+    property string over: ""            // the name of the button you point at
+    property string act: ""             // what the ghost acts out: the power key you point at
+    // ---- the power keys
+    readonly property var offs: [
+        { act: "lock", label: "lock", icon: "󰌾", tint: Cute.butter, says: "locked tight!", cmd: "$HOME/.local/bin/cute-lock" },
+        { act: "suspend", label: "sleep", icon: "󰒲", tint: Cute.mauve, says: "nap time...", cmd: "systemctl suspend" },
+        { act: "exit", label: "log out", icon: "󰍃", tint: Cute.peach, says: "bye bye!", cmd: "hyprctl dispatch 'hl.dsp.exit()'", ask: true },
+        { act: "reboot", label: "restart", icon: "󰜉", tint: Cute.mint, says: "brb!", cmd: "systemctl reboot", ask: true },
+        { act: "poweroff", label: "turn off", icon: "󰐥", tint: Cute.accent, says: "goodnight!", cmd: "systemctl poweroff", ask: true }]
+    property string armed: ""           // the key being held
+    property real left_: 1              // 1 = just pressed, 0 = it goes
+    property int typed: 0               // held on the keyboard: which key
+    property bool going: false          // held long enough: the last notes, then goodbye
+    property string hint: ""            // tapped instead of held: that key says "hold"
+    function calm() { fall.stop(); tune.running = false; armed = ""; if (!going) left_ = 1; }
+    function offDown(i) {
+        if (going) return;
+        let o = offs[i]; hint = "";
+        if (!o.ask) { offKeys.itemAt(i).nudge(); Cute.sfx("ok"); close(); run("sh", "-c", o.cmd); return; }
+        calm(); armed = o.act; boo.tell(o.says); fall.restart(); tune.what = o.act; tune.running = Cute.sfxVolume > 0;
+    }
+    function letGo() {
+        if (!armed || going) return;
+        if (left_ > 0.7) { hint = armed; unhint.restart(); }
+        calm(); Cute.sfx("letgo");
+    }
+    function goodbye() { going = true; tune.running = false; Cute.sfx("bye-" + armed); bye.restart(); }
+    NumberAnimation { id: fall; target: w; property: "left_"; from: 1; to: 0; duration: 1000; onFinished: w.goodbye() }
+    Timer { id: bye; interval: 420; onTriggered: { let o = w.offs.find(x => x.act === w.armed); w.going = false; w.calm(); w.close(); if (o) w.run("sh", "-c", o.cmd); } }
+    Timer { id: unhint; interval: 1200; onTriggered: w.hint = "" }
+    Process { id: tune; property string what: "reboot"; command: ["pw-play", "-P", '{"application.id":"cute-sfx","application.name":"cute-sfx","media.role":"event"}', "--volume=" + Cute.sfxVolume.toFixed(3), Cute.sfxDir + "hold-" + what + ".wav"] }     // stops when you let go
+    onActChanged: { let o = offs.find(x => x.act === act); if (o && !armed) boo.tell(o.says); }
+    readonly property string doing: armed || act
     readonly property var notes: Notes.list
-    PwObjectTracker { objects: [w.out] }
+    PwObjectTracker { objects: [w.out, w.mic] }
+    readonly property PwNode mic: Pipewire.defaultAudioSource
+    readonly property var song: { let l = Mpris.players.values; return l.find(p => p.isPlaying) || l.find(p => p.trackTitle) || null; }
+    // ---- everything that can be a button. go: does something and the panel steps aside; the others switch
+    readonly property string who: ["ghost", "cat", "frog"].indexOf(Cute.pref("sysWho")) >= 0 ? Cute.pref("sysWho") : "ghost"
+    readonly property var hidden: Cute.pref("sysHide") || []
+    function shows(id) { return hidden.indexOf(id) < 0; }
+    readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
+    readonly property bool air: !Networking.wifiEnabled && !(bt && bt.enabled)
+    readonly property var defs: ({
+        wifi: { name: "wi-fi", label: "Wi-Fi", icon: "󰤨", none: "󰤮", tint: Cute.mint }, bt: { name: "blue", label: "Bluetooth", icon: "󰂯", none: "󰂲", tint: Cute.mauve },
+        air: { name: "plane", label: "airplane mode", icon: "󰀝", tint: Cute.peach }, night: { name: "night", label: "night light", icon: "󰖔", tint: Cute.peach },
+        awake: { name: "awake", label: "stay awake", icon: "󰅶", tint: Cute.butter }, dnd: { name: "quiet", label: "quiet, no pop-ups", icon: "󰂛", tint: Cute.accent },
+        show: { name: "show", label: "showcase mode (Super+R)", icon: "󰎁", tint: Cute.mint }, theme: { name: "light", label: "light mode", icon: "󰖨", tint: Cute.butter },
+        mic: { name: "mic", label: "microphone", icon: "󰍬", none: "󰍭", tint: Cute.mauve }, focus: { name: "focus", label: "focus mode", icon: "󰽥", tint: Cute.mauve, go: [bin + "focus-mode"] },
+        shot: { name: "photo", label: "screenshot", icon: "󰄀", tint: Cute.pink, go: [bin + "cute-cam", "photo"] }, film: { name: "film", label: "record the screen", icon: "󰑋", tint: Cute.accent, go: [bin + "cute-cam", "video"] },
+        pick: { name: "colour", label: "pick a colour", icon: "󰈊", tint: Cute.mint, go: [bin + "cute-cam", "color"] }, wall: { name: "walls", label: "wallpapers", icon: "󰸉", tint: Cute.peach, go: [bin + "cute-wall", "pick"] },
+        notes: { name: "notes", label: "my notes", icon: "󰎞", tint: Cute.butter, ipc: ["tools", "toggle", "notes"] }, timer: { name: "timer", label: "timer", icon: "󰔛", tint: Cute.peach, ipc: ["tools", "toggle", "timer"] },
+        calc: { name: "maths", label: "calculator", icon: "󰃬", tint: Cute.mint, ipc: ["tools", "toggle", "calculator"] }, files: { name: "files", label: "files", icon: "󰉋", tint: Cute.mauve, go: [bin + "burrow"] },
+        time: { name: "time", label: "screen time", icon: "󰄨", tint: Cute.butter, page: "time" },
+        lock: { name: "lock", label: "lock", icon: "󰌾", tint: Cute.pink, go: [bin + "cute-lock"] }, shop: { name: "room", label: "settings workshop", icon: "󰒓", tint: Cute.pink, ipc: ["workshop", "toggle", ""] }
+    })
+    readonly property var pieces: ({ buttons: { name: "buttons", icon: "󰕰", tint: Cute.mint }, light: { name: "brightness", icon: "󰃠", tint: Cute.butter }, sound: { name: "sound", icon: "󰕾", tint: Cute.accent },
+        mic: { name: "microphone", icon: "󰍬", tint: Cute.mauve }, music: { name: "music", icon: "󰝚", tint: Cute.peach }, power: { name: "power mode", icon: "󱐋", tint: Cute.pink } })
+    function lit(id) {
+        switch (id) {
+            case "wifi": return Networking.wifiEnabled; case "bt": return !!bt && bt.enabled; case "air": return air; case "night": return Cute.night; case "awake": return Cute.awake;
+            case "dnd": return Cute.dnd; case "show": return Showcase.on; case "theme": return Cute.isLight; case "mic": return !!mic && !!mic.audio && !mic.audio.muted;
+        }
+        return false;
+    }
+    function press(id) {
+        let d = defs[id], on = lit(id);
+        if (d.page) { over = ""; turn(d.page); return; }
+        if (d.go || d.ipc) { close(); later.cmd = d.go || ["qs", "-c", "overview", "ipc", "call"].concat(d.ipc); later.restart(); return; }
+        switch (id) {
+            case "wifi": Networking.wifiEnabled = !on; break;
+            case "bt": if (bt) bt.enabled = !on; break;
+            case "air": {
+                let was = on ? (Panels.radios[0] || Panels.radios[1] ? Panels.radios : [true, true]) : [false, false];
+                if (!on) Panels.radios = [Networking.wifiEnabled, !!bt && bt.enabled];
+                Networking.wifiEnabled = was[0]; if (bt) bt.enabled = was[1]; break; }
+            case "night": run(bin + "cute-set", "night", "toggle"); break;
+            case "awake": run(bin + "cute-set", "awake", on ? "off" : "on"); break;
+            case "dnd": run(bin + "cute-set", "dnd", on ? "off" : "on"); break;
+            case "show": run(bin + "cute-showcase", "toggle"); break;
+            case "theme": run(bin + "theme-toggle"); break;
+            case "mic": if (mic && mic.audio) mic.audio.muted = on; break;
+        }
+    }
+    Timer { id: later; property var cmd: []; interval: 90; onTriggered: Quickshell.execDetached(cmd) }      // (the panel lets go of the keyboard first)
+    // how warm the processor is, looked at every 4 seconds while this is open
+    property int heat: 0
+    property bool hot: false
+    onHeatChanged: hot = heat >= (hot ? 78 : 86)
+    Process {
+        id: warm
+        command: ["sh", "-c", "for h in /sys/class/hwmon/hwmon*; do case $(cat $h/name) in k10temp|coretemp|zenpower) cat $h/temp1_input; break;; esac; done"]
+        stdout: StdioCollector { onStreamFinished: w.heat = Panels.force.hot !== undefined ? Number(Panels.force.hot) : Math.round((parseInt(text) || 0) / 1000) }
+    }
+    Timer { running: w.shown; repeat: true; interval: 4000; triggeredOnStart: true; onTriggered: if (!warm.running) warm.running = true }
+    SystemClock { id: clock; precision: SystemClock.Hours }
     scene: [
         Canvas {                                // planks, sloping roof, cobwebs, a round window
             anchors.fill: parent; renderStrategy: Canvas.Immediate
@@ -64,43 +167,21 @@ CutePanel {
 
     // the screen is on the AMD backlight (the nvidia one does nothing); Serpantinum's own number is kept in step
     Process { running: true; command: ["sh", "-c", "brightnessctl -m -d \"$(ls /sys/class/backlight | grep -m1 ^amdgpu)\" | cut -d, -f4"]; stdout: StdioCollector { onStreamFinished: { let v = parseInt(text); if (v >= 0) w.light = v / 100; } } }
-    Timer { id: lit; interval: 60; onTriggered: w.run("sh", "-c", 'brightnessctl -q -d "$(ls /sys/class/backlight | grep -m1 ^amdgpu)" set "$1%"; true', "sh", String(Math.round(w.light * 100))) }
+    Timer { id: litSoon; interval: 60; onTriggered: w.run("sh", "-c", 'brightnessctl -q -d "$(ls /sys/class/backlight | grep -m1 ^amdgpu)" set "$1%"; true', "sh", String(Math.round(w.light * 100))) }
 
     component Round: Item {                 // switch; its name shows under the row while you point at it
         id: t
         property string icon
         property string label
         property bool on
+        property bool act: false            // does something, instead of being on or off
         property color tint: w.tint
         signal tapped()
         width: 50; height: 50
         transform: Hop { press: tm.pressed }
         PixBox { anchors.fill: parent; radius: 16; color: t.on ? t.tint : Cute.isLight ? (tm.containsMouse ? "#ffffff" : Cute.k("#fff0f5")) : Qt.alpha(Cute.wash, tm.containsMouse ? 0.16 : 0.08) }
         PixIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: tm.pressed ? 2 : 0; icon: t.icon; size: 28; color: t.on ? Cute.crust : Cute.text }
-        MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onContainsMouseChanged: hint.over = containsMouse ? t.label + (t.on ? " · on" : " · off") : ""; onClicked: { Cute.sfx(t.on ? "off" : "on"); t.tapped(); hint.over = t.label; } }
-    }
-    component Power: Item {                 // `hold` ones fill up while you keep pressing, so nothing closes by accident
-        id: p
-        property string icon
-        property string label
-        property string cmd
-        property string act
-        property bool hold: false
-        property real fill: 0
-        width: 400; height: 60
-        function go() { fill = 0; Cute.sfx("on"); w.close(); w.run("sh", "-c", cmd); }
-        PixBox { anchors.fill: parent; radius: 16; color: Qt.alpha(Cute.wash, pm.containsMouse ? 0.14 : 0.08) }
-        Row { x: 8; y: 8; spacing: 4; Repeater { model: 24; Rectangle { required property int index; width: 12; height: 44; visible: index < Math.round(p.fill * 24); color: Cute.accent } } }
-        NumberAnimation on fill { id: up; running: false; to: 1; duration: 900; onFinished: p.go() }
-        PixIcon { x: 26; anchors.verticalCenter: parent.verticalCenter; icon: p.icon; size: 26; color: p.fill > 0.12 ? Cute.crust : w.tint }
-        Text { x: 70; anchors.verticalCenter: parent.verticalCenter; text: p.label; color: p.fill > 0.3 ? Cute.crust : Cute.text; font { family: Cute.font; pixelSize: 21 } }
-        Text { visible: p.hold; anchors { right: parent.right; rightMargin: 26; verticalCenter: parent.verticalCenter } text: pm.pressed ? "keep holding…" : "hold"; color: p.fill > 0.9 ? Cute.crust : Cute.subtext; font { family: Cute.font; pixelSize: 14 } }
-        MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onContainsMouseChanged: w.act = containsMouse ? p.act : (w.act === p.act ? "" : w.act)
-            onPressed: if (p.hold) { Cute.click(); up.restart(); }
-            onReleased: { up.stop(); p.fill = 0; }
-            onCanceled: { up.stop(); p.fill = 0; }
-            onClicked: if (!p.hold) p.go() }
+        MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onContainsMouseChanged: w.over = containsMouse ? t.label + (t.act ? "" : t.on ? " · on" : " · off") : ""; onClicked: { Cute.sfx(t.act ? "tap" : t.on ? "off" : "on"); w.over = t.label; t.tapped(); } }
     }
     component Page: Item {
         property string name
@@ -116,27 +197,66 @@ CutePanel {
         name: "home"
         PixSprite {
             id: cat
-            readonly property color hue: w.charge <= 0.2 && !w.plugged ? Cute.accent : w.plugged ? Cute.mint : Cute.pink
-            art: "ghost"; c: 10; x: 100 + (shiver ? (w.beat % 2 ? 2 : -2) : 0); y: 8 + (bob ? 5 : 0)
+            readonly property string own: Cute.pref("sysHue")
+            readonly property bool boo_: w.who === "ghost"
+            readonly property color hue: w.charge <= 0.2 && !w.plugged ? Cute.accent : own !== "auto" && Cute[own] ? Cute[own] : w.plugged ? Cute.mint : Cute.pink
+            art: w.who; c: 10; wide: w.charge >= 0.95 ? 2 : w.charge >= 0.75 ? 1 : 0; x: 100 - wide * 10 + (shiver ? (w.beat % 2 ? 2 : -2) : 0); y: 178 - height + (w.doing === "reboot" || w.doing === "exit" ? (w.beat % 4 < 2 ? -5 : 5) : bob ? 5 : 0)
             property bool bob: false
             readonly property bool shiver: w.charge <= 0.15 && !w.plugged
             transformOrigin: Item.Center
             RotationAnimation on rotation { id: spin; running: false; from: 0; to: 360; duration: 650; easing.type: Easing.OutBack }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { spin.restart(); boo.show(); Cute.sfx("tap"); } }
             Timer { running: w.shown; repeat: true; interval: 800; onTriggered: cat.bob = !cat.bob }
-            level: w.charge; look: w.look; alive: w.shown; body: hue
-            mood: w.plugged ? "happy" : w.charge <= 0.2 ? "sleepy" : "awake"
+            level: w.armed === "poweroff" ? w.charge * w.left_ : w.armed === "reboot" ? w.charge * (1 - w.left_) : w.charge; look: w.look; alive: w.shown; body: hue
+            mood: w.doing === "poweroff" || w.doing === "suspend" ? "sleepy" : w.doing ? "happy" : w.hot ? "sleepy" : w.eating ? (w.beat % 6 < 3 ? "happy" : "awake") : w.plugged ? "happy" : w.charge <= 0.2 ? "sleepy" : "awake"
+            CatHat { visible: Panels.party(clock.date); kind: "party"; c: 5; x: cat.width / 2 - 65; y: cat.boo_ ? -36 : -16 }
+            Rectangle { visible: w.eating && w.beat % 6 < 3; x: cat.width / 2 - 10; y: cat.boo_ ? 90 : 80; width: 20; height: 20; color: Cute.crust }      // nom
+            Repeater { model: w.hot ? 3 : 0; Rectangle { required property int index; readonly property int f: (w.beat + index * 5) % 14; x: [20, cat.width - 30, cat.width - 50][index]; y: 40 + f * 5; width: 10; height: 10; opacity: f > 10 ? 0.4 : 0.9; color: "#9fd8ff" } }      // phew
         }
         Item {                              // "boo!" bubble after a click
             id: boo
-            x: 262; y: 6; width: 70; height: 34
+            x: Math.min(262, 338 - width); y: 6; z: 5; width: Math.max(70, bubble.implicitWidth + 24); height: 34
             opacity: 0; visible: opacity > 0
             property string said: "boo!"
-            function show() { said = ["boo!", "hehe", "eep!", "wooo"][Math.floor(Math.random() * 4)]; fade.restart(); }
+            function tell(t) { said = t; fade.restart(); }
+            function show() { said = ({ ghost: ["boo!", "hehe", "eep!", "wooo"], cat: ["meow!", "purr", "mrrp?", "nya!"], frog: ["ribbit!", "hehe", "croak", "hop!"] })[w.who][Math.floor(Math.random() * 4)]; fade.restart(); }
             SequentialAnimation { id: fade; NumberAnimation { target: boo; property: "opacity"; to: 1; duration: 120 } PauseAnimation { duration: 900 } NumberAnimation { target: boo; property: "opacity"; to: 0; duration: 300 } }
             PixBox { anchors.fill: parent; radius: 8; u: 4; color: "#fff6fa" }
             Rectangle { x: 6; y: parent.height; width: 8; height: 4; color: "#fff6fa" }
-            Text { anchors.centerIn: parent; text: boo.said; color: Cute.k("#3a2a35"); font { family: Cute.font; pixelSize: 16 } }
+            Text { id: bubble; anchors.centerIn: parent; text: boo.said; color: Cute.k("#3a2a35"); font { family: Cute.font; pixelSize: 16 } }
+        }
+        Connections { target: w
+            function onEatingChanged() { if (w.eating) { boo.tell("nom nom!"); Cute.sfx("nom"); } else if (w.plugged && w.charge > 0.98) boo.tell("so full!"); }
+            function onHotChanged() { if (w.hot) boo.tell("phew, hot!"); } }
+        Repeater {                          // dinner: bits of electricity fly in from the charger and disappear in its mouth
+            model: w.eating ? 5 : 0
+            PixSprite {
+                id: bite
+                required property int index
+                property real t: index / 5
+                NumberAnimation on t { running: w.shown; loops: Animation.Infinite; from: bite.index / 5; to: bite.index / 5 + 1; duration: 3000 }
+                readonly property real f: t % 1
+                art: "bolt"; c: f > 0.85 ? 2 : 4; accent: index % 2 ? Cute.butter : Cute.peach; body: accent
+                x: Math.round((-16 + f * 206) / 4) * 4; y: Math.round((206 - Math.sin(f * Math.PI / 2) * 112 - Math.sin(f * Math.PI) * 14) / 4) * 4
+                opacity: f > 0.96 ? 0 : 1
+            }
+        }
+        Item {                              // the plug they come out of
+            visible: w.eating; x: -24; y: 194; width: 40; height: 32
+            Rectangle { y: 8; width: 12; height: 16; color: Cute.surface1 } Rectangle { x: 12; width: 16; height: 32; color: Cute.crust } Rectangle { x: 14; y: 2; width: 12; height: 28; color: Cute.mauve }
+            Rectangle { x: 28; y: 6; width: 10; height: 4; color: Cute.butter } Rectangle { x: 28; y: 22; width: 10; height: 4; color: Cute.butter }
+        }
+        Canvas {                            // too warm: it fans itself, two drawings
+            visible: w.hot
+            property bool up: w.beat % 4 < 2
+            x: 304 + cat.wide * 10; y: up ? 92 : 104; width: 40; height: 44
+            onUpChanged: requestPaint()
+            Component.onCompleted: requestPaint()
+            onPaint: {
+                let g = getContext("2d"), R = up ? ["..aaaa..", ".awawaa.", "aawawawa", "awawawaa", ".aaaaaa.", "...oo...", "...oo...", "...oo..."] : ["........", ".aaaaaa.", "awawawaa", "aawawawa", "..aaaa..", "...oo...", "..oo....", "..oo...."];
+                g.clearRect(0, 0, width, height);
+                for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { let k = R[y][x]; if (k === ".") continue; g.fillStyle = String(k === "a" ? Cute.accent : k === "w" ? "#fff6fa" : Cute.butter); g.fillRect(x * 5, y * 5, 5, 5); }
+            }
         }
         Repeater {                          // sparks rising around the ghost while it charges
             model: w.plugged && w.charge < 0.995 ? 6 : 0
@@ -159,41 +279,24 @@ CutePanel {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter; y: 236
             color: Cute.subtext; font { family: Cute.font; pixelSize: 15 }
-            text: !w.bat || !w.bat.ready ? "" : w.charge > 0.99 && w.plugged ? "all full!" : w.bat.state === UPowerDeviceState.Charging ? (w.bat.timeToFull ? "full in " + w.span(w.bat.timeToFull) : "charging") : w.plugged ? "plugged in" : w.bat.timeToEmpty ? w.span(w.bat.timeToEmpty) + " left" : "on battery"
+            text: (!w.bat || !w.bat.ready ? "" : w.charge > 0.99 && w.plugged ? "all full!" : w.bat.state === UPowerDeviceState.Charging ? (w.bat.timeToFull ? "full in " + w.span(w.bat.timeToFull) : "charging") : w.plugged ? "plugged in" : w.bat.timeToEmpty ? w.span(w.bat.timeToEmpty) + " left" : "on battery") + (w.hot ? " · " + w.heat + "°, so hot!" : "")
         }
+        CuteIcon { y: w.shows("face") ? 62 : 0; size: 52; icon: "󰏫"; color: Cute.isLight ? Cute.k("#fff0f5") : Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("edit") }       // make it yours
         Item {
+            visible: w.shows("face")
             width: 52; height: 52
             PixBox { anchors.fill: parent; radius: 16; color: Cute.surface0 }
             Image { x: 6; y: 6; width: 40; height: 40; source: Cute.avatar ? "file://" + Cute.avatar : ""; sourceSize { width: 80; height: 80 } fillMode: Image.PreserveAspectCrop; asynchronous: true }
         }
         Column {
             x: 348; spacing: 10
-            CuteIcon { size: 52; icon: Cute.dnd ? "󰂛" : "󰂚"; color: Cute.isLight ? Cute.k("#fff0f5") : Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("notes")
+            CuteIcon { visible: w.shows("bell"); size: 52; icon: Cute.dnd ? "󰂛" : "󰂚"; color: Cute.isLight ? Cute.k("#fff0f5") : Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("notes")
                 Rectangle { visible: w.notes.length > 0; anchors { right: parent.right; top: parent.top } width: 22; height: 20; color: Cute.accent; Text { anchors.centerIn: parent; text: w.notes.length > 9 ? "9+" : w.notes.length; color: Cute.crust; font { family: Cute.font; pixelSize: 12 } } } }
-            CuteIcon { size: 52; icon: "󰐥"; color: Cute.isLight ? Cute.k("#fff0f5") : Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("power") }
-            CuteIcon { size: 52; icon: "󰄨"; color: Cute.isLight ? Cute.k("#fff0f5") : Qt.alpha(Cute.wash, 0.07); onTapped: w.turn("time") }
-        }
-        Row {
-            y: 274; width: parent.width; spacing: (width - 7 * 50) / 6
-            Round { icon: on ? "󰤨" : "󰤮"; label: "Wi-Fi"; tint: Cute.mint; on: Networking.wifiEnabled; onTapped: Networking.wifiEnabled = !on }
-            Round { icon: on ? "󰂯" : "󰂲"; label: "Bluetooth"; tint: Cute.mauve; on: !!w.bt && w.bt.enabled; onTapped: if (w.bt) w.bt.enabled = !on }
-            Round {
-                icon: "󰀝"; label: "airplane mode"; tint: Cute.peach; on: !Networking.wifiEnabled && !(w.bt && w.bt.enabled)
-                onTapped: {
-                    let was = on ? (Panels.radios[0] || Panels.radios[1] ? Panels.radios : [true, true]) : [false, false];
-                    if (!on) Panels.radios = [Networking.wifiEnabled, !!w.bt && w.bt.enabled];
-                    Networking.wifiEnabled = was[0]; if (w.bt) w.bt.enabled = was[1];
-                }
-            }
-            Round { icon: "󰖔"; label: "night light"; tint: Cute.peach; on: Cute.night; onTapped: w.run(Quickshell.env("HOME") + "/.local/bin/cute-set", "night", "toggle") }
-            Round { icon: "󰅶"; label: "stay awake"; tint: Cute.butter; on: Cute.awake; onTapped: w.run(Quickshell.env("HOME") + "/.local/bin/cute-set", "awake", on ? "off" : "on") }
-            Round { icon: "󰂛"; label: "quiet, no pop-ups"; tint: Cute.accent; on: Cute.dnd; onTapped: w.run(Quickshell.env("HOME") + "/.local/bin/cute-set", "dnd", on ? "off" : "on") }
-            Round { icon: "󰎁"; label: "showcase mode (Super+R)"; tint: Cute.mint; on: Showcase.on; onTapped: w.run(Quickshell.env("HOME") + "/.local/bin/cute-showcase", "toggle") }
         }
         Item {                              // a paper plane flies through the attic when airplane mode goes on
             id: plane
             property real t: -1
-            readonly property bool air: !Networking.wifiEnabled && !(w.bt && w.bt.enabled)
+            readonly property bool air: w.air
             onAirChanged: if (air && w.shown) fly.restart()
             NumberAnimation on t { id: fly; running: false; from: 0; to: 1; duration: 1800; easing.type: Easing.InOutSine; onFinished: plane.t = -1 }
             visible: t >= 0
@@ -205,54 +308,113 @@ CutePanel {
             }
             Repeater { model: 4; Rectangle { required property int index; x: -12 - index * 12; y: 12 + Math.round(Math.sin(plane.t * 18 - index) * 2) * 2; width: 6; height: 2; color: "#fff6fa"; opacity: 0.6 - index * 0.14 } }
         }
-        Text { id: hint; property string over: ""; anchors.horizontalCenter: parent.horizontalCenter; y: 333; text: over; color: Cute.subtext; font { family: Cute.font; pixelSize: 13 } }
-        CuteSlider { y: 358; width: parent.width; icon: "󰃠"; tint: Cute.butter; least: 0.02; value: w.light; onMoved: v => { w.light = v; if (!lit.running) lit.start(); } }
-        CuteSlider {
-            y: 412; width: parent.width; icon: off ? "󰝟" : "󰕾"; tint: Cute.accent
+        Column {                            // the pieces, in your order
+            id: stack
+            y: 268; width: parent.width; spacing: 12
+            Repeater {
+                model: { let all = Object.keys(w.pieces), l = (Cute.pref("sysParts") || []).filter((x, i, a) => w.pieces[x] && a.indexOf(x) === i); return l.concat(all.filter(x => l.indexOf(x) < 0)).filter(x => w.shows(x)); }
+                Loader {
+                    required property string modelData
+                    width: 400
+                    sourceComponent: ({ buttons: pButtons, light: pLight, sound: pSound, mic: pMic, music: pMusic, power: pPower })[modelData]
+                }
+            }
+        }
+        PixIcon { visible: w.doing === "lock"; x: 306; y: 120 + (w.beat % 6 < 3 ? 0 : 4); icon: "󰌾"; size: 32; color: Cute.butter }     // holds up a padlock
+        Item {                              // the power keys: a little keyboard on the attic floor
+            y: 268 + stack.height + 14; width: 400; height: 78
+            PixBox { anchors.fill: parent; radius: 14; u: 4; color: Cute.isLight ? Cute.candy(Cute.pink, 0.42) : Cute.crust }
+            Repeater { model: 4; Rectangle { required property int index; x: index % 2 ? 390 : 6; y: index > 1 ? 68 : 6; width: 4; height: 4; color: Cute.isLight ? Cute.milkLine : Cute.surface1 } }
+            Repeater {
+                id: offKeys
+                model: w.offs
+                Item {
+                    id: ok
+                    required property var modelData
+                    required property int index
+                    readonly property bool sure: w.armed === modelData.act
+                    readonly property bool down: sure || om.pressed || dip.running
+                    function nudge() { dip.restart(); }
+                    Timer { id: dip; interval: 110 }
+                    x: 14 + index * 75; y: 8; width: 72; height: 62
+                    PixBox { y: 6; width: 72; height: 56; radius: 12; u: 4; color: Qt.darker(ok.modelData.tint, Cute.isLight ? 1.25 : 1.7) }     // the side of the key
+                    PixBox {
+                        y: ok.down ? 4 : 0; width: 72; height: 56; radius: 12; u: 4
+                        color: ok.sure ? (Cute.isLight ? Cute.candy(ok.modelData.tint, 0.45) : Qt.darker(ok.modelData.tint, 1.4)) : om.containsMouse ? ok.modelData.tint : Cute.isLight ? "#fff6fa" : Cute.surface0
+                        Repeater { model: ok.sure ? 12 : 0; Rectangle { required property int index; x: 4; y: 48 - index * 4; width: 64; height: 4; visible: index < Math.ceil((1 - w.left_) * 12); color: ok.modelData.tint } }      // it fills up
+                        PixIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 8; icon: ok.modelData.icon; size: 26; color: ok.sure || om.containsMouse ? Cute.k("#3a1f2b") : Cute.isLight ? Qt.darker(ok.modelData.tint, 1.15) : ok.modelData.tint }
+                        Text { anchors.horizontalCenter: parent.horizontalCenter; y: 35; text: w.hint === ok.modelData.act ? "hold" : ok.modelData.label; color: ok.sure || om.containsMouse ? Cute.k("#3a1f2b") : Cute.text; font { family: Cute.font; pixelSize: 15 } }
+                    }
+                    MouseArea { id: om; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onContainsMouseChanged: w.act = containsMouse ? ok.modelData.act : (w.act === ok.modelData.act ? "" : w.act)
+                        onPressed: if (ok.modelData.ask) w.offDown(ok.index)
+                        onReleased: { if (ok.modelData.ask) w.letGo(); else if (containsMouse) w.offDown(ok.index); }
+                        onPositionChanged: if (pressed && !containsMouse) w.letGo()         // slide off the key to change your mind
+                        onCanceled: w.letGo() }
+                }
+            }
+        }
+        Component { id: pButtons
+            Item {
+                id: bs
+                readonly property var ids: (Cute.pref("sysButtons") || []).filter((x, i, a) => w.defs[x] && a.indexOf(x) === i).slice(0, 14)
+                readonly property int cols: Math.max(1, ids.length <= 7 ? ids.length : Math.ceil(ids.length / 2))       // more than 7: two even rows
+                width: 400; height: ids.length ? Math.ceil(ids.length / 7) * 58 + 12 : 0
+                Repeater {
+                    model: bs.ids
+                    Round {
+                        required property string modelData
+                        required property int index
+                        readonly property var d: w.defs[modelData]
+                        readonly property int row: Math.floor(index / bs.cols)
+                        readonly property int mates: Math.min(bs.cols, bs.ids.length - row * bs.cols)
+                        x: Math.round((400 - mates * 50 - (mates - 1) * 8.3) / 2 + index % bs.cols * 58.3); y: row * 58
+                        on: w.lit(modelData); icon: on || !d.none ? d.icon : d.none; label: d.label; tint: d.tint; act: !!(d.go || d.ipc || d.page); onTapped: w.press(modelData)
+                    }
+                }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 8; text: w.over; color: Cute.subtext; font { family: Cute.font; pixelSize: 13 } }
+            } }
+        Component { id: pLight; CuteSlider { width: 400; icon: "󰃠"; tint: Cute.butter; least: 0.02; value: w.light; onMoved: v => { w.light = v; if (!litSoon.running) litSoon.start(); } } }
+        Component { id: pSound; CuteSlider {
+            width: 400; icon: off ? "󰝟" : "󰕾"; tint: Cute.accent
             value: w.out && w.out.audio ? w.out.audio.volume : 0; off: !!w.out && !!w.out.audio && w.out.audio.muted
             onMoved: v => { if (w.out && w.out.audio) { w.out.audio.volume = v; if (v > 0) w.out.audio.muted = false; } }
             onIconTapped: if (w.out && w.out.audio) w.out.audio.muted = !w.out.audio.muted
-        }
-        Row {                               // power mode
-            y: 474; anchors.horizontalCenter: parent.horizontalCenter; spacing: 6
-            Repeater {
-                model: [{ p: PowerProfile.PowerSaver, t: "saver" }, { p: PowerProfile.Balanced, t: "balanced" }, { p: PowerProfile.Performance, t: "fast" }].filter(x => x.p !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
-                CuteChip { required property var modelData; text: modelData.t; tint: w.tint; on: PowerProfiles.profile === modelData.p; onTapped: PowerProfiles.profile = modelData.p }
-            }
-        }
+        } }
+        Component { id: pMic; CuteSlider {
+            width: 400; icon: off ? "󰍭" : "󰍬"; tint: Cute.mauve
+            value: w.mic && w.mic.audio ? w.mic.audio.volume : 0; off: !!w.mic && !!w.mic.audio && w.mic.audio.muted
+            onMoved: v => { if (w.mic && w.mic.audio) { w.mic.audio.volume = v; if (v > 0) w.mic.audio.muted = false; } }
+            onIconTapped: if (w.mic && w.mic.audio) w.mic.audio.muted = !w.mic.audio.muted
+        } }
+        Component { id: pMusic; Item {
+            width: 400; height: 52
+            PixBox { anchors.fill: parent; radius: 14; color: Cute.isLight ? Cute.k("#fff0f5") : Qt.alpha(Cute.wash, 0.07) }
+            Rectangle { x: 8; y: 8; width: 36; height: 36; color: Cute.surface1
+                PixSprite { anchors.centerIn: parent; art: "note"; c: 3; accent: Cute.peach; visible: art_.status !== Image.Ready }
+                Image { id: art_; anchors.fill: parent; source: w.song ? w.song.trackArtUrl || "" : ""; sourceSize { width: 18; height: 18 } smooth: false; asynchronous: true; fillMode: Image.PreserveAspectCrop } }
+            Text { x: 54; y: 7; width: 210; elide: Text.ElideRight; textFormat: Text.PlainText; text: w.song ? w.song.trackTitle || "something" : "nothing playing"; color: Cute.text; font { family: Cute.soft; pixelSize: 15; weight: Font.DemiBold } }
+            Text { x: 54; y: 27; width: 210; elide: Text.ElideRight; textFormat: Text.PlainText; text: w.song ? w.song.trackArtist || "" : "put on a song you like"; color: Cute.subtext; font { family: Cute.soft; pixelSize: 12 } }
+            MouseArea { width: 270; height: 52; cursorShape: Qt.PointingHandCursor; onClicked: Panels.open("music") }
+            Row { x: 276; y: 6
+                CuteIcon { size: 40; icon: "󰒮"; usable: !!w.song && w.song.canGoPrevious; onTapped: w.song.previous() }
+                CuteIcon { size: 40; icon: w.song && w.song.isPlaying ? "󰏤" : "󰐊"; usable: !!w.song; onTapped: w.song.togglePlaying() }
+                CuteIcon { size: 40; icon: "󰒭"; usable: !!w.song && w.song.canGoNext; onTapped: w.song.next() } }
+        } }
+        Component { id: pPower; Item { width: 400; height: 30
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter; spacing: 6
+                Repeater {
+                    model: [{ p: PowerProfile.PowerSaver, t: "saver" }, { p: PowerProfile.Balanced, t: "balanced" }, { p: PowerProfile.Performance, t: "fast" }].filter(x => x.p !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
+                    CuteChip { required property var modelData; text: modelData.t; tint: w.tint; on: PowerProfiles.profile === modelData.p; onTapped: PowerProfiles.profile = modelData.p }
+                }
+            } } }
     }
 
     Page {
-        name: "power"; side: 1
-        CuteIcon { size: 44; icon: "󰅁"; onTapped: w.turn("home") }
-        PixSprite {                         // acts out the button you point at
-            id: pg
-            art: "ghost"; c: 7; body: w.act === "poweroff" ? Cute.overlay0 : Cute.mauve; alive: w.shown
-            mood: w.act === "suspend" || w.act === "" ? "sleepy" : w.act === "exit" || w.act === "reboot" ? "happy" : "awake"
-            property real wob: 0
-            NumberAnimation on wob { running: w.shown && w.page === "power"; from: 0; to: Math.PI * 2; duration: w.act === "exit" ? 700 : 2400; loops: Animation.Infinite }
-            x: 130 + (w.act === "exit" ? 40 + Math.round(Math.sin(pg.wob) * 6) : 0); y: 12 + Math.round(Math.sin(pg.wob) * 3)
-            Behavior on x { enabled: w.act !== "exit"; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-            opacity: w.act === "poweroff" ? 0.35 + 0.25 * Math.sin(pg.wob * 2) : 1
-            transformOrigin: Item.Center
-            rotation: w.act === "reboot" ? Math.floor(pg.wob / Math.PI * 4) % 4 * 90 : 0
-        }
-        Text { x: 276; y: 8 - (w.act === "suspend" ? Math.round(Math.sin(pg.wob) * 4) : 0); visible: w.act === "" || w.act === "suspend"; text: w.act === "suspend" ? "z Z z" : "z Z"; color: Cute.mauve; font { family: Cute.font; pixelSize: w.act === "suspend" ? 26 : 22 } }
-        PixIcon { visible: w.act === "lock"; x: 282; y: 40 + Math.round(Math.sin(pg.wob * 2) * 3); icon: "󰌾"; size: 32; color: Cute.butter }     // holds up a padlock
-        PixIcon { visible: w.act === "lock"; x: 72; y: 48; icon: "󰌆"; size: 26; color: Cute.butter; rotation: Math.sin(pg.wob * 2) * 15 }                 // and a key
-        Text { visible: w.act === "exit"; x: 46; y: 40; text: "bye bye!"; color: Cute.pink; font { family: Cute.font; pixelSize: 17 } }
-        Text { visible: w.act === "reboot"; x: 40; y: 40; text: "wheee!"; color: Cute.mint; font { family: Cute.font; pixelSize: 17 } }
-        Text { visible: w.act === "poweroff"; x: 34; y: 40; text: "goodnight…"; color: Cute.subtext; font { family: Cute.font; pixelSize: 17 } }
-        Column {
-            y: 150; spacing: 9
-            Power { icon: "󰌾"; label: "lock"; cmd: "$HOME/.local/bin/cute-lock"; act: "lock" }
-            Power { icon: "󰒲"; label: "sleep"; cmd: "systemctl suspend"; act: "suspend" }
-            Power { icon: "󰍃"; label: "log out"; cmd: "hyprctl dispatch 'hl.dsp.exit()'"; act: "exit"; hold: true }
-            Power { icon: "󰜉"; label: "restart"; cmd: "systemctl reboot"; act: "reboot"; hold: true }
-            Power { icon: "󰐥"; label: "turn off"; cmd: "systemctl poweroff"; act: "poweroff"; hold: true }
-        }
+        name: "edit"; side: 1
+        SysEdit { id: editor; width: 400; height: 506; cat: w.defs; pieces: w.pieces; tint: w.tint; alive: w.shown; onBack: w.turn("home") }
     }
-
     Page {                                  // screen time (ScreenTime.qml): today's apps as pixel bars, and the week
         name: "time"; side: 1
         readonly property var day: w.page === "time" ? ScreenTime.today() : ({})

@@ -52,6 +52,7 @@ Art {
     Timer { id: decay; interval: 1200; onTriggered: root.decaying = false }
 
     readonly property bool active: (playing || decaying) && !Sys.covered && !Sys.calm
+    Binding { target: Sys; property: "hearing"; value: root.active }
     onActiveChanged: if (!active) { root.levels = root.zeros(); Sys.bass = 0; }
     Component.onCompleted: root.levels = root.zeros()
 

@@ -13,6 +13,7 @@ PanelWindow {
     property bool ready: false          // so it fades in when created
     Component.onCompleted: { ready = true; focusSoon(); }
     function close() { if (open) Panels.current = ""; }
+    property var esc: null              // a panel's own Esc: a function that returns true when it did something (went back a page), else the panel closes
     function focusSoon() { Qt.callLater(() => body.forceActiveFocus()); }
     onOpenChanged: if (open) focusSoon()
     Binding { target: Panels; property: "info"; value: w.bodyW + "x" + w.bodyH; when: w.open }
@@ -110,7 +111,7 @@ PanelWindow {
         }
         PixBox { anchors.fill: parent; radius: 36; u: 6; color: "transparent"; line: Cute.isLight ? Cute.rim : Qt.alpha(w.tint, 0.45) }
         MouseArea { anchors.fill: parent; onClicked: body.forceActiveFocus() }      // clicks on the card don't close it
-        FocusScope { id: body; focus: true; Keys.onEscapePressed: w.close(); Keys.onTabPressed: Panels.step(1); Keys.onBacktabPressed: Panels.step(-1); x: 24; y: 24; width: parent.width - 48; height: w.bodyH }
+        FocusScope { id: body; focus: true; Keys.onEscapePressed: if (!w.esc || !w.esc()) w.close(); Keys.onTabPressed: Panels.step(1); Keys.onBacktabPressed: Panels.step(-1); x: 24; y: 24; width: parent.width - 48; height: w.bodyH }
     }
     Item {                                  // glass on top that only watches clicks: a little burst wherever you press
         anchors.fill: parent; z: 99

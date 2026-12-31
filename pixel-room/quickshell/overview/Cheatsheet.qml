@@ -6,6 +6,7 @@
 // "_" keeps words in one keycap ("power_button"), "/" between spaces means "or" ("Enter / Space"), "slash" is the / key.
 import QtQuick
 import "KeyNames.js" as KeyNames
+import "Gestures.js" as Gestures
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -50,7 +51,7 @@ Scope {
             else if (k === "media_keys") o["play"] = 1;
             else if (k === "mic_key") o["mic"] = 1;
             else if (k === "power_button") o["pwr"] = 1;
-            else if (/swipe/.test(k)) o["pad"] = 1;
+            else if (/swipe|finger_tap/.test(k)) o["pad"] = 1;
             else if (/drag|click|scroll/.test(k)) o["mouse"] = 1;
             else if (k === "[") o["["] = o["]"] = 1;
             else o[k.length === 1 ? k.toLowerCase() : k] = 1;
@@ -68,10 +69,15 @@ Scope {
     FileView { path: Quickshell.env("HOME") + "/.config/cute/keys.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
         onLoaded: try { cs.remap = JSON.parse(text()) || {}; } catch (e) { cs.remap = {}; }
         onLoadFailed: cs.remap = {} }
+    property var gest: ({})                // gestures picked in super + , → mouse & keys → gestures
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/gestures.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { cs.gest = JSON.parse(text()) || {}; } catch (e) { cs.gest = {}; }
+        onLoadFailed: cs.gest = {} }
     readonly property var groups: bookGroups.map(g => Object.assign({}, g, { rows: g.rows.map(r => [KeyNames.shown(r[0], cs.remap)].concat(r.slice(1))) }))
     readonly property var bookGroups: [
         { icon: "love", name: "apps", hint: "open stuff", tint: "#ffb38f", rows: [
             ["Super D", "find and open an app", 1],
+            ["3_finger_tap", Gestures.name(Gestures.now(cs.gest, "3tap"), true) + " (trackpad)"],
             ["Super Enter", "terminal", 3],
             ["Super X", "drop-down terminal"],
             ["Super F", "browser", 2],
@@ -111,7 +117,7 @@ Scope {
             ["Super Shift [ / ]", "take the window to the previous or next"],
             ["Super scroll_wheel", "previous or next workspace (mouse)"],
             ["Super Shift scroll_wheel", "take the window along (mouse)"],
-            ["3_finger_swipe", "next or previous workspace"],
+            ["3_finger_swipe", Gestures.book(cs.gest, "3")],
             ["Super ~", "back to the last workspace (the ~ key)"],
             ["Alt A / Z / X", "show or hide Discord, WhatsApp, Spotify"],
             ["Super Alt A / Z / X", "tuck this window away there"]] },
@@ -133,11 +139,12 @@ Scope {
             ["volume_keys", "louder, quieter, mute"],
             ["Super Alt scroll_wheel", "louder or quieter (mouse)"],
             ["media_keys", "play, previous, next"],
+            ["4_finger_swipe", Gestures.book(cs.gest, "4")],
             ["mic_key", "microphone on or off"]] },
         { icon: "moon", name: "laptop & settings", hint: "panels, look, lock", tint: "#ff9fd0", rows: [
             ["Super L", "lock the screen", 12],
             ["power_button", "lock the screen"],
-            ["Super B", "battery, switches, notifications"],
+            ["Super B", "battery, switches, restart, turn off"],
             ["Super N", "Wi-Fi and Bluetooth"],
             ["Super O", "mute notifications, or unmute"],
             ["Super S", "calendar and weather"],
@@ -145,11 +152,12 @@ Scope {
             ["Super W", "change wallpaper"],
             ["Super T", "light or dark theme"],
             ["Super Alt B", "bar auto-hide on or off"],
-            ["Super I", "open or close the island bar"],
+            ["Super I", "open the island, then arrows or a letter (S = calendar)"],
             ["Fn F7 / F8", "screen brightness"],
             ["Super Ctrl scroll_wheel", "screen brightness (mouse)"],
             ["Super Ctrl Alt R", "reload the desktop when smth breaks"],
             ["Super Ctrl Alt Q", "log out"],
+            ["P / R", "hold to turn off or restart, in Super B"],
             ["Super slash", "this list"]] },
         { icon: "panel", name: "inside panels", hint: "when a panel's open", tint: "#ffb38f", rows: [
             ["arrow_keys", "move around"],

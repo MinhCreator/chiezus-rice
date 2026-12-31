@@ -66,3 +66,25 @@ save("knock", seq(thump(170, 70), thump(160, 70), gap=150), 0.30)
 save("pin", seq(slide(C2 * 1.5, G, 90, .6), thump(220, 60, .8), gap=90), 0.20)
 save("nom", seq(note(E, 45), note(C, 45), note(E, 45), note(C, 70), gap=75), 0.18)
 for i, f in enumerate([C, D, E, G, A * 2, C2, D * 2, E * 2]): save("p%d" % i, note(f, 320), 0.20)
+save("static", noise(110, 1, 0.9, 0.6), 0.05)      # between two stations (the tuner in the sound panel)
+# the equalizer (EqPage.qml): a cassette goes in, then its own little run, one note for each heart as it lands: the higher the heart, the
+# higher the note (the numbers are the presets of ~/.local/bin/cute-eq; flat has no shape, so it gets a small hill). e0-e8 = a heart being dragged, low to high.
+STEPS = [f * o for o in (0.5, 1, 2) for f in (C, D, E, G, A * 2)]
+def pick(db): return STEPS[max(0, min(14, 7 + round(db * 0.8)))]
+EQ = {"flat": "-3 -2 -1 0 1 2 1 0 -1 0", "bass": "5 7 5 2 1 0 0 0 1 2", "treble": "-2 -1 0 1 2 3 4 5 6 6", "vocal": "-2 -1 1 3 5 5 4 2 1 0", "pop": "2 4 2 0 1 2 4 2 1 2",
+      "rock": "5 4 2 -1 -2 -1 2 4 5 6", "jazz": "3 3 1 1 1 1 2 1 2 3", "classic": "0 1 2 2 2 2 1 2 3 4", "custom": "-4 -3 -2 -1 0 1 2 3 4 5"}
+for name, line in EQ.items():
+    l = [int(x) for x in line.split()]
+    save("eq-" + name, [0.0] * int(SR * 0.07) + seq(*[note(pick(v), 230 if i == 9 else 95, 1 if i == 9 else 0.55 + 0.03 * i) for i, v in enumerate(l)], gap=38), 0.13)
+save("tape", seq(noise(26, .5, 0.5, 2.5), thump(150, 80, 1), noise(20, .25, 0.6, 2.5), gap=45), 0.24)
+for i in range(9): save("e%d" % i, note(pick(-8 + i * 2), 60), 0.10)
+# the power keys (SystemPanel.qml): hold-* runs along for the second you hold a key (restart climbs, turn off sinks as the ghost empties,
+# log out wobbles down the stairs), bye-* when it goes through, letgo when you let go too early
+def ladder(l, gap): return seq(*[note(STEPS[k], 210, 0.45 + 0.055 * i) for i, k in enumerate(l)], gap=gap)
+save("hold-reboot", ladder([3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 100), 0.15)
+save("hold-poweroff", ladder([12, 11, 10, 9, 8, 7, 6, 5, 4, 3], 100), 0.15)
+save("hold-exit", ladder([9, 10, 8, 9, 7, 8, 6, 7, 5, 6], 100), 0.15)
+save("bye-reboot", seq(note(G, 70, .7), note(C2, 70, .85), note(E * 2, 90, .9), note(G * 2, 260), gap=75), 0.18)
+save("bye-poweroff", seq(note(E, 160, .9), note(C, 160, .8), chord([A / 2, C, E], 480), gap=130), 0.20)
+save("bye-exit", seq(note(G, 90, .9), note(E, 90, .8), note(C, 260, .9), gap=95), 0.18)
+save("letgo", slide(E, A / 1.5, 120), 0.12)

@@ -2,11 +2,14 @@
 // (~/.local/state/cute/quickactions/notes.json). Click a note to read it on the big sheet; what you type is saved by itself.
 // Checklists: "- [ ] thing" lines (NoteChecks.js). Ctrl+L makes a line a checklist item, Ctrl+Enter ticks it, Enter continues
 // the list; in read mode the pixel boxes tick with a click.
+// Drawings (Studio.qml) hang here too: drawings/ID.png next to the notes file. Click the big one to draw on it.
+// Ctrl+V hangs a picture (notepic.py), "remind" sets an alarm (NoteClock.qml, Reminders.qml), "2 + 3 =" is added up (NoteSums.js).
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import "NotesFormat.js" as Fmt
 import "NoteChecks.js" as Chk
+import "NoteSums.js" as Sums
 
 Pop {
     id: n
@@ -21,10 +24,29 @@ Pop {
     readonly property string file: Showcase.on ? Showcase.dir + "/notes.json" : mine      // showcase mode: a make-believe fridge (cute-showcase fills it)
     onFileChanged: { later.stop(); dirty = false; fresh = false; cur = ""; store.reload(); }      // never carry a note from one fridge to the other
     property var notes: []
+    readonly property string gallery: file.replace(/[^\/]*$/, "") + "drawings/"
+    function art(x) { return x && (x.drawing || x.picture) && /^note_\d+$/.test(x.id) ? "file://" + gallery + x.id + ".png#" + x.updatedAt : ""; }
+    function sweep() { let g = gone; gone = null; if (g && art(g.note)) Quickshell.execDetached(["rm", "-f", "--", gallery + g.note.id + ".png", gallery + g.note.id + ".json", gallery + g.note.id + ".gif"].concat(/^bg_\d+\.png$/.test(g.note.bg) ? [gallery + g.note.bg] : [])); }      // no more undo: its picture goes too
     property bool ok: false             // the file was read; before that nothing is ever written
     property string err: ""
     property string query: ""
     property string cur: ""             // id of the note on the sheet
+    property string wanted: ""          // pick this one as soon as it is in the list
+    property bool clock: false          // the alarm clock lies on the sheet
+    onCurChanged: clock = false
+    function bell(ms) { if (!ms) return ""; let d = new Date(ms), a = new Date(); a.setHours(0, 0, 0, 0); let k = Math.floor((ms - a.getTime()) / 864e5); return (k <= 0 ? "" : k === 1 ? "tomorrow " : Qt.formatDate(d, k < 7 ? "ddd " : "d MMM ").toLowerCase()) + Qt.formatTime(d, "HH:mm"); }
+    function ring(ms) {
+        if (ms && ms < Date.now()) { said = "that's already gone!"; hush.restart(); Cute.sfx("bad"); return; }
+        clock = false; let id = cur; write(notes.map(y => { if (y.id !== id) return y; let x = Object.assign({}, y); if (ms) x.remind = ms; else delete x.remind; return x; }));
+        said = ms ? "i'll bring it to you!" : "no alarm"; hush.restart(); Cute.sfx(ms ? "ok" : "off"); desk.forceActiveFocus();
+    }
+    function askClock() { save(); if (!note) return; clock = !clock; if (clock) { face.start(); desk.forceActiveFocus(); } }
+    function paste() { if (pic_.running) return; save(); let to = typing && note && !art(note) ? cur : ""; pic_.command = ["python3", Quickshell.shellPath("notepic.py"), file, to]; pic_.running = true; }
+    Process { id: pic_; stdout: StdioCollector { onStreamFinished: { let id = text.trim(); if (!id) return; n.wanted = id; store.reload(); n.said = "what a picture!"; hush.restart(); Cute.sfx("ok"); } } onExited: c => { if (c !== 0) { n.said = c === 3 ? "copy a picture first" : "that didn't work"; hush.restart(); Cute.sfx("bad"); } } }
+    function sum() {                    // "=" at the end of a sum
+        let a = Sums.answer(pen.text.slice(0, pen.cursorPosition)); if (!a) return false;
+        pen.insert(pen.cursorPosition, (/\s$/.test(pen.text.slice(0, pen.cursorPosition)) ? "= " : " = ") + a); said = a + "!"; hush.restart(); kaching.restart(); Cute.sfx("ok"); return true;
+    }
     property bool fresh: false          // it is a new one that isn't in the list yet
     property bool dirty: false
     property bool read: false
@@ -36,8 +58,8 @@ Pop {
     readonly property bool typing: pen.activeFocus || head.activeFocus
     Timer { running: n.open; repeat: true; interval: 500; onTriggered: n.beat++ }
 
-    function show() { err = ""; query = ""; gone = null; read = false; open = true; store.reload(); if (!pick(cur)) pick(shown.length ? shown[0].id : ""); desk.forceActiveFocus(); }
-    onOpenChanged: if (!open) save()
+    function show() { err = ""; query = ""; sweep(); read = false; open = true; store.reload(); if (!pick(cur)) pick(shown.length ? shown[0].id : ""); desk.forceActiveFocus(); }
+    onOpenChanged: if (!open) { save(); sweep(); }
     function auto(text) { let f = text.trim().split("\n")[0]; return f.length > 25 ? f.slice(0, 25) + "..." : f; }
     function hue(x) { let h = 0; for (let c of String(x.id)) h = (h * 31 + c.charCodeAt(0)) % 9973; return h; }
     function pick(id) {
@@ -70,12 +92,12 @@ Pop {
         save(); let i = notes.findIndex(y => y.id === id);
         if (i < 0) { pick(shown.length ? shown[0].id : ""); return; }
         let at = shown.findIndex(y => y.id === id);
-        gone = { note: notes[i], at: i }; forget.restart(); write(notes.filter(y => y.id !== id)); Cute.sfx("off"); desk.forceActiveFocus();
+        sweep(); gone = { note: notes[i], at: i }; forget.restart(); write(notes.filter(y => y.id !== id)); Cute.sfx("off"); desk.forceActiveFocus();
         cur = ""; pick(shown.length ? shown[Math.max(0, Math.min(at, shown.length - 1))].id : "");
     }
     function undo() { if (!gone) return; let l = notes.slice(); l.splice(Math.min(gone.at, l.length), 0, gone.note); let id = gone.note.id; gone = null; write(l); pick(id); Cute.sfx("ok"); }
-    Timer { id: forget; interval: 8000; onTriggered: n.gone = null }
-    function copy() { if (!pen.text) return; Quickshell.execDetached(["wl-copy", "--", pen.text]); said = "copied!"; hush.restart(); Cute.sfx("ok"); }
+    Timer { id: forget; interval: 8000; onTriggered: n.sweep() }
+    function copy() { if (!pen.text && !art(note)) return; Quickshell.execDetached(pen.text ? ["wl-copy", "--", pen.text] : ["sh", "-c", "wl-copy --type image/png < \"$1\"", "sh", gallery + cur + ".png"]); said = "copied!"; hush.restart(); Cute.sfx("ok"); }
     property string said: ""
     Timer { id: hush; interval: 1400; onTriggered: n.said = "" }
     function move(d) { if (!shown.length) return; let i = shown.findIndex(x => x.id === cur); pick(shown[Math.max(0, Math.min(shown.length - 1, i < 0 ? 0 : i + d))].id); Cute.sfx("tick"); }
@@ -124,6 +146,8 @@ Pop {
         if (!Array.isArray(l)) { ok = false; err = "the notes file looks damaged, so I leave it alone"; return; }
         ok = true; err = "";
         let was = note ? JSON.stringify(note) : ""; notes = l;
+        if (wanted && l.some(x => x.id === wanted)) { let w = wanted; wanted = ""; if (!dirty) pick(w); }
+        if (open && !cur && !typing && shown.length) pick(shown[0].id);
         if (cur && !dirty && !fresh && note && JSON.stringify(note) !== was) { filling = true; if (head.text !== note.title) head.text = note.title || ""; if (pen.text !== note.content) pen.text = note.content || ""; filling = false; }       // changed somewhere else
     }
 
@@ -135,10 +159,13 @@ Pop {
             focus: n.open
             Keys.onPressed: e => {
                 let ctrl = e.modifiers & Qt.ControlModifier;
+                if (n.clock && face.key(e, Vim.key(e, false))) { e.accepted = true; return; }
                 if (n.toolKey(e)) return;
                 if (Vim.key(e, n.typing) === Qt.Key_Escape) { if (n.query) n.query = ""; else n.close(); }
                 else if (ctrl && Vim.key(e, n.typing) === Qt.Key_N) n.add();
                 else if (ctrl && Vim.key(e, n.typing) === Qt.Key_Z) n.undo();
+                else if (ctrl && e.key === Qt.Key_V) n.paste();
+                else if (ctrl && e.key === Qt.Key_R) n.askClock();
                 else if (ctrl && Vim.key(e, n.typing) === Qt.Key_C) n.copy();
                 else if (ctrl && Vim.key(e, n.typing) === Qt.Key_P) n.pin(n.cur);
                 else if (Vim.key(e, n.typing) === Qt.Key_Left) n.move(-1);
@@ -185,17 +212,19 @@ Pop {
                 required property int index
                 readonly property bool on: modelData.id === n.cur
                 readonly property int h: n.hue(modelData)
-                readonly property color paper: n.papers[h % 5]
+                readonly property color paper: modelData.picture ? "#fff6fa" : n.papers[h % 5]
+                readonly property string art: n.art(modelData)
                 width: 152; height: 120
                 Item {
                     x: 6; y: 8 + (it.on ? -3 : 0); width: 138; height: 106
-                    rotation: it.on ? 0 : [-2, 1.5, -1, 2][it.h % 4]
+                    rotation: it.on || it.art ? 0 : [-2, 1.5, -1, 2][it.h % 4]
                     transform: Hop { press: im.pressed; high: 5 }
                     Rectangle { x: 4; y: it.on ? 8 : 4; width: parent.width; height: parent.height; color: Qt.alpha(n.ink, 0.28) }
                     Rectangle { anchors.fill: parent; color: it.paper; border { width: it.on ? 4 : 0; color: "#ffffff" } }
                     Rectangle { x: parent.width - 14; y: parent.height - 14; width: 14; height: 14; color: Qt.darker(it.paper, 1.18) }
-                    Text { x: 10; y: 16; width: parent.width - 20; text: it.modelData.title || "untitled"; textFormat: Text.PlainText; elide: Text.ElideRight; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
-                    Text { x: 10; y: 37; width: parent.width - 20; height: 62; clip: true; text: Chk.preview(String(it.modelData.content || "").slice(0, 240)); textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight; lineHeight: 1.05; color: Qt.alpha(n.ink, 0.72); font { family: n.theme.font; pixelSize: 12 } }
+                    Image { visible: !!it.art; x: 9; y: 8; width: 120; height: 78; asynchronous: true; source: it.art; mipmap: true; fillMode: Image.PreserveAspectCrop }
+                    Text { x: 10; y: it.art ? 88 : 16; width: parent.width - 20; text: it.modelData.title || "untitled"; textFormat: Text.PlainText; elide: Text.ElideRight; color: n.ink; font { family: n.theme.font; pixelSize: it.art ? 12 : 15 } }
+                    Text { visible: !it.art; x: 10; y: 37; width: parent.width - 20; height: 62; clip: true; text: Chk.preview(String(it.modelData.content || "").slice(0, 240)); textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight; lineHeight: 1.05; color: Qt.alpha(n.ink, 0.72); font { family: n.theme.font; pixelSize: 12 } }
                     Rectangle {                     // checklist progress: "2/5", mint when all are done
                         readonly property var cc: Chk.count(it.modelData.content)
                         visible: cc[1] > 0
@@ -203,7 +232,12 @@ Pop {
                         color: cc[0] === cc[1] ? "#8fdccd" : "#fff6fa"; border { width: 2; color: n.ink }
                         Text { id: ct; anchors.centerIn: parent; text: parent.cc[0] + "/" + parent.cc[1]; color: n.ink; font { family: n.theme.font; pixelSize: 11 } }
                     }
-                    PixSprite { art: it.modelData.pinned ? "heart" : n.magnets[it.h % 5]; c: it.modelData.pinned ? 3 : 2; body: ["#e8476f", "#7fb7ee", "#ffb05f", "#b48cf0"][it.modelData.pinned ? 0 : (it.h >> 3) % 4]; accent: "#fff6fa"; x: (parent.width - width) / 2; y: -9 }
+                    Rectangle {                     // its alarm
+                        visible: it.modelData.remind > 0; x: 4; y: it.art ? 4 : 82; width: rt.implicitWidth + 26; height: 20; color: "#fff6fa"; border { width: 2; color: n.ink }
+                        PixSprite { art: "alarm"; c: 1; body: "#ff8f7a"; accent: Cute.butter; x: 5; y: 4 } Text { id: rt; x: 20; y: 4; text: n.bell(it.modelData.remind); color: n.ink; font { family: n.theme.font; pixelSize: 12 } }
+                    }
+                    PixBox { visible: !!it.modelData.picture && !it.modelData.pinned; x: 45; y: -8; width: 48; height: 16; radius: 6; u: 4; color: n.papers[(it.h + 3) % 5]; opacity: 0.9 }      // a picture hangs with tape
+                    PixSprite { visible: !it.modelData.picture || it.modelData.pinned; art: it.modelData.pinned ? "heart" : n.magnets[it.h % 5]; c: it.modelData.pinned ? 3 : 2; body: ["#e8476f", "#7fb7ee", "#ffb05f", "#b48cf0"][it.modelData.pinned ? 0 : (it.h >> 3) % 4]; accent: "#fff6fa"; x: (parent.width - width) / 2; y: -9 }
                 }
                 MouseArea { id: im; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { n.pick(it.modelData.id); desk.forceActiveFocus(); Cute.click(); } onDoubleClicked: { n.read = false; pen.forceActiveFocus(); } }
             }
@@ -214,7 +248,7 @@ Pop {
         // the big sheet
         Item {
             id: sheet
-            x: 552; y: 4; width: 296; height: 372
+            x: 552; y: 4; width: 296; height: 340
             readonly property color paper: n.cur ? n.papers[n.hue({ id: n.cur }) % 5] : "#fff6fa"
             visible: n.cur !== ""
             Rectangle { x: 6; y: 8; width: parent.width; height: parent.height; color: Qt.rgba(0.1, 0, 0.05, 0.4) }
@@ -231,9 +265,20 @@ Pop {
                 Keys.onPressed: e => { if (Vim.key(e, n.typing) === Qt.Key_Escape) desk.forceActiveFocus(); else if (Vim.key(e, n.typing) === Qt.Key_Tab || Vim.key(e, n.typing) === Qt.Key_Return || Vim.key(e, n.typing) === Qt.Key_Down) pen.forceActiveFocus(); else if (e.modifiers & Qt.ControlModifier && Vim.key(e, n.typing) === Qt.Key_N) n.add(); else return; e.accepted = true; }
                 Text { visible: !parent.text; text: "name (or leave it)"; color: Qt.alpha(n.ink, 0.4); font: parent.font }
             }
+            Item {                      // a drawing, above the words
+                id: pic
+                readonly property string art: n.art(n.note)
+                visible: !!art; x: 4; y: 52; width: 288; height: 198
+                Rectangle { anchors.fill: parent; color: n.note && n.note.picture ? Cute.k("#f7e4ec") : "#fff6fa" }
+                Image { anchors.fill: parent; asynchronous: true; source: pic.art; mipmap: true; fillMode: Image.PreserveAspectFit; visible: !film.visible
+                    Text { visible: parent.status === Image.Error; anchors.centerIn: parent; text: "the picture is gone"; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 15 } } }
+                AnimatedImage { id: film; anchors.fill: parent; visible: !!pic.art && n.note.pages > 1; source: visible ? pic.art.replace(".png#", ".gif#") : ""; playing: visible && n.open; cache: false; mipmap: true; fillMode: Image.PreserveAspectFit }
+                Rectangle { y: 198; width: 288; height: 2; color: Qt.darker(sheet.paper, 1.25) }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.click(); n.box.draw(n.cur); } }
+            }
             Flickable {
                 id: flick
-                x: 16; y: 62; width: parent.width - 26; height: parent.height - 96; clip: true
+                x: 16; y: pic.art ? 258 : 62; width: parent.width - 26; height: parent.height - 34 - y; clip: true
                 contentHeight: n.read ? pretty.height : pen.height; boundsBehavior: Flickable.StopAtBounds
                 function follow() { let r = pen.cursorRectangle; if (contentY > r.y) contentY = r.y; else if (contentY + height < r.y + r.height) contentY = r.y + r.height - height; }
                 Item {
@@ -253,6 +298,9 @@ Pop {
                         if (Vim.key(e, n.typing) === Qt.Key_Escape) { n.save(); desk.forceActiveFocus(); }
                         else if (ctrl && Vim.key(e, n.typing) === Qt.Key_N) n.add();
                         else if (ctrl && Vim.key(e, n.typing) === Qt.Key_S) n.save();
+                        else if (ctrl && e.key === Qt.Key_R) n.askClock();
+                        else if (ctrl && e.key === Qt.Key_V && !Quickshell.clipboardText) n.paste();
+                        else if (e.text === "=" && n.sum()) {}
                         else if (ctrl && Vim.key(e, n.typing) === Qt.Key_L) n.checkLine();
                         else if (ctrl && (Vim.key(e, n.typing) === Qt.Key_Return || Vim.key(e, n.typing) === Qt.Key_Enter)) n.tickLine();
                         else if ((Vim.key(e, n.typing) === Qt.Key_Return || Vim.key(e, n.typing) === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier) && n.nextItem()) {}
@@ -262,26 +310,34 @@ Pop {
                         e.accepted = true;
                     }
                     cursorDelegate: Rectangle { width: 6; color: Cute.accent; opacity: n.beat % 2 ? 0.9 : 0.3; visible: pen.activeFocus }
-                    Text { visible: !parent.text; text: "write something..."; color: Qt.alpha(n.ink, 0.4); font: parent.font }
+                    Text { visible: !parent.text; text: pic.art ? "write about it..." : "write something..."; color: Qt.alpha(n.ink, 0.4); font: parent.font }
                 }
                 Text { id: pretty; visible: n.read; width: flick.width - 8; wrapMode: Text.Wrap; textFormat: Text.RichText; text: n.read ? Chk.toHtml(pen.text, n.checkImg) : ""; color: n.ink; font { family: n.theme.font; pixelSize: 15 } onLinkActivated: l => { if (/^check:/.test(l)) n.tickRead(+l.slice(6)); else if (/^https?:/.test(l)) { Qt.openUrlExternally(l); n.close(); } }
                     HoverHandler { cursorShape: pretty.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor } }
             }
-            Text { x: 16; y: parent.height - 24; text: n.said || (n.fresh ? "a new note" : n.dirty ? "writing..." : n.note ? n.ago(n.note.updatedAt) : ""); color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 } }
+            Text { x: 16; y: parent.height - 24; text: (n.fresh ? "a new note" : n.dirty ? "writing..." : n.note ? n.ago(n.note.updatedAt) + (n.note.remind > 0 ? ", rings " + n.bell(n.note.remind) : "") : ""); color: Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 } }
         }
+
+        NoteClock { id: face; visible: n.clock; x: 552; y: 4; width: 296; height: 340; z: 3; theme: n.theme; alive: n.open && n.clock; at: n.note && n.note.remind || 0; onPick: ms => n.ring(ms); onClear: n.ring(0); onBack: { n.clock = false; desk.forceActiveFocus(); } }
 
         // buttons, and the penguin who lives here
         Flow {
-            x: 552; y: 392; width: 214; spacing: 8
+            x: 552; y: 358; width: 214; spacing: 8
             CuteChip { text: "new"; on: true; tint: Cute.butter; onTapped: n.add() }
             CuteChip { text: n.note && n.note.pinned ? "unpin" : "pin"; visible: !!n.note; onTapped: n.pin(n.cur) }
-            CuteChip { text: "checklist"; tint: Cute.mint; onTapped: n.addCheck() }
+            CuteChip { text: "draw"; visible: !!pic.art; on: true; tint: Cute.peach; onTapped: n.box.draw(n.cur) }
+            CuteChip { text: "checklist"; visible: !pic.art; tint: Cute.mint; onTapped: n.addCheck() }
+            CuteChip { text: "remind"; visible: !!n.note; on: n.clock || !!(n.note && n.note.remind > 0); tint: "#ff8f7a"; onTapped: n.askClock() }
+            CuteChip { text: "picture"; onTapped: n.paste() }
             CuteChip { text: "copy"; visible: n.cur !== ""; onTapped: n.copy() }
             CuteChip { text: n.read ? "write" : "read"; visible: n.cur !== ""; onTapped: { n.read = !n.read; desk.forceActiveFocus(); } }
             CuteChip { text: "bin"; visible: n.cur !== ""; tint: Cute.warn; onTapped: n.bin(n.cur) }
             CuteChip { text: "undo"; visible: !!n.gone; on: true; tint: Cute.mint; onTapped: n.undo() }
         }
         Rectangle { x: 772; y: 466; width: 72; height: 8; color: Qt.rgba(0.1, 0, 0.05, 0.4) }
+        PixSprite { visible: kaching.running; art: "coin"; c: 4; body: "#fbd45f"; accent: "#e0a030"; x: 794; y: 384 - Math.round(Math.sin(kaching.t * Math.PI) * 10) * 4; z: 4 }
+        NumberAnimation { id: kaching; property real t: 0; target: kaching; property: "t"; from: 0; to: 1; duration: 620 }
+        PixBox { visible: n.said !== ""; x: 848 - width; y: 362; z: 5; width: sp.implicitWidth + 22; height: 28; radius: 8; u: 4; color: "#fff6fa"; line: n.ink; Text { id: sp; anchors.centerIn: parent; text: n.said; color: n.ink; font { family: n.theme.font; pixelSize: 12 } } }
         PixSprite { id: peng; art: "penguin"; c: 5; body: "#6f7fc4"; accent: "#ffb05f"; alive: n.open; mood: n.said || n.gone ? "happy" : "awake"; x: 768; y: 470 - height; transform: Hop { press: pm.pressed; high: 12 } MouseArea { id: pm; anchors.fill: parent; onClicked: Cute.click() } }
     }
     Item {

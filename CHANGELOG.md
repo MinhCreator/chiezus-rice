@@ -2,6 +2,20 @@
 
 everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh`, or the **update ♡** button in super + , → me
 
+## dec 31
+- **trackpad gestures!!** three fingers left / right switches workspaces, down pulls the island open, up closes things or shows all ur workspaces, and a three finger tap opens the launcher. four fingers do songs and volume. change any of them in super + , → mouse & keys → gestures
+- **the island works with the keyboard**: super i, then arrows and enter, or the same letters as ur shortcuts (s = calendar, m = music). it opens over fullscreen stuff too
+- **the equalizer got a glow up**: little hills with an animal for every preset, cassettes and sounds. it works on whatever u listen on now, headphones too
+- the power buttons are right there in super b. hold one for a second to turn off, restart or log out (or hold p, r or o)
+- super b is urs to dress up: pick the buttons, sliders, colour and who sits in there
+- a speed race in super n: ur ufo flies as fast as ur internet does (it uses ookla's speedtest, get `ookla-speedtest-bin` from the aur)
+- the music panel is alive: the record turns, the cat moves to the tempo, the disco ball spins, and there's a poster of what u played most this week
+- her phone in the pink room flashes to the song
+- notes can ring, hold pictures and add up numbers. drawings hang on the fridge by themselves
+- the fox can do stamps, shapes, cutting, drawing over a photo, and little gifs
+- more than one timer at once, a piggy bank in the calculator (type "15000 lunch"), and fish that show what eats ur battery
+- the pond in the calendar follows the day and the rain, and there's a little radio dial to pick where the sound goes in super v
+
 ## dec 30
 - **everything matches the wallpaper now!!** put on the blue room and the bar, panels, tools, terminal, apps, borders and keyboard lights go night blue with candy colours on top. go back to the pink room and it's all pink again. turn it off in super + , → look → colours → **match my wallpaper**
 - **a second room**: a blue night one with a big window over the city. it follows the real sun and weather too, and the desk widgets move to spots that fit it (it comes with pinxie, credit in the readme)

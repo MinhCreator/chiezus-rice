@@ -1,5 +1,5 @@
 // Super+Shift+M: the computer as an aquarium. The water stands as high as the memory in use, every fish is a program: big = lots of
-// memory, fast = lots of processor. Numbers come from tank.py, which only runs while this is open.
+// memory, fast = lots of processor. The ones that eat the battery give off sparks. Numbers come from tank.py, which only runs while this is open.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -26,6 +26,9 @@ Pop {
         onTriggered: { n.sway += 0.05; let s = n.swim; for (let a of n.d.apps) s[a.name] = (s[a.name] ?? n.hash(a.name) % 1000 / 10) + 0.28 + Math.min(4, Math.sqrt(a.cpu) * 0.5); n.swimChanged(); }
     }
     readonly property var app: d.apps.find(a => a.name === cur) ?? null
+    readonly property var bat: d.bat || null
+    readonly property string eater: { let b = null; for (let a of d.apps) if (a.name !== "Hyprland" && (a.eat || 0) > (b ? b.eat : 0.12)) b = a; return b ? b.name : ""; }
+    function hours(h) { return h >= 1 ? Math.round(h * 2) / 2 + " h" : Math.max(5, Math.round(h * 12) * 5) + " min"; }
     readonly property var windows: app ? clients.filter(c => app.pids.includes(c.pid)) : []
     readonly property var nice: ({ qs: "my panels", quickshell: "quickshell", Hyprland: "window manager", "pipewire-pulse": "sound", pipewire: "sound (pipewire)", "zen-bin": "zen browser", zen: "zen browser", spotify: "spotify", claude: "claude", ski: "serpantinum helper", "Xwayland": "older apps (xwayland)" })
     function called(a) { return nice[a] || a; }
@@ -108,7 +111,11 @@ Pop {
                         y: tank.level + 18 + Math.max(0, deep) * (((index * 5 + 2) % 11) / 10) + Math.round(Math.sin(n.sway * 1.4 + index * 1.7)) * 4
                         width: body_.width; height: body_.height; z: on ? 5 : 0
                         PixSprite { id: body_; art: fish.art; c: fish.c; body: fish.art === "whale" ? ["#8f9fe8", "#b48cf0", "#f09ac0"][n.hash(fish.a.name) % 3] : ["#ffb05f", "#ff8fb1", "#fbe3a6", "#a3e6da", "#dcbdff"][n.hash(fish.a.name) % 5]; accent: fish.art === "puff" ? "#ff8f6f" : "#ff6f9c"; transform: Scale { origin.x: body_.width / 2; xScale: fish.back ? -1 : 1 } }
-                        Rectangle { visible: fish.on || fm.containsMouse || fish.mb > 500; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height + 3; width: tag.implicitWidth + 10; height: 17; color: fish.on ? "#fff6fa" : Qt.rgba(0.07, 0.1, 0.22, 0.65); Text { id: tag; anchors.centerIn: parent; text: n.called(fish.a.name); textFormat: Text.PlainText; color: fish.on ? n.ink : "#e8f4ff"; font { family: n.theme.font; pixelSize: 12 } } }
+                        Repeater {              // sparks round a fish that eats the battery
+                            model: Math.min(6, Math.round((fish.a.eat || 0) * 12))
+                            PixSprite { required property int index; readonly property int t: n.beat + index * 2; visible: t % 3 !== 0; art: "bolt"; c: 2; body: "#fbd45f"; accent: "#fff3c4"
+                                x: Math.round(body_.width / 2 + Math.sin(index * 2.4 + Math.floor(t / 3)) * (body_.width / 2 + 10) - width / 2); y: Math.round(body_.height / 2 - Math.cos(index * 2.4 + Math.floor(t / 3)) * (body_.height / 2 + 8) - height / 2) } }
+                        Rectangle { visible: fish.a.name === n.eater || fish.on || fm.containsMouse || fish.mb > 500; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height + 3; width: tag.implicitWidth + 10; height: 17; color: fish.on ? "#fff6fa" : Qt.rgba(0.07, 0.1, 0.22, 0.65); Text { id: tag; anchors.centerIn: parent; text: n.called(fish.a.name); textFormat: Text.PlainText; color: fish.on ? n.ink : "#e8f4ff"; font { family: n.theme.font; pixelSize: 12 } } }
                         MouseArea { id: fm; anchors { fill: parent; margins: -6 } hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { n.cur = fish.a.name; n.said = ""; Cute.click(); } }
                     }
                 }
@@ -145,9 +152,12 @@ Pop {
                         Text { text: modelData.k; color: Qt.alpha(n.ink, 0.65); font { family: n.theme.font; pixelSize: 12 } } Text { anchors.right: parent.right; y: -2; text: modelData.t; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
                         Rectangle { y: 19; width: 204; height: 12; color: Cute.k("#f0dde6") } Rectangle { y: 19; width: Math.round(204 * Math.min(1, modelData.v) / 4) * 4; height: 12; color: modelData.v > 0.9 ? "#e8476f" : modelData.c } }
                 }
-                Item { width: 204; height: 50           // the last minute of work
-                    Rectangle { anchors.fill: parent; color: Cute.k("#f7e8ef") } Repeater { model: 40; Rectangle { required property int index; readonly property real v: n.hist[index - 40 + n.hist.length] ?? 0; x: index * 5 + 2; height: Math.max(2, Math.round(v * 46 / 2) * 2); y: 50 - height; width: 4; color: Cute.k("#ff8fb1") } }
+                Item { width: 204; height: 34           // the last minute of work
+                    Rectangle { anchors.fill: parent; color: Cute.k("#f7e8ef") } Repeater { model: 40; Rectangle { required property int index; readonly property real v: n.hist[index - 40 + n.hist.length] ?? 0; x: index * 5 + 2; height: Math.max(2, Math.round(v * 32 / 2) * 2); y: 34 - height; width: 4; color: Cute.k("#ff8fb1") } }
                     Text { x: 6; y: 3; text: "last minute"; color: Qt.alpha(n.ink, 0.45); font { family: n.theme.font; pixelSize: 12 } } }
+                Item { visible: !!n.bat; width: 204; height: 16
+                    PixSprite { art: "bolt"; c: 2; body: "#e0a030"; accent: "#e0a030"; y: 0 } Text { x: 16; y: 1; width: 188; elide: Text.ElideRight; text: !n.bat ? "" : n.bat.on ? n.bat.w + " W, about " + n.hours(n.bat.left) + " left" : "plugged in, " + Math.round(n.bat.pct) + "%"; color: n.ink; font { family: n.theme.font; pixelSize: 12 } }
+                    MouseArea { anchors.fill: parent; enabled: !!n.eater; cursorShape: Qt.PointingHandCursor; onClicked: { n.cur = n.eater; Cute.click(); } } }
                 Text { text: "down " + n.size(n.d.down) + "/s    up " + n.size(n.d.up) + "/s"; color: n.ink; font { family: n.theme.font; pixelSize: 12 } }
                 Text { text: (n.ping < 0 ? "no answer from the internet" : "ping " + n.ping + " ms") + (n.d.nv ? "    nvidia " + (n.d.nv === "suspended" ? "asleep" : "awake") : ""); color: n.ink; font { family: n.theme.font; pixelSize: 12 } }
             }
@@ -156,7 +166,8 @@ Pop {
                 visible: !!n.app; x: 24; y: 294; width: 204; height: 120
                 Text { width: 204; elide: Text.ElideRight; text: n.app ? n.called(n.app.name) : ""; textFormat: Text.PlainText; color: n.ink; font { family: n.theme.font; pixelSize: 19 } }
                 Text { y: 26; text: n.app ? n.size(n.app.mem) + " memory" : ""; color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
-                Text { y: 46; width: 204; elide: Text.ElideRight; text: n.said || (n.app ? (n.app.cpu / n.d.cores).toFixed(1) + "% work    " + n.app.pids.length + (n.app.pids.length === 1 ? " part" : " parts") : ""); color: Qt.alpha(n.ink, 0.65); font { family: n.theme.font; pixelSize: 12 } }
+                Row { x: 124; y: 26; spacing: 4; Repeater { model: 5; PixSprite { required property int index; art: "bolt"; c: 2; body: "#fbd45f"; accent: "#e0a030"; opacity: n.app && (n.app.eat || 0) * 8 > index + 0.3 ? 1 : 0.2 } } }      // how hungry it is for battery
+                Text { y: 46; width: 204; elide: Text.ElideRight; text: n.said || (n.app && n.bat && n.bat.on ? "eats about " + (Math.max(0, n.bat.w - 5) * (n.app.eat || 0)).toFixed(1) + " W, " : "") + (n.app ? (n.app.cpu / n.d.cores).toFixed(1) + "% work" + (n.bat && n.bat.on ? "" : "    " + n.app.pids.length + (n.app.pids.length === 1 ? " part" : " parts")) : ""); color: Qt.alpha(n.ink, 0.65); font { family: n.theme.font; pixelSize: 12 } }
                 Item {                  // hold it, so a slip of the mouse closes nothing
                     visible: n.windows.length > 0; y: 72; width: 204; height: 36
                     PixBox { anchors.fill: parent; radius: 8; u: 4; color: "#ffe9a8"; line: Qt.darker(Cute.butter, 1.5) } Rectangle { x: 4; y: 4; width: 196 * net.t; height: 28; color: Cute.accent }

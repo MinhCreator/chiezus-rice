@@ -40,9 +40,10 @@ Scope {
         function tray(n: int): void { bar.trayAsk(n); }             // menu of the nth tray icon, again = close
         function go(n: int): void { bar.go(n); }
         function secret(name: string): void { bar.peekaboo(name); }
-        function status(): string { return JSON.stringify({ on: bar.on, autohide: bar.autohide, here: bar.here, rooms: bar.rooms, secret: bar.secret, secretOpen: bar.secretOpen }); }
+        function status(): string { return JSON.stringify({ on: bar.on, autohide: bar.autohide, here: bar.here, rooms: bar.rooms, secret: bar.secret, secretOpen: bar.secretOpen, island: bar.islandNow }); }
     }
     property string peek: ""
+    property string islandNow: ""           // open | open, keys | closed (for testing: bar status)
     property int islandTap: 0               // ipc bar island
     property string islandTint: ""          // ipc bar islandTint
     property string islandPic: ""           // ipc bar islandShot
@@ -297,7 +298,12 @@ Scope {
             readonly property bool up: !bar.autohide || near.hovered || bar.ring || menu.item !== null || linger.running || isl.open
             screen: modelData
             WlrLayershell.namespace: "cute-bar"
-            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.layer: island && isl.pinned ? WlrLayer.Overlay : WlrLayer.Top        // opened with Super+I it also shows over a fullscreen window
+            // the open island takes the keyboard, through the focus grab below (Exclusive would end that grab at once and close the island); it hands it back politely (straight to None makes Hyprland open the last hidden workspace)
+            WlrLayershell.keyboardFocus: island && isl.pinned || handBack.running ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            Timer { id: handBack; interval: 500 }
+            Binding { target: win.scope; property: "islandNow"; value: !isl.pinned ? "closed" : isl.keysHere ? "open, keys" : "open"; when: win.island }
+            Connections { target: isl; function onPinnedChanged() { if (!isl.pinned) handBack.restart(); } }
             exclusiveZone: bar.autohide ? 0 : 40
             color: "transparent"
             anchors { top: true; left: true; right: true }

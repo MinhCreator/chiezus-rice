@@ -11,6 +11,11 @@ Singleton {
     property var fading: []             // closed, but still fading out
     property var radios: [true, true]   // Wi-Fi and Bluetooth before airplane mode
     property string _was: ""
+    // New Year: hats on Dec 31 and Jan 1, fireworks from midnight till 5. `force` is for trying things: ipc call panel tryit KEY VALUE
+    property var force: ({})
+    function test(k, v) { let f = Object.assign({}, force); if (v === "") delete f[k]; else f[k] = v; force = f; }
+    function party(d) { return force.party !== undefined ? force.party === "1" : d.getMonth() === 11 && d.getDate() === 31 || d.getMonth() === 0 && d.getDate() === 1; }
+    function boom(d) { return force.boom !== undefined ? force.boom === "1" : d.getMonth() === 0 && d.getDate() === 1 && d.getHours() < 5; }
 
     onCurrentChanged: {
         if (_was && _was !== current) fading = fading.filter(x => x !== _was).concat([_was]);

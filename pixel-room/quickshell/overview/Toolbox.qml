@@ -23,11 +23,14 @@ Scope {
         if (now && now !== id && boxes[now].item) boxes[now].item.close();
         let b = boxes[id]; b.active = true; now = last = id; b.item.show(); Cute.sfx("open");
     }
+    function draw(id) { go("draw"); boxes.draw.item.fetch(id); }       // a drawing from the fridge, back on the easel
+    function open(id) { if (now === "notes") fridge.item.pick(id); else { go("notes"); fridge.item.wanted = id; fridge.item.pick(id); } }     // one note (from a reminder)
     function step(d) { let i = tools.findIndex(x => x.id === (now || last)); go(tools[(i + d + tools.length) % tools.length].id); }
     function close() { if (now && boxes[now].item) boxes[now].item.close(); }
     function shut(id) { if (now === id) now = ""; }
     function unload(b) { let i = b.item; if (i && !i.open && !i.visible) b.active = false; }
 
+    Reminders { theme: t.theme; box: t }
     LazyLoader { id: fridge; Fridge { theme: t.theme; box: t; onOpenChanged: if (!open) t.shut(tool); onVisibleChanged: if (!visible) Qt.callLater(t.unload, fridge) } }
     LazyLoader { id: till; Till { theme: t.theme; box: t; onOpenChanged: if (!open) t.shut(tool); onVisibleChanged: if (!visible) Qt.callLater(t.unload, till) } }
     LazyLoader { id: oven; Oven { theme: t.theme; box: t; onOpenChanged: if (!open) t.shut(tool); onVisibleChanged: if (!visible) Qt.callLater(t.unload, oven) } }

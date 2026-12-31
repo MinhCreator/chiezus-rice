@@ -35,6 +35,8 @@ super is the windows key
 | **super v** | volume, with a bunny on tv |
 | **super b** | quick settings: battery, brightness and little switches |
 
+the speed race in super n needs `ookla-speedtest-bin` from the aur, and starting a race says yes to [ookla's terms](https://www.speedtest.net/about/eula) for u
+
 **little helpers**
 
 | press | what opens |

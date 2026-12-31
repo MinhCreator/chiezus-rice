@@ -20,6 +20,7 @@ LIST=(
   "windows.json|$H/.config/cute/windows.json|look"
   "fonts.json|$H/.config/cute/fonts.json|look"
   "keys.json|$H/.config/cute/keys.json|look"
+  "gestures.json|$H/.config/cute/gestures.json|look"
   "wall.json|$H/.config/quickshell/wall/wall.json|look"
   "osd.json|$H/.config/quickshell/overview/osd.json|look"
   "desk.json|SKINS|look"

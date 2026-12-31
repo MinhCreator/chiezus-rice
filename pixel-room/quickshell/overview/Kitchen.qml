@@ -14,6 +14,19 @@ Singleton {
     property real left: 300000              // what is left while it stands still
     property real full: 300000
     property bool ding: false               // done, the cake is waiting
+    property string name: ""                // "noodles"
+    property var others: []                 // more cakes on the bear's shelf: { name, end, left, full, ding }; click one to put it in front
+    readonly property bool idle: !end && !ding && left === full && !name
+    readonly property var soon: { let l = others.filter(o => o.end > 0); if (end > 0) l = l.concat([{ name: name, end: end, full: full }]); return l.sort((a, b) => a.end - b.end)[0] ?? null; }      // the one that is ready first
+    signal baked(string what, real full)
+    property var days: ({})                 // finished tomatoes: { "2026-12-31": 4 }
+    function day(back) { let d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - back); return d; }
+    readonly property var week: { let l = []; for (let i = 6; i >= 0; i--) { let d = day(i); l.push({ d: Qt.formatDate(d, "ddd").toLowerCase().slice(0, 2), n: days[Qt.formatDate(d, "yyyy-MM-dd")] || 0 }); } return l; }
+    function snap() { return { name: name, end: end, left: left, full: full, ding: ding }; }
+    function front(o) { name = o.name; full = o.full; left = o.left; ding = o.ding; end = o.end; now = Date.now(); }
+    function another() { if (idle) return true; if (others.length >= 4) return false; others = others.concat([snap()]); front({ name: "", end: 0, left: 300000, full: 300000, ding: false }); save(); return true; }
+    function swap(i) { let o = others[i]; if (!o) return; let l = others.slice(); if (idle) l.splice(i, 1); else l[i] = snap(); others = l; front(o); mode = "timer"; save(); }
+    function call(t) { name = t.trim().slice(0, 18); save(); }
 
     property real t0: 0                     // stopwatch
     property real before: 0
@@ -29,7 +42,7 @@ Singleton {
     readonly property real watch: before + (t0 ? Math.max(0, now - t0) : 0)
     readonly property real pomoLeft: pEnd ? Math.max(0, pEnd - now) : pLeft
     readonly property real phaseLen: plan[phase] * 60000
-    readonly property bool running: end > 0 || t0 > 0 || pEnd > 0
+    readonly property bool running: end > 0 || others.some(o => o.end > 0) || t0 > 0 || pEnd > 0
     readonly property bool active: mode === "timer" ? end > 0 : mode === "watch" ? t0 > 0 : pEnd > 0
     property bool watching: false           // the window is open: count smoothly
     property bool loaded: false
@@ -48,7 +61,7 @@ Singleton {
         save();
     }
     function reset() {
-        if (mode === "timer") { end = 0; left = full; ding = false; }
+        if (mode === "timer") { if (ding || !end && left === full) name = ""; end = 0; left = full; ding = false; }
         else if (mode === "watch") { t0 = 0; before = 0; laps = []; }
         else { pEnd = 0; phase = 0; count = 0; pLeft = plan[0] * 60000; }
         save();
@@ -60,7 +73,7 @@ Singleton {
         if (untouched) pLeft = phaseLen; if (i === 3 && count >= p[3]) count = 0; save();
     }
     function next(rang) {                   // work -> break -> work; the next part starts by itself only when the last one rang
-        if (phase === 0) { count++; phase = count >= plan[3] ? 2 : 1; } else { if (phase === 2) count = 0; phase = 0; }
+        if (phase === 0) { if (rang) { let t = Object.assign({}, days), x = Qt.formatDate(new Date(), "yyyy-MM-dd"); t[x] = (t[x] || 0) + 1; for (let old of Object.keys(t).sort().slice(0, -90)) delete t[old]; days = t; } count++; phase = count >= plan[3] ? 2 : 1; } else { if (phase === 2) count = 0; phase = 0; }
         pLeft = phaseLen; pEnd = rang || pEnd ? Date.now() + pLeft : 0; now = Date.now(); save();
     }
     function tell(title, body) {
@@ -72,7 +85,8 @@ Singleton {
         running: k.running; repeat: true; interval: k.watching ? 100 : 1000
         onTriggered: {
             k.now = Date.now();
-            if (k.end && k.now >= k.end) { k.end = 0; k.left = 0; k.ding = true; k.mode = "timer"; k.tell("Ding! It's ready", k.clock(k.full) + " is over"); k.save(); }
+            if (k.end && k.now >= k.end) { k.end = 0; k.left = 0; k.ding = true; k.mode = "timer"; k.tell(k.name ? k.name + " is ready!" : "Ding! It's ready", k.clock(k.full) + " is over"); k.baked(k.name, k.full); k.save(); }
+            for (let o of k.others) if (o.end && k.now >= o.end) { k.others = k.others.map(x => x === o ? Object.assign({}, o, { end: 0, left: 0, ding: true }) : x); k.tell(o.name ? o.name + " is ready!" : "Ding! It's ready", k.clock(o.full) + " is over"); k.baked(o.name, o.full); k.save(); break; }
             if (k.pEnd && k.now >= k.pEnd) {
                 let was = k.phase; k.next(true);
                 k.tell(was === 0 ? "Time for a break" : "Back to work", was === 0 ? (k.phase === 2 ? "All " + k.plan[3] + " tomatoes done! Rest for " : "Tomato " + k.count + " done. Rest for ") + k.plan[k.phase] + " minutes" : "The next tomato is in the oven: " + k.plan[0] + " minutes");
@@ -87,11 +101,11 @@ Singleton {
         onLoaded: {
             try {
                 let d = JSON.parse(text());
-                for (let x of ["mode", "end", "left", "full", "ding", "t0", "before", "laps", "pEnd", "pLeft", "phase", "count", "plan"]) if (d[x] !== undefined) k[x] = d[x];
+                for (let x of ["mode", "end", "left", "full", "ding", "t0", "before", "laps", "pEnd", "pLeft", "phase", "count", "plan", "name", "others", "days"]) if (d[x] !== undefined) k[x] = d[x];
             } catch (e) {}
             k.loaded = true;
         }
         onLoadFailed: k.loaded = true
     }
-    function save() { if (!loaded) return; let d = {}; for (let x of ["mode", "end", "left", "full", "ding", "t0", "before", "laps", "pEnd", "pLeft", "phase", "count", "plan"]) d[x] = k[x]; file.setText(JSON.stringify(d)); }
+    function save() { if (!loaded) return; let d = {}; for (let x of ["mode", "end", "left", "full", "ding", "t0", "before", "laps", "pEnd", "pLeft", "phase", "count", "plan", "name", "others", "days"]) d[x] = k[x]; file.setText(JSON.stringify(d)); }
 }

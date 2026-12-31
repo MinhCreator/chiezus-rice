@@ -5,6 +5,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "KeyNames.js" as KeyNames
+import "Gestures.js" as Gestures
 
 Pop {
     id: n
@@ -22,7 +23,7 @@ Pop {
         { id: "desktop", name: "desktop", art: "window", say: "the wallpaper and what sits on it.", tabs: [{ id: "wallpaper", name: "wallpaper", c: wallPage }, { id: "pieces", name: "my pieces", c: piecesPage }] },
         { id: "pops", name: "pop-ups", art: "letter", say: "where should things pop up?", tabs: [{ id: "popups", name: "pop-ups", c: popsPage }] },
         { id: "screensound", name: "screen & sound", art: "sun", say: "light, dark, cosy... and loud?", tabs: [{ id: "screen", name: "screen", c: screenPage }, { id: "sounds", name: "sounds", c: soundsPage }, { id: "screens", name: "screens", c: screensPage }] },
-        { id: "input", name: "mouse & keys", art: "pac0", say: "how the touchpad and mouse feel.", tabs: [{ id: "mouse", name: "mouse & touchpad", c: inputPage }, { id: "keys", name: "keys", c: keysPage }] },
+        { id: "input", name: "mouse & keys", art: "pac0", say: "how the touchpad and mouse feel.", tabs: [{ id: "mouse", name: "mouse & touchpad", c: inputPage }, { id: "gestures", name: "gestures", c: gesturesPage }, { id: "keys", name: "keys", c: keysPage }] },
         { id: "naps", name: "naps", art: "moon", say: "when should we rest?", tabs: [{ id: "naps", name: "naps", c: napsPage }] }
     ]
     property int tab: 0
@@ -71,6 +72,7 @@ Pop {
         let i = pages.findIndex(x => x.id === p);
         if (i >= 0) { page = i; tab = 0; }
         else for (let j = 0; j < pages.length; j++) { let t = pages[j].tabs.findIndex(x => x.id === p); if (t >= 0) { page = j; tab = t; break; } }
+        if (!open) Cute.sfx("open");
         open = true; keys.forceActiveFocus(); said = ""; refresh();
     }
     property int nextPage: 0
@@ -121,13 +123,13 @@ Pop {
     readonly property var extra: ({         // other words people use
         colours: "color colour palette theme pink preset share", screens: "monitor refresh rate hz resolution scale display size",
         screen: "brightness night light dark light mode theme", keys: "shortcut keybind hotkey remap", fonts: "font text size typeface letters",
-        help: "backup export import setup doctor fix restore", profile: "name picture avatar update version", mouse: "touchpad pointer scroll click",
+        help: "backup export import setup doctor fix restore", profile: "name picture avatar update version", mouse: "touchpad pointer scroll click", gestures: "swipe three four finger fingers tap trackpad touchpad",
         wallpaper: "background wall picture", pieces: "widgets desk skins meters", popups: "notifications letters position osd",
         sounds: "volume sfx sound effects", naps: "sleep idle lock suspend screensaver", windows: "gaps corners blur border animations opacity",
         barstyle: "island style bar kind", layout: "bar layout order position", barpieces: "workspaces battery weather clock tray" })
     FileView { path: Quickshell.shellPath("Workshop.qml"); printErrors: false; onLoaded: n.index = n.makeIndex(text()) }
     readonly property var partOf: ({ me: "profile", help: "help", colours: "colours", windows: "windows", fonts: "fonts", barStyle: "barstyle", barLayout: "layout",
-        barPieces: "barpieces", wall: "wallpaper", pieces: "pieces", pops: "popups", screen: "screen", sounds: "sounds", screens: "screens", input: "mouse", keys: "keys", naps: "naps" })
+        barPieces: "barpieces", wall: "wallpaper", pieces: "pieces", pops: "popups", screen: "screen", sounds: "sounds", screens: "screens", input: "mouse", gestures: "gestures", keys: "keys", naps: "naps" })
     function where(tid) { for (let a = 0; a < pages.length; a++) for (let b = 0; b < pages[a].tabs.length; b++) if (pages[a].tabs[b].id === tid) return [a, b]; return null; }
     function makeIndex(src) {
         let out = [];
@@ -188,12 +190,13 @@ Pop {
 
     // ---- take it back: how things were when the workshop opened, one click to go back
     readonly property string undoFile: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/pinxie-undo.pinxie.tar.gz"
-    readonly property string sumCmd: "H=$HOME; s=$(grep -l '\"Visualizer\"' $H/.local/state/quickshell/by-shell/*/skins.json 2>/dev/null | head -1); cat $H/.config/quickshell/overview/me.json $H/.config/quickshell/overview/bar.json $H/.config/cute/modes/custom.json $H/.config/cute/theme.json $H/.config/cute/windows.json $H/.config/cute/fonts.json $H/.config/cute/keys.json $H/.config/quickshell/wall/wall.json $H/.config/quickshell/overview/osd.json $H/.config/cute/settings.json $H/.config/cute/eq.json $H/.config/cute/screens.json $s 2>/dev/null | md5sum | cut -c1-32"
+    readonly property string sumCmd: "H=$HOME; s=$(grep -l '\"Visualizer\"' $H/.local/state/quickshell/by-shell/*/skins.json 2>/dev/null | head -1); cat $H/.config/quickshell/overview/me.json $H/.config/quickshell/overview/bar.json $H/.config/cute/modes/custom.json $H/.config/cute/theme.json $H/.config/cute/windows.json $H/.config/cute/fonts.json $H/.config/cute/keys.json $H/.config/cute/gestures.json $H/.config/quickshell/wall/wall.json $H/.config/quickshell/overview/osd.json $H/.config/cute/settings.json $H/.config/cute/eq.json $H/.config/cute/screens.json $s 2>/dev/null | md5sum | cut -c1-32"
     property string sumAtOpen: ""
     property string sumNow: ""
     readonly property bool changed: sumAtOpen !== "" && sumNow !== "" && sumNow !== sumAtOpen
     property bool undoing: false
-    onOpenChanged: if (open) { sumAtOpen = ""; sumNow = ""; snap.running = false; snap.running = true; } else { searching = false; q = ""; }
+    property var gestAtOpen: ({})        // (a file that wasn't there yet isn't in the undo pack)
+    onOpenChanged: if (open) { gestAtOpen = gest; sumAtOpen = ""; sumNow = ""; snap.running = false; snap.running = true; } else { searching = false; q = ""; }
     Process { id: snap
         command: ["sh", "-c", "umask 077; pinxie-setup save \"$1\" >/dev/null 2>&1; " + n.sumCmd, "sh", n.undoFile]
         stdout: StdioCollector { onStreamFinished: n.sumAtOpen = text.trim() } }
@@ -201,7 +204,7 @@ Pop {
     Timer { running: n.open && n.sumAtOpen !== "" && !n.undoing; repeat: true; interval: 1500; onTriggered: { sum.running = false; sum.running = true; } }
     Process { id: unsnap
         command: ["pinxie-setup", "load", n.undoFile]
-        onExited: { n.undoing = false; n.sumNow = n.sumAtOpen; n.refresh(); n.talk("all back to how it was when u opened me!"); Cute.sfx("ok"); } }
+        onExited: { if (JSON.stringify(n.gest) !== JSON.stringify(n.gestAtOpen)) n.saveGest(n.gestAtOpen); n.undoing = false; n.sumNow = n.sumAtOpen; n.refresh(); n.talk("all back to how it was when u opened me!"); Cute.sfx("ok"); } }
     function undo() { if (!changed || undoing) return; undoing = true; Cute.sfx("off"); talk("putting it all back..."); unsnap.running = true; }
     property bool typing: false
     // ---- colours: the same sums as cute-colors, so the preview is what you get
@@ -1744,6 +1747,86 @@ Pop {
                     } } }
             Text { width: parent.width; wrapMode: Text.Wrap; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 12 }
                 text: "changes show up right away and stay for next time. if a screen goes black, wait a few seconds or press super ctrl alt r." }
+        }
+    }
+
+    // ---------------------------------------------------------------- gestures (mouse & keys → gestures): Gestures.js, GesturePad.qml, ~/.config/hypr/config/gestures.lua
+    property var gest: ({})                 // ~/.config/cute/gestures.json, only what's different from how pinxie came
+    property int gestFingers: 3
+    property string gestWay: "left"
+    FileView { path: Quickshell.env("HOME") + "/.config/cute/gestures.json"; watchChanges: true; printErrors: false; onFileChanged: reload()
+        onLoaded: try { n.gest = JSON.parse(text()) || {}; } catch (e) { n.gest = {}; }
+        onLoadFailed: n.gest = {} }
+    function gestNow(k) { return Gestures.now(gest, k); }
+    function saveGest(p) {
+        let o = {};
+        for (let k in Gestures.usual) if (k in p && p[k] !== Gestures.usual[k] && /^\w*$/.test(p[k])) o[k] = p[k];
+        gest = o;
+        n.run("mkdir -p ~/.config/cute && cat > ~/.config/cute/gestures.json <<'EOF'\n" + JSON.stringify(o, null, 2) + "\nEOF");
+        gestLater.restart();
+    }
+    function setGest(k, v) { let p = Object.assign({}, gest); p[k] = v; saveGest(p); }
+    Timer { id: gestLater; interval: 700; onTriggered: n.run("hyprctl reload >/dev/null") }          // once, after the last click
+    Component {
+        id: gesturesPage
+        Column {
+            id: gp
+            width: parent ? parent.width : 0; spacing: 0
+            readonly property string slot: n.gestFingers + n.gestWay
+            readonly property string act: n.gestNow(slot)
+            readonly property bool taps: n.gestWay === "tap"
+            Item { width: parent.width; height: 46
+            Row { spacing: 6
+                Repeater { model: [[3, "three fingers"], [4, "four fingers"]]
+                    Chip { required property var modelData; text: modelData[1]; on: n.gestFingers === modelData[0]
+                        onHit: { n.gestFingers = modelData[0]; if (modelData[0] === 4 && n.gestWay === "tap") n.gestWay = "left"; } } } }
+            Chip { anchors.right: parent.right; visible: Object.keys(n.gest).length > 0; text: "back to how pinxie came"; onHit: { n.saveGest({}); Cute.sfx("off"); n.talk("all the usual swipes again!"); } }
+            }
+            Item { width: parent.width; height: pad.height + 18
+            GesturePad { id: pad; x: 4; fingers: n.gestFingers; way: n.gestWay; act: Gestures.scene(gp.act); live: n.open && !n.searching }
+            Column {                    // what each way does now
+                id: ways
+                readonly property int many: n.gestFingers === 3 ? 5 : 4          // four fingers can't tap
+                x: 292; y: Math.round((pad.height - (many * 48 - 8)) / 2); width: parent.width - x; spacing: 8
+                Repeater { model: ["left", "right", "up", "down", "tap"].slice(0, ways.many)
+                    Item { id: wy; required property string modelData
+                        readonly property bool on: n.gestWay === modelData
+                        width: ways.width; height: 40
+                        transform: Hop { press: wym.pressed; high: 3 }
+                        PixBox { anchors.fill: parent; radius: 8; u: 4; color: wy.on ? Cute.pink : wym.containsMouse ? n.well(0.16) : n.well(0.08); line: wy.on ? n.ink : "transparent" }
+                        Canvas { id: arrow; x: 14 + (wy.on ? (wy.modelData === "left" ? -nudge : wy.modelData === "right" ? nudge : 0) : 0); y: 9 + (wy.on ? (wy.modelData === "up" ? -nudge : wy.modelData === "down" ? nudge : 0) : 0); width: 22; height: 22
+                            readonly property int nudge: n.beat % 2 ? 2 : 0
+                            readonly property string look: String(n.ink); onLookChanged: requestPaint()
+                            onPaint: { let g = getContext("2d"), w = wy.modelData; g.clearRect(0, 0, 22, 22); g.fillStyle = String(n.ink);
+                                let D = (x, y) => { let q = w === "left" ? [x, y] : w === "right" ? [10 - x, y] : w === "up" ? [y, x] : [y, 10 - x]; g.fillRect(q[0] * 2, q[1] * 2, 2, 2); };
+                                if (w === "tap") { [[1, 4], [4, 3], [7, 4]].forEach(q => g.fillRect(q[0] * 2, q[1] * 2, 4, 6)); return; }
+                                for (let i = 0; i < 5; i++) for (let j = -i; j <= i; j++) if (i < 4) D(1 + i, 5 + j); for (let i = 5; i < 10; i++) for (let j = -1; j <= 1; j++) D(i, 5 + j); } }
+                        Text { x: 50; anchors.verticalCenter: parent.verticalCenter; text: wy.modelData; color: Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 13 } }
+                        Text { anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } text: Gestures.name(n.gestNow(n.gestFingers + wy.modelData), wy.modelData === "tap"); color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
+                        MouseArea { id: wym; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: { Cute.sfx("tick"); n.gestWay = wy.modelData; pad.again(); if (wy.modelData === "tap" && !n.win("tapToClick")) n.talk("tap to click is off, so taps don't count right now."); } } } }
+            }
+            }
+            Column {                    // what it could do
+                width: parent.width; spacing: 10
+                Repeater { model: Gestures.groups
+                    Column { id: grp; required property var modelData; width: parent.width; spacing: 6
+                        Text { text: grp.modelData[0]; color: Qt.alpha(n.ink, 0.6); font { family: n.theme.font; pixelSize: 13 } }
+                        Flow { width: parent.width; spacing: 6
+                            Repeater { model: grp.modelData[1]
+                                Chip { required property var modelData; text: modelData[1]; on: gp.act === modelData[0]
+                                    onHit: { if (gp.act === modelData[0]) { pad.again(); return; } n.setGest(gp.slot, modelData[0]); n.talk((gp.taps ? "tap" : n.gestWay) + "... " + modelData[1] + "!"); } } } } } }
+                Chip { text: gp.taps ? "middle click" : "nothing"; on: !Gestures.find(gp.act); tint: Cute.mint; onHit: { n.setGest(gp.slot, ""); n.talk(gp.taps ? "just a click, then." : "that one can rest."); } }
+                Item { width: 1; height: 2 }
+                Line { label: "swipe length"
+                    Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                        Repeater { model: ["short", "normal", "long"]
+                            Chip { required property string modelData; text: modelData; on: n.gestNow("far") === modelData; onHit: n.setGest("far", modelData) } } } }
+                Line { label: "volume & light speed"
+                    Row { anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                        Repeater { model: ["slow", "normal", "fast"]
+                            Chip { required property string modelData; text: modelData; on: n.gestNow("speed") === modelData; onHit: n.setGest("speed", modelData) } } } }
+            }
         }
     }
 

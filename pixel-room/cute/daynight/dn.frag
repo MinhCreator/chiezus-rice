@@ -21,6 +21,8 @@ layout(std140, binding = 0) uniform buf {
     vec4 blinds;     // x = how far the window blinds are down (0 open .. 1 closed, focus mode), y = time in seconds (rain), z = focus pose on, w = hand frame 0..9 (6-9 = putting the phone down)
     vec4 weather;    // x = rain 0..1, y = clouds 0..1, z = fog 0..1, w = lightning flash 0..1 (real weather, cute-weather)
     vec4 bright;     // x = light mode's painted morning light 0..1 (scenes/pink/day.png), y = light mode's glow 0..1 (0 = as painted)
+    vec4 song;       // her phone while music plays: the song's colour, a = how much of it
+    vec4 beat;       // x = the phone's flash on a beat 0..1
 };
 layout(binding = 1) uniform sampler2D src;
 layout(binding = 2) uniform sampler2D mask;    // nearest: r sky, g outside, b lights
@@ -233,5 +235,18 @@ void main() {
         }
     }
     if (bright.y > 0.001) col = mix(col, milk(col, m.r > 0.5 || m.g > 0.5 ? 2.4 : 4.1), bright.y);      // light mode: the original room, brighter; the window needs less
+    // her phone plays along: the screen takes the song's colour and flashes on the beat, and lights her fingers a bit.
+    // Looked up per art pixel in the video itself, so it moves with her hand; nothing happens while the phone is down.
+    if (!posed && lb > 0.5 && lb < 0.7 && (song.a > 0.001 || beat.x > 0.001)) {
+        vec2 res = vec2(400.0, 225.0);
+        vec3 s = texture(src, 0.5 + ((floor(vp * res) + 0.5) / res - 0.5) / vidScale).rgb;
+        float hi = max(s.r, max(s.g, s.b)), lo = min(s.r, min(s.g, s.b));
+        if (hi > 0.5 && hi - lo > 0.26) {                          // the screen
+            vec3 own = mix(s, song.rgb, song.a);
+            col = mix(own * 0.86, mix(own, vec3(1.0), 0.62), beat.x);
+        } else if (hi > 0.36 && s.r > s.g + 0.10) {                // her fingers
+            col += col * mix(s, song.rgb, song.a) * beat.x * 0.55;
+        }
+    }
     fragColor = vec4(clamp(col, 0.0, 1.0), 1.0) * qt_Opacity;
 }

@@ -40,7 +40,8 @@ end
 --   + Alt        = the alternative way of doing the same thing (maximize instead of fullscreen, whole screen instead of a part...)
 -- Mouse with Super held: drag = move · right drag = resize · middle click = close · Alt + click = float / tile
 --   wheel = workspaces · Shift + wheel = carry the window there · Alt + wheel = volume · Ctrl + wheel = brightness
-hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+-- Trackpad gestures (three and four fingers, picked in super + , → mouse & keys → gestures): config/gestures.lua
+require("config/gestures")
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 hl.bind(mainMod .. " + mouse:274", hl.dsp.window.close())                                   -- middle click: close
@@ -101,7 +102,7 @@ hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("~/.local/bin/burrow"))  -- Burrow, m
 hl.bind(mainMod .. " + SHIFT + E", hl.dsp.exec_cmd("qs -c overview ipc call mood toggle"))  -- how was today? → a new Emotion Logbook entry (also asks once each evening from 20:30)
 hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal))
 
-hl.bind(mainMod .. " + CTRL + ALT + Q", hl.dsp.exit())  -- emergency: leave hyprland, back to the login screen (also: Super+B, power, log out)
+hl.bind(mainMod .. " + CTRL + ALT + Q", hl.dsp.exit())  -- emergency: leave hyprland, back to the login screen (also: Super+B, log out)
 hl.bind(mainMod .. " + CTRL + ALT + R", hl.dsp.exec_cmd("~/.local/bin/cute-shell-restart"))  -- emergency: restart my shell (hard to press by accident; a key, because the panels are gone when it's needed)
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/cute-clip toggle"))
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("qs -c overview ipc call launcher toggle"))

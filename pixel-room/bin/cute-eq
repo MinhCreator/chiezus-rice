@@ -1,7 +1,8 @@
 #!/bin/bash
 # My equalizer: a PipeWire filter-chain sink "cute_eq" (10 bands) in its own little pipewire process, so the
 # main sound server never restarts. Settings kept in ~/.config/cute/eq.json (read by EqPage.qml).
-#   cute-eq start | stop | status | use (make it where sound goes) | get | set_band N DB | apply | preset NAME
+# It is a "smart filter": WirePlumber puts it between every player and whatever you listen on, and moves it along when you plug in headphones.
+#   cute-eq start | stop | status | use (never leave the equalizer itself as the output) | get | set_band N DB | apply | preset NAME
 F=$HOME/.config/cute/eq.json; CONF=${XDG_RUNTIME_DIR:-/tmp}/cute-eq.conf
 FREQS=(31 62 125 250 500 1000 2000 4000 8000 16000)
 declare -A P=([Flat]="0 0 0 0 0 0 0 0 0 0" [Bass]="5 7 5 2 1 0 0 0 1 2" [Treble]="-2 -1 0 1 2 3 4 5 6 6" [Vocal]="-2 -1 1 3 5 5 4 2 1 0"
@@ -19,7 +20,6 @@ apply() {
 case "$1" in
 start)
     running && { apply; echo ok; exit 0; }
-    hw=$(speakers)
     { echo 'context.properties = { log.level = 0 }'
       echo 'context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }'
       echo 'context.modules = [ { name = libpipewire-module-rt flags = [ ifexists nofail ] } { name = libpipewire-module-protocol-native } { name = libpipewire-module-client-node } { name = libpipewire-module-adapter }'
@@ -30,15 +30,16 @@ start)
       for i in $(seq 1 9); do echo "{ output = \"b$i:Out\" input = \"b$((i + 1)):In\" }"; done
       echo '] }'
       echo 'audio.channels = 2 audio.position = [ FL FR ]'
-      echo 'capture.props = { node.name = "cute_eq" media.class = Audio/Sink }'
-      echo "playback.props = { node.name = \"cute_eq.out\" node.passive = true ${hw:+target.object = \"$hw\"} }"
+      echo 'capture.props = { node.name = "cute_eq" media.class = Audio/Sink filter.smart = true filter.smart.name = "cute_eq" }'
+      echo 'playback.props = { node.name = "cute_eq.out" node.passive = true media.role = "DSP" }'
       echo '} } ]'; } > "$CONF"
     setsid -f pipewire -c "$CONF" >/dev/null 2>&1
     for _ in $(seq 40); do [ -n "$(node)" ] && break; sleep 0.1; done
+    pactl set-sink-volume cute_eq 100%; pactl set-sink-mute cute_eq 0        # only the real output has a volume
     apply && echo ok || { echo "the equalizer didn't start"; exit 1; } ;;
 stop) pkill -f "pipewire -c $CONF"; echo ok ;;
-status) running && echo "on$( [ "$(pactl get-default-sink)" = cute_eq ] && echo ', sound goes through it')" || echo off ;;
-use) "$0" start >/dev/null && pactl set-default-sink cute_eq && echo ok ;;
+status) running && echo "on$( pw-link -l 2>/dev/null | grep -A1 '^cute_eq:playback_FL' | grep -q '|<-' && echo ', sound goes through it')" || echo off ;;
+use) "$0" start >/dev/null && { [ "$(pactl get-default-sink)" != cute_eq ] || pactl set-default-sink "$(speakers)"; } && echo ok ;;
 get) cat "$F" ;;
 set_band) put --argjson v "$3" ".b$2 = \$v | .preset = \"Custom\" | .pending = true" ;;
 apply) put '.pending = false'; apply; echo ok ;;

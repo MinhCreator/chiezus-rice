@@ -1,15 +1,17 @@
 // Super+K: the piggy's shop. The till does sums (type them, Enter prints the answer on the receipt), and changes money and
-// units. Settings, history and exchange rates are the same files Serpantinum's calculator uses.
+// units. The third counter is the piggy bank: type "15000 lunch" (or 15k, 15rb) and it remembers what you spent (piggy.json).
+// Settings, history and exchange rates are the same files Serpantinum's calculator uses.
 import QtQuick
 import Quickshell
 import Quickshell.Io
 import "CalculatorEngine.js" as Engine
 import "ConverterEngine.js" as Conv
+import "NoteSums.js" as Sums
 
 Pop {
     id: n
     tool: "calculator"; sign: Cute.crust
-    title: trade ? "money and units" : "calculator"
+    title: bank ? "piggy bank" : trade ? "money and units" : "calculator"
     cardWidth: 812; ears: Cute.butter
     readonly property color ink: Cute.k("#3a1f2b")
     readonly property color till: Cute.k("#ff9fbd")
@@ -34,6 +36,33 @@ Pop {
 
     // money and units
     property bool trade: false
+
+    // the piggy bank
+    property bool bank: false
+    property string entry: ""
+    property var spent: []              // { t: when, a: how much, w: what }
+    property var toy: [[0, 25000, "noodles"], [0, 12000, "iced tea"], [1, 48000, "stickers"], [2, 20000, "bus"], [2, 35000, "lunch"], [4, 90000, "a plushie"]].map(x => ({ t: Date.now() - x[0] * 864e5, a: x[1], w: x[2] }))      // showcase mode: make-believe
+    readonly property var purse: Showcase.on ? toy : spent
+    property int ago: 0                 // weeks back
+    property int row: -1
+    readonly property var monday: { let d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7 - ago * 7); return d; }
+    readonly property var sunday: { let d = new Date(monday); d.setDate(d.getDate() + 7); return d; }
+    readonly property var week: purse.filter(x => x.t >= monday.getTime() && x.t < sunday.getTime()).sort((a, b) => b.t - a.t)
+    readonly property real weekSum: week.reduce((s, x) => s + x.a, 0)
+    readonly property var perDay: { let l = [0, 0, 0, 0, 0, 0, 0]; for (let x of week) l[(new Date(x.t).getDay() + 6) % 7] += x.a; return l; }
+    readonly property real dayTop: Math.max(1, ...perDay)
+    function flipBank() { bank = !bank; if (bank) trade = false; entry = ""; row = -1; ago = 0; Cute.sfx("tick"); }
+    function keepSpent(l) { if (Showcase.on) toy = l; else { spent = l; if (purseOk) purseFile.setText(JSON.stringify(l)); } }
+    function feed() {
+        let m = entry.match(/^\s*(\d[\d.,]*)\s*(k|rb|ribu|jt|juta)?(?=\s|$)\s*(.*)$/i), what = m ? m[3] : "";
+        if (!m) { let q = entry.match(/^\s*(.*\D)\s+(\d[\d.,]*)\s*(k|rb|ribu|jt|juta)?\s*$/i); if (q) { m = [0, q[2], q[3]]; what = q[1]; } }
+        let a = m ? Number(Sums.num(m[1]).v) * (/^j/i.test(m[2] || "") ? 1e6 : m[2] ? 1e3 : 1) : 0;
+        if (!(a > 0)) { said = entry ? "how much was it?" : "feed me!"; hush.restart(); Cute.sfx("bad"); return; }
+        keepSpent(purse.concat([{ t: Date.now(), a: a, w: what.trim().slice(0, 40) }]).slice(-3000)); entry = ""; ago = 0; row = -1; said = "yum, " + pretty(String(a)) + "!"; hush.restart(); gulp.restart(); coin.restart(); oink.go(); Cute.sfx("ok");
+    }
+    function takeOut() { let x = week[row]; if (!x) return; keepSpent(purse.filter(y => y !== x)); row = Math.min(row, week.length - 1); said = "all right, forgotten"; hush.restart(); Cute.sfx("off"); }
+    property bool purseOk: false
+    FileView { id: purseFile; path: n.dir + "piggy.json"; blockLoading: true; printErrors: false; onLoaded: { try { let l = JSON.parse(text() || "[]"); if (Array.isArray(l)) { n.spent = l.filter(x => x && x.a > 0 && x.t > 0); n.purseOk = true; } } catch (e) {} } onLoadFailed: error => { if (error === FileViewError.FileNotFound) n.purseOk = true; } }
     property string kind: "currency"
     property var pairs: ({})
     property string amount: "1"
@@ -61,10 +90,11 @@ Pop {
     function show() { err = ""; said = ""; at = -1; choosing = 0; clean = true; open = true; keys.forceActiveFocus(); if (trade) fresh(); }
     onOpenChanged: if (!open) keep_.flush()
     onTradeChanged: if (open && trade) fresh()
-    function flip() { trade = !trade; choosing = 0; clean = true; keep_.restart(); Cute.sfx("tick"); }
+    function flip() { bank = false; trade = !trade; choosing = 0; clean = true; keep_.restart(); Cute.sfx("tick"); }
 
     function press(k) {
         hit = k; let_go.restart(); Cute.click();
+        if (bank) { if (k === "=") feed(); else if (k === "C") entry = ""; else if (k === "del") entry = entry.slice(0, -1); else if (/^[0-9.]$/.test(k)) entry += k; return; }
         if (trade) { money(k); return; }
         if (k === "=") { equals(); return; }
         err = "";
@@ -153,6 +183,16 @@ Pop {
                     e.accepted = true; return;
                 }
                 if (n.toolKey(e)) return;
+                if (ctrl && Vim.key(e, true) === Qt.Key_B) { n.flipBank(); e.accepted = true; return; }
+                if (n.bank && !(ctrl && e.key === Qt.Key_U)) {
+                    let v = Vim.key(e, true);
+                    if (v === Qt.Key_Escape) { if (n.entry) n.entry = ""; else if (n.row >= 0) n.row = -1; else n.close(); }
+                    else if (v === Qt.Key_Return || v === Qt.Key_Enter) n.feed(); else if (v === Qt.Key_Backspace) n.entry = n.entry.slice(0, -1); else if (v === Qt.Key_Delete) n.takeOut();
+                    else if (v === Qt.Key_Down) n.row = Math.min(n.week.length - 1, n.row + 1); else if (v === Qt.Key_Up) n.row = Math.max(-1, n.row - 1);
+                    else if (v === Qt.Key_Left) { n.ago++; n.row = -1; Cute.sfx("tick"); } else if (v === Qt.Key_Right) { n.ago = Math.max(0, n.ago - 1); n.row = -1; Cute.sfx("tick"); }
+                    else if (!ctrl && t && t >= " " && n.entry.length < 60) { n.entry += t; Cute.sfx("tap"); } else return;
+                    e.accepted = true; return;
+                }
                 if (Vim.key(e, true) === Qt.Key_Escape) n.close();
                 else if (ctrl && Vim.key(e, true) === Qt.Key_C) n.copy();
                 else if (ctrl && Vim.key(e, true) === Qt.Key_V) n.paste();
@@ -193,6 +233,9 @@ Pop {
             x: 16; y: scene.counter - height + 8; transform: Hop { id: oink; press: pm.pressed; high: 10 }
             MouseArea { id: pm; anchors.fill: parent; onClicked: Cute.click() }
         }
+        Rectangle { visible: n.bank; x: pig.x + pig.width / 2 - 20; y: pig.y + 12; width: 40; height: 8; color: "#7a2f4a" } Rectangle { visible: n.bank; x: pig.x + pig.width / 2 - 24; y: pig.y + 8; width: 48; height: 4; color: "#ffd3e2" }      // the slot
+        Item { visible: gulp.running; x: pig.x + pig.width / 2 - 20; y: 0; width: 60; height: pig.y + 14; clip: true; PixSprite { art: "coin"; c: 5; body: "#fbd45f"; accent: "#e0a030"; y: Math.round((40 + gulp.t * (pig.y - 20)) / 4) * 4 } }
+        NumberAnimation { id: gulp; property real t: 0; target: gulp; property: "t"; from: 0; to: 1; duration: 460; easing.type: Easing.InQuad }
         Connections { target: n; function onHistoryChanged() { if (n.open) oink.go(); } }
         Item {                          // what the piggy says
             visible: words.text !== ""
@@ -216,8 +259,9 @@ Pop {
                 id: lcd
                 x: 22; y: 10; width: 292; height: 68; color: "#24382f"; clip: true
                 Repeater { model: 17; Rectangle { required property int index; y: index * 4; width: 292; height: 1; color: "#1b2c25" } }
-                Text { x: 10; y: 6; width: 272; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft; text: n.trade ? n.pair[0] + " to " + n.pair[1] : n.done ? n.lastSum + " =" : n.live ? "= " + n.pretty(n.live) : " "; color: "#6fae8c"; font { family: n.theme.font; pixelSize: 15 } }
-                Text { readonly property string show: n.trade ? n.pretty(n.amount) : n.pretty(n.expr) || "0"; x: 10; y: 27; width: 272; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft; text: show; color: "#aef2c4"; font { family: n.theme.font; pixelSize: show.length > 22 ? 19 : show.length > 14 ? 25 : 31 } }
+                Text { x: 10; y: 6; width: 272; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft; text: n.bank ? "what did u spend?" : n.trade ? n.pair[0] + " to " + n.pair[1] : n.done ? n.lastSum + " =" : n.live ? "= " + n.pretty(n.live) : " "; color: "#6fae8c"; font { family: n.theme.font; pixelSize: 15 } }
+                Text { visible: n.bank && !n.entry; x: 10; y: 27; width: 272; horizontalAlignment: Text.AlignRight; text: "15000 lunch"; color: "#3f6b54"; font { family: n.theme.font; pixelSize: 31 } }
+                Text { visible: !n.bank || !!n.entry; readonly property string show: n.bank ? n.entry : n.trade ? n.pretty(n.amount) : n.pretty(n.expr) || "0"; x: 10; y: 27; width: 272; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft; text: show; color: "#aef2c4"; font { family: n.theme.font; pixelSize: show.length > 22 ? 19 : show.length > 14 ? 25 : 31 } }
             }
             PixBox { x: 0; y: 98; width: 336; height: 270; radius: 20; u: 4; color: n.till; line: Qt.darker(n.till, 2.1) }
             Rectangle { x: 16; y: 104; width: 304; height: 4; color: Qt.lighter(n.till, 1.15) }
@@ -229,7 +273,7 @@ Pop {
                         id: key
                         required property string modelData
                         readonly property bool num: /^[0-9.]$/.test(modelData)
-                        readonly property bool off: n.trade && !num && !/^(C|del|=)$/.test(modelData)
+                        readonly property bool off: (n.trade || n.bank) && !num && !/^(C|del|=)$/.test(modelData)
                         readonly property bool down: n.hit === modelData || km.pressed
                         readonly property color tone: modelData === "=" ? Cute.butter : modelData === "C" ? Cute.warn : num ? "#fff6fa" : /^[+−×÷]$/.test(modelData) ? Cute.mauve : Cute.pink
                         width: 55; height: 42; opacity: off ? 0.35 : 1
@@ -251,7 +295,7 @@ Pop {
 
         // sums: the receipt
         Item {
-            visible: !n.trade
+            visible: !n.trade && !n.bank
             x: 556; y: 0; width: 220; height: 396
             PixBox { x: -6; y: 362; width: 232; height: 36; radius: 10; u: 4; color: Cute.mauve; line: Qt.darker(Cute.mauve, 2.1) }
             Rectangle { x: 6; y: 366; width: 208; height: 8; color: Cute.crust }
@@ -282,6 +326,32 @@ Pop {
                     }
                 }
             }
+        }
+
+        // the piggy bank's notebook: a pile of coins for every day, and what they were for
+        Item {
+            visible: n.bank
+            x: 552; y: 0; width: 226; height: 396
+            Rectangle { x: 6; y: 6; width: parent.width; height: parent.height; color: Qt.rgba(0.1, 0, 0.05, 0.35) }
+            PixBox { anchors.fill: parent; radius: 12; u: 4; color: Cute.pink; line: Qt.darker(Cute.pink, 1.9) } Rectangle { x: 20; y: 8; width: 198; height: 380; color: "#fff6fa" }
+            Repeater { model: 11; Item { required property int index; y: 22 + index * 34; Rectangle { x: 26; width: 8; height: 8; color: Cute.k("#d9b8c6") } Rectangle { x: 8; y: 2; width: 22; height: 4; color: "#b99aa8" } } }
+            Repeater { model: [[-1, 44], [1, 188]]; Item { id: tn; required property var modelData; visible: modelData[0] < 0 || n.ago > 0; x: modelData[1]; y: 14; width: 24; height: 24; transform: Hop { press: tnm.pressed; high: 4 } PixSprite { anchors.centerIn: parent; art: tn.modelData[0] < 0 ? "larr" : "rarr"; c: 2; body: Cute.accent; accent: "#c23c66" } MouseArea { id: tnm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { n.ago = Math.max(0, n.ago - tn.modelData[0]); n.row = -1; Cute.sfx("tick"); } } } }
+            Text { x: 68; y: 18; width: 120; horizontalAlignment: Text.AlignHCenter; text: n.ago === 0 ? "this week" : n.ago === 1 ? "last week" : "from " + Qt.formatDate(n.monday, "d MMM").toLowerCase(); color: n.ink; font { family: n.theme.font; pixelSize: 15 } }
+            Repeater { model: 7
+                Item { id: pile; required property int index; readonly property real v: n.perDay[index]; readonly property int k: v > 0 ? Math.max(1, Math.round(v / n.dayTop * 9)) : 0; readonly property bool today: !n.ago && index === (new Date().getDay() + 6) % 7
+                    x: 42 + index * 24; y: 44; width: 22; height: 86
+                    Repeater { model: pile.k; Item { required property int index; x: index % 3 === 1 ? 2 : 0; y: 60 - index * 6; Rectangle { x: 0; width: 18; height: 8; color: "#c98a2a" } Rectangle { x: 2; y: 2; width: 14; height: 4; color: "#fbd45f" } Rectangle { x: 4; y: 2; width: 4; height: 2; color: "#fff3c4" } } }
+                    Rectangle { y: 68; width: 20; height: 2; color: Qt.alpha(n.ink, 0.35) }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; y: 73; text: "mtwtfss"[pile.index]; color: pile.today ? "#c23c66" : Qt.alpha(n.ink, 0.55); font { family: n.theme.font; pixelSize: 12 } } } }
+            ListView {
+                x: 40; y: 136; width: 172; height: 200; clip: true; model: n.week; boundsBehavior: Flickable.StopAtBounds; currentIndex: n.row
+                delegate: Rectangle { id: bit; required property var modelData; required property int index; width: 172; height: 34; color: index === n.row ? Cute.butter : "transparent"
+                    Text { x: 4; y: 2; width: 164; elide: Text.ElideRight; textFormat: Text.PlainText; text: (bit.modelData.w || "something") + ", " + Qt.formatDate(new Date(bit.modelData.t), "ddd").toLowerCase(); color: Qt.alpha(n.ink, 0.65); font { family: n.theme.font; pixelSize: 12 } }
+                    Text { x: 4; y: 14; width: 164; horizontalAlignment: Text.AlignRight; text: n.pretty(String(bit.modelData.a)); color: n.ink; font { family: n.theme.font; pixelSize: 17 } }
+                    Rectangle { y: 33; width: 172; height: 1; color: Qt.alpha("#7fb7ee", 0.45) }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { n.row = n.row === bit.index ? -1 : bit.index; Cute.sfx("tick"); } } } }
+            Text { visible: !n.week.length; x: 40; y: 190; width: 172; horizontalAlignment: Text.AlignHCenter; text: "nothing spent!"; color: Qt.alpha(n.ink, 0.5); font { family: n.theme.font; pixelSize: 15 } }
+            Rectangle { x: 40; y: 342; width: 172; height: 2; color: n.ink } Text { x: 40; y: 352; width: 172; horizontalAlignment: Text.AlignRight; text: n.pretty(String(n.weekSum)); color: "#c23c66"; font { family: n.theme.font; pixelSize: 25 } }
         }
 
         // money and units: two price tags, or the list to choose from
@@ -331,14 +401,17 @@ Pop {
         }
         Row {
             anchors.right: parent.right; y: 412; spacing: 8
+            CuteChip { visible: n.bank; text: "take it out"; opacity: n.row >= 0 ? 1 : 0.4; onTapped: n.takeOut() }
+            CuteChip { text: n.bank ? "back to sums" : "piggy bank"; on: true; tint: Cute.pink; onTapped: n.flipBank() }
             CuteChip { text: n.trade ? "back to sums" : "money and units"; on: true; tint: Cute.mint; onTapped: n.flip() }
-            CuteChip { text: "copy"; onTapped: n.copy() }
-            CuteChip { text: "clear"; visible: !n.trade && n.history.length > 0; onTapped: { n.history = []; keep_.restart(); } }
+            CuteChip { text: "copy"; visible: !n.bank; onTapped: n.copy() }
+            CuteChip { text: "clear"; visible: !n.trade && !n.bank && n.history.length > 0; onTapped: { n.history = []; keep_.restart(); } }
         }
     }
     KeyHints {
         theme: n.theme
         hints: n.choosing ? [["a b c", "search"], ["Enter", "pick"], ["Esc", "back"]]
+             : n.bank ? [["Enter", "feed the pig"], ["↑ ↓", "pick"], ["Del", "take out"], ["← →", "week"], ["Ctrl B", "sums"]]
              : n.trade ? [["1 2 3", "amount"], ["a b c", "currency"], ["↑ ↓", "swap"], ["Enter", "copy"], ["Ctrl U", "sums"]]
              : [["1 2 3", "math"], ["Enter", "="], ["↑ ↓", "older"], ["Ctrl C", "copy"], ["Ctrl U", "money & units"], ["Tab", "next"]]
         extra: n.trade && n.kind === "currency" && n.ratesAt ? "rates from " + Qt.formatDate(new Date(n.ratesAt), "d MMM") : ""

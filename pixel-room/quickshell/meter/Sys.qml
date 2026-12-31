@@ -25,8 +25,23 @@ Singleton {
     property double lastBeat: 0
     onBassChanged: {
         let now = Date.now(), rise = bass - lastBass;
-        if (rise > 0.14 && bass > 0.28 && now - lastBeat > 140) { lastBeat = now; beat++; }
+        if (!ears.running && rise > 0.14 && bass > 0.28 && now - lastBeat > 140) { lastBeat = now; beat++; }
         lastBass = bass;
+    }
+    // the beats come from beat.py, which hears a kick right as it starts (cava's come late); without it, from cava as above
+    property bool hearing: false          // music is playing and the desktop shows (the Visualizer says so)
+    property bool deaf: false
+    Process { id: ears; running: s.hearing && !s.deaf; command: ["python3", Qt.resolvedUrl("beat.py").toString().replace("file://", "")]
+        stdout: SplitParser { onRead: s.beat++ }
+        onExited: code => { if (code !== 0 && s.hearing) s.deaf = true; } }
+    // the pink room: tell the wallpaper about each beat, so her phone flashes to the song (at most 4 times a second)
+    property double lastTold: 0
+    FileView { id: beatFile; path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/cute-beat"; atomicWrites: false; printErrors: false; preload: false }
+    onBeatChanged: {
+        let now = Date.now();
+        if (Room.scene !== "pink" || calm || now - lastTold < 250) return;
+        lastTold = now;
+        beatFile.setText(beat + "." + now % 100000 + " " + (songTint.a > 0 ? String(Qt.rgba(songTint.r, songTint.g, songTint.b, 1)) : "-") + "\n");
     }
     // focus mode (Super+Z tells: ipc meter focus true|false; the file is there when this shell starts in the middle of one).
     // In a painted room the pieces stay but keep still; on any other wallpaper they hide.

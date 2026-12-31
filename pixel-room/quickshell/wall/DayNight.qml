@@ -173,8 +173,37 @@ Item {
         function stretch(): void { dnFx.stretchBreak(); }
         function grab(file: string): void { dnFx.grabToImage(r => r.saveToFile(file)); }      // a picture of the room as it is now (for testing)
         function scene(): string { return dnFx.sceneId + (dnFx.visible ? " showing" : " hidden") + ", sun " + dnFx.elev.toFixed(1); }
+        function phone(col: string, flash: real): void { dnFx.songHold = col !== ""; beatOff.stop(); let on = col !== "" && col !== "-"; dnFx.songOn = on ? 1 : 0; if (on) dnFx.songCol = dnFx.phoneCol(col); dnFx.beatNow = col === "" ? 0 : flash; }
+        function beat(): string { return beatFile.last + ", on " + dnFx.songOn.toFixed(2) + ", flash " + dnFx.beatNow; }
         function status(): string { return "busy " + dnFx.busyMin + " min, sleepy " + dnFx.sleepy.toFixed(2) + ", posed " + dnFx.posed; }
     }
+    // her phone flashes to the song (pink room): the desk widgets already listen to the music, and write each beat with the
+    // song's colour into a tiny file ("12 #ff88aa"). No beat for a few seconds: the phone goes back to its own colours.
+    property real songOn: 0
+    property real beatNow: 0
+    property color songCol: "#ffffff"
+    property bool songHold: false                           // testing: ipc room phone COLOUR FLASH (an empty colour lets go)
+    Behavior on songOn { NumberAnimation { duration: 500 } }
+    Behavior on songCol { ColorAnimation { duration: 400 } }
+    DnIo.FileView {
+        id: beatFile; printErrors: false; watchChanges: true
+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/cute-beat"
+        property string last: ""
+        onFileChanged: reload()
+        onLoaded: {
+            let t = text().trim(), v = t.split(" ");
+            if (v.length < 2 || t === last) return;
+            let first = last === ""; last = t;
+            if (!first && !dnFx.songHold && dnFx.sceneId === "pink") dnFx.songBeat(v[1]);
+        }
+    }
+    function phoneCol(c) { let q = Qt.color(c); return Qt.hsva(Math.max(0, q.hsvHue), Math.min(1, q.hsvSaturation * 1.15), Math.max(0.88, q.hsvValue), 1); }      // a lit screen, never a dark one
+    function songBeat(c) {
+        if (c !== "-") { songCol = phoneCol(c); songOn = 1; } else songOn = 0;      // "-": no cover, it flashes in its own colour
+        beatNow = 1; beatOff.restart(); quiet.restart();
+    }
+    Timer { id: beatOff; interval: 70; repeat: true; onTriggered: { dnFx.beatNow = dnFx.beatNow > 0.9 ? 0.55 : dnFx.beatNow > 0.5 ? 0.25 : 0; if (!dnFx.beatNow) stop(); } }     // fades in little steps, like pixel lights
+    Timer { id: quiet; interval: 5000; onTriggered: dnFx.songOn = 0 }
     function stretchBreak() {
         let st = [[5, 520], [0, 200], [5, 620], [0, 260], [5, 480], [0, 900]];
         if (posed && wantPose) { steps = st.concat(steps); return; }          // in focus mode the phone is already down
@@ -310,6 +339,8 @@ Item {
         property variant day: dnDay
         property variant poseDay: dnPoseDay
         property vector4d bright: Qt.vector4d(dnFx.bright, dnFx.vivid, 0, 0)
+        property vector4d song: Qt.vector4d(dnFx.songCol.r, dnFx.songCol.g, dnFx.songCol.b, dnFx.songOn)
+        property vector4d beat: Qt.vector4d(dnFx.beatNow, 0, 0, 0)
         property vector2d vidScale: dnFx.vidScale
         property vector4d zen: dnFx.v4(dnFx.p.zen ? dnFx.hx2(dnFx.p.zen) : null, dnFx.party)      // a = New Year fireworks
         property vector4d hor: dnFx.v4(dnFx.p.hor ? dnFx.hx2(dnFx.p.hor) : null, 1)

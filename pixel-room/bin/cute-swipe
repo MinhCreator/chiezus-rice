@@ -1,0 +1,19 @@
+#!/bin/bash
+# What a three-finger swipe up or down does (hypr/config/gestures.lua).
+#   cute-swipe down     pull the island open (whatever else is open is put away first)
+#   cute-swipe up       put away what is open (island, panel, pop-up); nothing open: all workspaces
+q() { qs -c overview ipc call "$@" 2>/dev/null; }
+layers=$(hyprctl layers -j | jq -r '.[].levels[][].namespace')
+seen() { grep -qxE "$1" <<<"$layers"; }
+seen 'cute-(cam|drop|paint|gate|welcome)' && exit 0          # busy with a screenshot, a drawing, a password or the welcome: leave it alone
+isl=$(q bar status | jq -r '.island // ""')
+away() {        # true = something was put away
+    if [[ "$(q panel status)" != none* ]]; then q panel close; return 0; fi
+    [ "$(q pops close)" = closed ]
+}
+case "$1" in
+down) if away; then sleep 0.3; elif seen overview; then q overview close; exit; fi
+    if [ -z "$isl" ]; then q launcher toggle; elif [ "$isl" = closed ]; then q bar island; fi ;;      # no island (another bar style): the launcher
+up) if [[ "$isl" == open* ]]; then q bar island; elif ! away && ! seen overview; then q overview toggle; fi ;;
+*) sed -n '2,4p' "$0" ;;
+esac

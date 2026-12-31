@@ -61,7 +61,7 @@ Singleton {
     readonly property string soft: me.softFont === "pixel" ? font : fontPick.soft || "Fredoka"        // long texts (lyrics, letters): soft or pixel, chosen in the workshop
     // my own choices, from the settings workshop (Workshop.qml writes me.json)
     property var me: ({})
-    readonly property var meDefaults: ({ name: "", softFont: "soft", barSong: true, barClock: "hover", barSeconds: true, barBattery: true, barGhosts: "hover", barSkin: "pac", barEqBars: 4, barLayout: "middle", barBell: false, barTray: false, barEdge: "mint", barEars: true, notesCorner: "bottom right", osdSpot: "bottom", wallEvery: 0 })
+    readonly property var meDefaults: ({ sysButtons: ["wifi", "bt", "air", "night", "awake", "dnd", "show", "time"], sysParts: ["buttons", "light", "sound", "mic", "music", "power"], sysHide: ["mic", "music"], sysHue: "auto", sysWho: "ghost", name: "", softFont: "soft", barSong: true, barClock: "hover", barSeconds: true, barBattery: true, barGhosts: "hover", barSkin: "pac", barEqBars: 4, barLayout: "middle", barBell: false, barTray: false, barEdge: "mint", barEars: true, notesCorner: "bottom right", osdSpot: "bottom", wallEvery: 0 })
     function pref(k) { return me[k] ?? meDefaults[k]; }
     function setPref(k, v) { let m = Object.assign({}, me); m[k] = v; me = m; meFile.setText(JSON.stringify(m, null, 2) + "\n"); }
     FileView { id: meFile; path: Quickshell.shellPath("me.json"); watchChanges: true; printErrors: false; onFileChanged: reload(); onLoaded: try { t.me = JSON.parse(text()); } catch (e) {} }

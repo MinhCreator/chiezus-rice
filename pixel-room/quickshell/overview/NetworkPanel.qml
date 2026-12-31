@@ -2,7 +2,8 @@
 // (closer and bigger = stronger signal, ♥ = saved). Hold a planet to connect (or disconnect); new ones ask
 // for the password below after a normal click.
 // Right click a planet, the UFO or a ship: a little menu (connect, forget, password, join by itself, copy...).
-// Keys: left Wi-Fi, right Bluetooth · Esc.
+// The stopwatch button (S): the UFO races and Ookla measures the internet (speedrace.py). No internet: the UFO breaks down until it's back.
+// Keys: left Wi-Fi, right Bluetooth · S speed race · Esc.
 // Office networks (802.1x) ask for a name and password here (nmcli, PEAP + MSCHAPv2, the usual kind, e.g. eduroam).
 // Pairing a new Bluetooth device runs bluetoothctl as the pairing helper, so codes show up here.
 // A Wi-Fi that wants you to sign in first (cafés, hotels) gets a sign above the UFO.
@@ -44,10 +45,34 @@ CutePanel {
     Process {
         id: portalCheck
         command: ["nmcli", "networking", "connectivity", "check"]
-        stdout: StdioCollector { onStreamFinished: w.portal = text.trim() === "portal" }
+        stdout: StdioCollector { onStreamFinished: { w.net = text.trim(); w.portal = w.net === "portal"; } }
     }
-    Timer { running: w.shown && !w.blue && !!w.here; repeat: true; triggeredOnStart: true; interval: 20000; onTriggered: if (!portalCheck.running) portalCheck.running = true }
-    onHereChanged: { portal = false; if (here && shown && !portalCheck.running) portalCheck.running = true; }
+    Timer { running: w.shown && !w.blue; repeat: true; triggeredOnStart: true; interval: 20000; onTriggered: if (!portalCheck.running) portalCheck.running = true }
+    onHereChanged: { portal = false; recheck.restart(); }
+    Timer { id: recheck; interval: 1800; onTriggered: if (w.shown && !portalCheck.running) portalCheck.running = true }
+    // ---- no internet: the UFO is broken, and the alien gets out to repair it
+    property string net: ""
+    readonly property bool broken: power && !blue && /^(none|limited)$/.test(Panels.force.net !== undefined ? Panels.force.net : net)
+    onBrokenChanged: if (broken) stopRace(); else if (shown && power && !blue) { Cute.sfx("ok"); ufoHop.go(); }
+    property int tock: 0                // the hammering, the smoke
+    Timer { running: w.broken && w.shown; repeat: true; interval: 260; onTriggered: w.tock++ }
+    // ---- the speed race: the UFO flies as fast as the internet is
+    property string race: ""            // "", warm, down, up, done
+    property real mbps: 0
+    property var score: [0, 0, 0]       // down, up, ping
+    property real part: 0
+    readonly property bool racing: race === "warm" || race === "down" || race === "up"
+    function startRace() { if (racer.running || !power || blue || broken) return; tip = note = ""; asking = null; mbps = 0; race = "warm"; racer.command = ["python3", Quickshell.shellPath("speedrace.py")]; racer.running = true; }
+    function stopRace() { racer.running = false; race = ""; }
+    function lap(line) {
+        let a = line.trim().split(" ");
+        if (a[0] === "down" || a[0] === "up") { race = a[0]; mbps = Number(a[1]); part = Number(a[2]); }
+        else if (a[0] === "done") { score = a.slice(1).map(Number); race = "done"; Cute.sfx("yay"); let c = sky.mapToItem(null, cx, cy); burst(c.x, c.y, true); }
+        else if (a[0] === "warm") race = a[0];
+        else { race = ""; Cute.sfx("bad"); note = a[0] === "missing" ? "install ookla-speedtest-bin first" : "the race didn't work, try again?"; }
+    }
+    Process { id: racer; stdout: SplitParser { onRead: l => w.lap(l) } }
+    Connections { target: Panels; function onForceChanged() { if (Panels.force.race) w.lap(Panels.force.race); } }
 
     // ---- Bluetooth pairing codes: bluetoothctl is the pairing helper while a new device pairs
     property string btctl: "bluetoothctl"
@@ -103,7 +128,7 @@ CutePanel {
         return l.sort((a, b) => String(a.name).localeCompare(String(b.name)));
     }
     onWifiChanged: if (wifi) wifi.scannerEnabled = true
-    Component.onDestruction: { if (wifi) wifi.scannerEnabled = false; if (bt && bt.discovering) bt.discovering = false; if (pairer.running) { say("quit"); pairer.running = false; } }
+    Component.onDestruction: { if (wifi) wifi.scannerEnabled = false; if (bt && bt.discovering) bt.discovering = false; if (pairer.running) { say("quit"); pairer.running = false; } racer.running = false; }
 
     function isOpen(n) { return n.security === WifiSecurityType.Open || n.security === WifiSecurityType.Owe; }
     function office(n) { return [WifiSecurityType.Wpa2Eap, WifiSecurityType.WpaEap, WifiSecurityType.Wpa3SuiteB192, WifiSecurityType.DynamicWep, WifiSecurityType.Leap].indexOf(n.security) >= 0; }
@@ -197,6 +222,7 @@ CutePanel {
         let k = Vim.key(e, false);
         if (k === Qt.Key_Left) { if (w.blue) { w.flip(false); w.pick = -1; } }
         else if (k === Qt.Key_Right) { if (!w.blue) { w.flip(true); w.pick = -1; } }
+        else if (k === Qt.Key_S) { if (w.racing) w.stopRace(); else w.startRace(); }
         else if (k === Qt.Key_Down) w.choose(1);
         else if (k === Qt.Key_Up) w.choose(-1);
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && w.pick >= 0 && w.around[w.pick]) { w.tip = ""; w.tap(w.around[w.pick]); }
@@ -279,7 +305,7 @@ CutePanel {
             property real sweep: 0
             SequentialAnimation on sweep { running: w.shown && !w.blue && w.power; loops: Animation.Infinite
                 NumberAnimation { to: 1; duration: 1500; easing.type: Easing.InOutSine } NumberAnimation { to: -1; duration: 3000; easing.type: Easing.InOutSine } NumberAnimation { to: 0; duration: 1500; easing.type: Easing.InOutSine } }
-            x: 24 + w.cx - 120 + Math.round(sweep * 30 / 6) * 6; y: high; width: 240; height: 120; opacity: w.power ? (w.lamp ? 0.2 : 0.14) : 0
+            x: 24 + w.cx - 120 + Math.round(sweep * 30 / 6) * 6; y: high; width: 240; height: 120; opacity: w.power && !w.race && !w.broken ? (w.lamp ? 0.2 : 0.14) : 0
             onPaint: { let g = getContext("2d"); g.clearRect(0, 0, width, height); g.fillStyle = String(Cute.butter); for (let y = 0; y < 20; y++) { let r = 30 + y * 4.5; g.fillRect(Math.round((120 - r) / 6) * 6, y * 6, Math.round(2 * r / 6) * 6, 6); } }
         }
     ]
@@ -292,7 +318,8 @@ CutePanel {
         id: sky
         property int busy: 0            // planets under the mouse: the galaxy waits
         anchors.fill: parent
-        opacity: w.power ? 1 : 0.35
+        opacity: w.race ? 0 : w.power ? 1 : 0.35
+        visible: opacity > 0       // the race has the sky to itself
         Behavior on opacity { NumberAnimation { duration: 250 } }
         Item {                          // orbits and signal waves, drawn small and blown up = pixels
             width: w.bodyW; height: 400
@@ -340,7 +367,7 @@ CutePanel {
                 Component.onCompleted: pop = 1
                 Behavior on pop { NumberAnimation { duration: 420; easing.type: Easing.OutBack } }
                 x: w.cx + Math.cos(a) * 275 * reach; y: w.cy + Math.sin(a) * 170 * reach
-                scale: pop
+                scale: pop; opacity: w.broken ? 0.45 : 1
                 property real hold: 0           // 0..1 while you keep pressing
                 readonly property int lit: Math.round(hold * 24)
                 onLitChanged: if (lit > 0 && lit % 6 === 0 && lit < 24) Cute.sfx("tick")
@@ -586,15 +613,34 @@ CutePanel {
         }
         PixSprite {
             transform: Hop { id: ufoHop; press: cm.pressed }
-            art: "ufo"; c: 5; body: w.blue ? Cute.pink : Cute.mint; accent: w.power ? Cute.butter : Cute.overlay0; look: w.look; alive: w.shown && w.power
-            x: w.cx - width / 2; y: w.cy - 64 + (lamp ? 4 : 0)
-            mood: !w.power ? "sleepy" : cm.containsMouse ? "happy" : "awake"
+            art: "ufo"; c: 5; body: w.blue ? Cute.pink : Cute.mint; accent: w.power && !w.broken ? Cute.butter : Cute.overlay0; look: w.racing ? 1 : w.look; alive: w.shown && w.power && !w.broken
+            x: w.cx - width / 2; y: w.cy - 64 + (w.broken ? 10 : lamp ? 4 : 0)
+            CatHat { visible: Panels.party(clock.date); kind: "party"; c: 5; ox: 3; oy: 1 }
+            Repeater {                          // smoke
+                model: w.broken ? 5 : 0
+                Rectangle { required property int index; readonly property int f: (w.tock + index * 2) % 10; x: 88 + (index % 3) * 10 + (f % 4 < 2 ? 0 : 5); y: 14 - f * 6; width: f > 5 ? 15 : 10; height: width; color: Cute.isLight ? "#c3b2ea" : "#cbbfe6"; opacity: 0.75 - f * 0.07 }
+            }
+            mood: w.racing ? "happy" : !w.power || w.broken ? "sleepy" : cm.containsMouse ? "happy" : "awake"
             MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onPressed: e => { if (e.button === Qt.RightButton && w.here) w.menuAt(w.here, cm, e.x, e.y); }
                 onContainsMouseChanged: if (w.here && !w.note) w.tip = containsMouse ? "right click for more" : "" }
         }
+        Item {                                  // the mechanic: a little alien outside, tapping the ship with a wrench
+            visible: w.broken
+            readonly property bool hit: w.tock % 4 < 2
+            x: w.cx - 118; y: w.cy - 34
+            Canvas {
+                width: 44; height: 52
+                readonly property string key: [Cute.crust, Cute.mint, Cute.accent].join()
+                onKeyChanged: requestPaint(); Component.onCompleted: requestPaint()
+                onPaint: { let g = getContext("2d"), R = ["....a......", "....o......", "..ooooo....", ".obbbbbo...", "obwobwobo..", "obbbbbbbo..", ".obbmbbo...", "..ooooo....", "..osssoo...", ".osssssbo..", "..ossso....", "..obobo....", "..oo.oo...."], c = { a: Cute.butter, o: Cute.crust, b: Cute.mint, w: "#ffffff", m: Cute.crust, s: Cute.accent };
+                    g.clearRect(0, 0, width, height); for (let y = 0; y < R.length; y++) for (let x = 0; x < R[y].length; x++) { let k = R[y][x]; if (k === ".") continue; g.fillStyle = String(c[k]); g.fillRect(x * 4, y * 4, 4, 4); } }
+            }
+            PixSprite { art: "wrench"; c: 3; x: parent.hit ? 34 : 28; y: parent.hit ? 20 : 8; accent: "#ffffff"; body: "#ffffff" }
+            Repeater { model: parent.hit ? 3 : 0; Rectangle { required property int index; x: 52 + index * 5; y: [14, 24, 8][index]; width: 4; height: 4; color: Cute.butter } }
+        }
         Repeater {                              // the tractor beam: little lights fall from the UFO, more when things download fast
-            model: w.power && !w.blue && w.here ? 8 : 0
+            model: w.power && !w.blue && w.here && !w.broken && !w.racing ? 8 : 0
             Rectangle {
                 id: beamBit
                 required property int index
@@ -611,12 +657,12 @@ CutePanel {
             Text { anchors.horizontalCenter: parent.horizontalCenter; textFormat: Text.PlainText; width: Math.min(implicitWidth, 210); elide: Text.ElideRight; color: Cute.text; font { family: Cute.font; pixelSize: 19 }
                 text: !w.power ? "sleeping" : w.blue ? "mothership" : w.here ? w.here.name : "not connected" }
             Row {                               // live speed while connected
-                visible: w.power && !w.blue && !!w.here && w.rates.length > 0
+                visible: w.power && !w.blue && !!w.here && w.rates.length > 0 && !w.racing
                 anchors.horizontalCenter: parent.horizontalCenter; spacing: 10
                 Text { text: "↓ " + w.rate(w.rates[0] || 0); color: Cute.isLight ? Qt.darker(Cute.mint, 1.9) : Cute.mint; font { family: Cute.font; pixelSize: 12 } }
                 Text { text: "↑ " + w.rate(w.rates[1] || 0); color: Cute.isLight ? Qt.darker(Cute.pink, 1.9) : Cute.pink; font { family: Cute.font; pixelSize: 12 } } }
             Text { anchors.horizontalCenter: parent.horizontalCenter; color: Cute.isLight ? Qt.darker(w.hue, 1.9) : w.hue; font { family: Cute.font; pixelSize: 13 }
-                text: w.note || w.tip || (!w.power ? "zzZ" : w.blue ? (w.bt.discovering ? "radar on, looking for ships…" : !w.around.length ? "no ships yet, press the magnifier!" : w.around.filter(d => d.connected).length ? w.around.filter(d => d.connected).length + " docked · hold a ship to undock" : "hold a ship to dock it") : w.here ? "connected · " + Math.round(w.here.signalStrength * 100) + "%" : w.around.length ? "pick a planet!" : "looking around…") }
+                text: w.note || w.tip || (!w.power ? "zzZ" : w.broken ? "no internet, fixing it..." : w.blue ? (w.bt.discovering ? "radar on, looking for ships…" : !w.around.length ? "no ships yet, press the magnifier!" : w.around.filter(d => d.connected).length ? w.around.filter(d => d.connected).length + " docked · hold a ship to undock" : "hold a ship to dock it") : w.here ? "connected · " + Math.round(w.here.signalStrength * 100) + "%" : w.around.length ? "pick a planet!" : "looking around…") }
         }
     }
 
@@ -640,6 +686,14 @@ CutePanel {
             PixBox { anchors.fill: parent; radius: 16; color: w.power ? w.hue : Qt.alpha(Cute.shade, 0.7) }
             PixIcon { anchors.centerIn: parent; icon: "󰐥"; size: 26; color: w.power ? Cute.crust : Cute.text }
             MouseArea { id: pw1; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: w.toggle() }
+        }
+        Item {                          // speed race
+            visible: !w.blue && w.power
+            width: 48; height: 48
+            transform: Hop { press: rm.pressed }
+            PixBox { anchors.fill: parent; radius: 16; color: w.racing ? w.hue : Qt.alpha(Cute.shade, 0.7) }
+            PixIcon { anchors.centerIn: parent; icon: "󰓅"; size: 26; color: w.racing ? Cute.crust : Cute.text }
+            MouseArea { id: rm; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.click(); if (w.racing) w.stopRace(); else w.startRace(); } }
         }
         Item {
             id: finder
@@ -850,4 +904,11 @@ CutePanel {
         MouseArea { id: psm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { Cute.click(); w.close(); Quickshell.execDetached(["xdg-open", "http://nmcheck.gnome.org/check_network_status.txt"]); } }
     }
 
+    SystemClock { id: clock; precision: SystemClock.Hours }
+    SpeedRace {
+        visible: w.racing || w.race === "done"
+        x: -18; y: -16; width: 716; height: 436
+        race: w.race; mbps: w.mbps; part: w.part; score: w.score; hue: w.hue; on: w.shown && visible; party: Panels.party(clock.date)
+        onClosed: w.race = ""
+    }
 }

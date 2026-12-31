@@ -30,9 +30,10 @@ Scope {
         function toggle(name: string): void { Panels.toggle(name); }
         function open(name: string): void { Panels.open(name); }
         function equalizer(): void { music.eqOpen = true; Panels.open("music"); }
+        function tryit(key: string, value: string): void { Panels.test(key, value); }     // for testing: party 1 · boom 1 · hour 18.5 · wet 1 · hot 92 · charge 0.97 · plug 1 · loud 1 · net none · race "down 80 0.4" · bloom 1 · month 1 · needle 120   (empty value = real again)
         function next(): void { Panels.step(1); }
         function previous(): void { Panels.step(-1); }
-        function systemPage(p: string): void { if (sysL.item) sysL.item.page = p; }       // for testing: home, notes, power, time
+        function systemPage(p: string): void { if (sysL.item) { let a = p.split(":"); sysL.item.page = a[0]; if (a[1]) sysL.item.drawer = a[1]; } }       // for testing: home, notes, time, edit (edit:sliders, edit:ghost)
         function netPick(d: int): string { let n = netL.item; if (!n) return "closed"; n.choose(d); return n.pick + " " + n.tip; }   // for testing: like ↓ / ↑ in the Wi-Fi panel
         function close(): void { Panels.current = ""; }
         function status(): string { return (Panels.current || "none") + " " + (Panels.current ? Panels.info : "") + (Panels.fading.length ? " fading=" + Panels.fading : ""); }

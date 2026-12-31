@@ -9,6 +9,8 @@ import qs
 // The top bar as one little pixel island in the middle (setting barMode: "island").
 // Small: just the workspace number, or only the dancer while music plays.
 // Click it and it grows into a grid of tiles: workspaces, weather / clock / battery, the song, quick buttons.
+// Opened with Super+I (or a click) it also takes the keyboard: arrows or h j k l move the little frame, Enter presses, Space = play / pause,
+// 1-0 = workspace, Esc closes. The other letters do what they do with Super (`letters_`): S calendar, M music, V volume...
 Item {
     id: isl
     required property var bar                  // CuteBar's Scope: workspaces, weather, battery, player...
@@ -24,6 +26,63 @@ Item {
     readonly property bool busy: grow.running
     function toggle() { Cute.click(); pinned = !pinned; }
     function shut() { pinned = false; bye.stop(); }
+    // ---- the keyboard (CuteBar gives it to us while pinned): `row` / `col` = the tile with the frame round it
+    property int row: 0
+    property int col: 0
+    property int redo: 0                        // buttons were made anew (play / pause, quiet): look again where the frame is
+    property bool keysOn: false                 // a key was used: show the frame
+    onPinnedChanged: { if (pinned) { row = 0; col = Math.max(0, line_(0).findIndex(x => x.here)); keysOn = false; keys.forceActiveFocus(); } else keysOn = false; }
+    readonly property var lanes: tileList.filter(k => ["ws", "info", "song", "quick"].includes(k))
+    function line_(r) {                         // the things you can press in that row
+        let k = lanes[r], kids = q => { let l = []; for (let i = 0; i < q.count; i++) l.push(q.itemAt(i)); return l; };
+        return k === "ws" ? kids(roomsR) : k === "info" ? [wxT, clk, batT] : k === "song" ? (songT.p ? [songT].concat(kids(songKeys)) : [songT]) : k === "quick" ? kids(quicks) : [];
+    }
+    function spot() { return line_(row)[col] ?? null; }
+    function midX(it) { return it.mapToItem(grid, it.width / 2, 0).x; }
+    // the same letters as my Super shortcuts (keybinds.lua), without Super; h j k l move, so those four stay out
+    readonly property string qs_: "qs -c overview ipc call "
+    readonly property var letters_: ({
+        [Qt.Key_S]: qs_ + "panel toggle calendar", [Qt.Key_M]: qs_ + "panel toggle music", [Qt.Key_V]: qs_ + "panel toggle volume", [Qt.Key_N]: qs_ + "panel toggle network", [Qt.Key_B]: qs_ + "panel toggle system",
+        [Qt.Key_W]: "$HOME/.local/bin/cute-wall pick", [Qt.Key_Comma]: qs_ + "workshop toggle ''", [Qt.Key_O]: "quiet",
+        [Qt.Key_C]: "$HOME/.local/bin/cute-clip toggle", [Qt.Key_D]: qs_ + "launcher toggle", [Qt.Key_Period]: qs_ + "emoji toggle", [Qt.Key_Slash]: qs_ + "keys toggle",
+        [Qt.Key_Z]: "$HOME/.local/bin/focus-mode", [Qt.Key_T]: "$HOME/.local/bin/theme-toggle", [Qt.Key_E]: "$HOME/.local/bin/burrow", [Qt.Key_F]: "zen-browser", [Qt.Key_X]: "$HOME/.local/bin/dropterm" })
+    readonly property var tileOf: ({ [Qt.Key_O]: "dnd", [Qt.Key_S]: "calendar", [Qt.Key_M]: "music", [Qt.Key_W]: "wall", [Qt.Key_Comma]: "workshop" })
+    property string goes: ""
+    Timer { id: hopT; interval: 170; onTriggered: { isl.shut(); goT.restart(); } }        // the frame hops to its tile, the island closes...
+    Timer { id: goT; interval: 90; onTriggered: { let c = isl.goes; isl.goes = ""; if (c) Quickshell.execDetached(["env", "-u", "MALLOC_CONF", "-u", "__EGL_VENDOR_LIBRARY_FILENAMES", "sh", "-c", c]); } }       // ...and it opens once the keyboard is free
+    function goLetter(k) {
+        let c = letters_[k]; if (!c) return false;
+        if (goes) return true;
+        Cute.click();
+        let r = lanes.indexOf("quick"), i = tileOf[k] && ready && r >= 0 ? line_(r).findIndex(x => x.modelData.act === tileOf[k]) : -1;
+        if (i >= 0) { row = r; col = i; keysOn = true; mark.bump(); }
+        if (c === "quiet") { bar.quiet(); return true; }                                   // that one you want to see change
+        goes = c; if (i >= 0) hopT.restart(); else { shut(); goT.restart(); }
+        return true;
+    }
+    function press(e) {
+        let k = Vim.key(e, false), l = line_(row);
+        if (!pinned || e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return false;
+        if (k === Qt.Key_Escape) { shut(); Cute.sfx("off"); return true; }
+        if (k >= Qt.Key_0 && k <= Qt.Key_9) { if (!e.isAutoRepeat) { let n = k === Qt.Key_0 ? 10 : k - Qt.Key_0; Cute.click(); if (n !== bar.here) bar.go(n); } return true; }
+        if (k === Qt.Key_Space) { if (!e.isAutoRepeat && bar.player) { Cute.click(); bar.player.togglePlaying(); } return true; }
+        if (k === Qt.Key_I && !e.isAutoRepeat) { shut(); Cute.sfx("off"); return true; }
+        if (letters_[k]) return e.isAutoRepeat || goLetter(k);
+        if (!ready || !l.length) return false;
+        if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (e.isAutoRepeat) return true; if (!keysOn) { keysOn = true; return true; } let it = spot(); if (it) { mark.bump(); it.hit(); } return true; }
+        if (![Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down].includes(k)) return false;
+        Cute.sfx("tick");
+        if (!keysOn) { keysOn = true; return true; }              // the first key only shows where you are
+        if (k === Qt.Key_Left || k === Qt.Key_Right) col = (col + (k === Qt.Key_Right ? 1 : -1) + l.length) % l.length;
+        else {                                                    // up / down: whatever is nearest below or above
+            let from = midX(spot() ?? l[0]), r = (row + (k === Qt.Key_Down ? 1 : -1) + lanes.length) % lanes.length, to = line_(r), best = 0;
+            to.forEach((it, i) => { if (Math.abs(midX(it) - from) < Math.abs(midX(to[best]) - from)) best = i; });
+            row = r; col = best;
+        }
+        return true;
+    }
+    readonly property bool keysHere: keys.activeFocus
+    Item { id: keys; Keys.onPressed: e => { e.accepted = isl.press(e); } }
     // the tiles show only once the box has finished growing
     property bool ready: false
     onOpenChanged: { ready = false; if (open) { settle.restart(); news = ""; newsT.stop(); } else settle.stop(); }
@@ -67,7 +126,7 @@ Item {
     function tellOwn(k, art, tint, title, sub) { if (!newsOn || open || (Cute.dnd && (k === "update" || k === "plug" || k === "phones"))) return;      // quiet mode: only what u asked for (timers, events, low battery)
         newsArt = art; newsTint = tint; newsTitle = title; newsSub = sub; tell(k); newsT.interval = k === "shot" ? 4200 : 5200; newsT.restart(); }
     Connections { target: Kitchen
-        function onDingChanged() { if (Kitchen.ding) isl.tellOwn("timer", "bigstar", Cute.butter, "ding! it's ready", Kitchen.clock(Kitchen.full) + " is over"); }
+        function onBaked(what, full) { isl.tellOwn("timer", "bigstar", Cute.butter, what ? what + " is ready!" : "ding! it's ready", Kitchen.clock(full) + " is over"); }
         function onPhaseChanged() { isl.tellOwn("pomo", "tomato", Cute.warn, Kitchen.phase === 0 ? "back to work" : "break time", Kitchen.phase === 0 ? Kitchen.plan[0] + " minutes" : Kitchen.plan[Kitchen.phase] + " minutes of rest"); } }
     property var toldEvents: ({})               // "date title time" -> told, so each thing pops once
     Timer { interval: 30000; running: true; repeat: true; triggeredOnStart: true
@@ -124,18 +183,18 @@ Item {
     readonly property bool liveOn: Cute.pref("islandLive") ?? true
     property bool liveTest: false              // bar islandNews live: a make-believe timer for 10 s
     Timer { id: liveTestT; interval: 10000; onTriggered: { isl.liveTest = false; isl.buddyTest = false; } }
-    readonly property string act: liveTest ? "timer" : !liveOn ? "" : Kitchen.end > 0 ? "timer" : Kitchen.pEnd > 0 ? "pomo" : Kitchen.t0 > 0 ? "watch" : ""
+    readonly property string act: liveTest ? "timer" : !liveOn ? "" : Kitchen.soon ? "timer" : Kitchen.pEnd > 0 ? "pomo" : Kitchen.t0 > 0 ? "watch" : ""
     readonly property string actArt: act === "pomo" ? (Kitchen.phase === 0 ? "tomato" : "mug") : act === "watch" ? "chick" : "egg"
     readonly property color actTint: act === "pomo" && Kitchen.phase === 0 ? Cute.warn : act === "pomo" ? Cute.mint : Cute.butter
-    readonly property string actTime: liveTest ? "04:32" : act === "timer" ? Kitchen.clock(Kitchen.timeLeft) : act === "pomo" ? Kitchen.clock(Kitchen.pomoLeft) : act === "watch" ? Kitchen.clock(Kitchen.watch) : ""
-    readonly property real actFrac: liveTest ? 0.6 : act === "timer" ? Kitchen.timeLeft / Math.max(1, Kitchen.full) : act === "pomo" ? Kitchen.pomoLeft / Math.max(1, Kitchen.phaseLen) : act === "watch" ? Kitchen.watch / 1000 % 60 / 60 : 0
+    readonly property string actTime: liveTest ? "04:32" : act === "timer" ? Kitchen.clock(Kitchen.soon ? Math.max(0, Kitchen.soon.end - Kitchen.now) : 0) : act === "pomo" ? Kitchen.clock(Kitchen.pomoLeft) : act === "watch" ? Kitchen.clock(Kitchen.watch) : ""
+    readonly property real actFrac: liveTest ? 0.6 : act === "timer" ? (Kitchen.soon ? Math.max(0, Kitchen.soon.end - Kitchen.now) / Math.max(1, Kitchen.soon.full) : 0) : act === "pomo" ? Kitchen.pomoLeft / Math.max(1, Kitchen.phaseLen) : act === "watch" ? Kitchen.watch / 1000 % 60 / 60 : 0
     property bool buddyTest: false
     readonly property bool buddy: !!act && (dancing || buddyTest) && !open          // two things at once: the timer hops into its own little bubble
     function openTimer() { Cute.click(); Quickshell.execDetached(["qs", "-c", "overview", "ipc", "call", "tools", "toggle", "timer"]); }
 
     // ---- a dot in the corner while something listens to the mic (peach) or films the screen (red)
     PwObjectTracker { objects: Pipewire.nodes.values.filter(n => n.isStream || !n.isSink) }
-    readonly property bool micBusy: Pipewire.nodes.values.some(n => { let p = n.properties || {}; return p["media.class"] === "Stream/Input/Audio" && p["stream.capture.sink"] !== "true" && !/cava/i.test((p["application.name"] || "") + (p["node.name"] || "")); })
+    readonly property bool micBusy: Pipewire.nodes.values.some(n => { let p = n.properties || {}; return p["media.class"] === "Stream/Input/Audio" && p["stream.capture.sink"] !== "true" && !/cava|cute-beat/i.test((p["application.name"] || "") + (p["node.name"] || "")); })
     readonly property bool castBusy: Pipewire.nodes.values.some(n => { let p = n.properties || {}; return p["media.class"] === "Video/Source" && !/^v4l2/.test(p["node.name"] || n.name || ""); })
     property bool filming: false
     Process { id: recChk; command: ["sh", "-c", "f=${XDG_CACHE_HOME:-$HOME/.cache}/cute/recording/rec_pid; [ -s \"$f\" ] && kill -0 \"$(cat \"$f\")\" 2>/dev/null && echo y"]
@@ -487,9 +546,12 @@ Item {
                 Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
             }
             Repeater {
+                id: roomsR; onItemAdded: isl.redo++
                 model: wsBar.count
                 Item {
                     id: room
+                    signal hit()
+                    onHit: { Cute.click(); if (!room.here) bar.go(room.n); }
                     required property int index
                     readonly property int n: index + 1
                     readonly property bool here: n === bar.here
@@ -607,7 +669,7 @@ Item {
                 Text { width: parent.width; elide: Text.ElideRight; text: bar.track || "nothing playing"; color: Cute.text; font { family: Cute.font; pixelSize: 15 } }
                 Text { width: parent.width; elide: Text.ElideRight; text: songT.p ? (songT.p.trackArtist || "") : ""; color: Cute.subtext; font { family: Cute.font; pixelSize: 12 } } }
             Row { visible: !!songT.p; anchors { right: parent.right; rightMargin: 10 } y: 12; spacing: 6
-                Repeater { model: [["󰒮", "prev"], [bar.playing ? "󰏤" : "󰐊", "play"], ["󰒭", "next"]]
+                Repeater { id: songKeys; onItemAdded: isl.redo++; model: [["󰒮", "prev"], [bar.playing ? "󰏤" : "󰐊", "play"], ["󰒭", "next"]]
                     Tile { id: pb; required property var modelData; width: 32; height: 32; hue: modelData[1] === "play" ? Cute.pink : "transparent"
                         onHit: { if (modelData[1] === "prev") songT.p.previous(); else if (modelData[1] === "next") songT.p.next(); else songT.p.togglePlaying(); }
                         Text { anchors.centerIn: parent; text: pb.modelData[0]; color: pb.filled ? Cute.crust : Cute.text; font { family: Cute.font; pixelSize: 15 } } } } }
@@ -640,6 +702,7 @@ Item {
             visible: isl.tile("quick"); y: grid.rowY("quick")
             spacing: 6
             Repeater {
+                id: quicks; onItemAdded: isl.redo++
                 model: [
                     { icon: Cute.dnd ? "󰂛" : "󰂚", c: Cute.butter, on: Cute.dnd, act: "dnd" },
                     { icon: "󰃭", c: Cute.mint, on: false, act: "calendar" },
@@ -666,6 +729,34 @@ Item {
                         Text { id: cnt; anchors.centerIn: parent; text: bar.letters > 99 ? "99" : bar.letters; color: Cute.crust; font { family: Cute.font; pixelSize: 10 } } }
                 }
             }
+        }
+        Item {                          // the frame that hops from tile to tile (keyboard)
+            id: mark
+            readonly property Item on: isl.keysOn && isl.ready && isl.pinned && isl.redo >= 0 ? isl.spot() : null
+            readonly property point at: { if (!on) return Qt.point(0, 0); let p = on, x = 0, y = 0; while (p && p !== grid) { x += p.x; y += p.y; p = p.parent; } return Qt.point(x, y); }      // follows the rows by itself
+            visible: !!on; z: 9
+            property real mx: at.x - 2
+            property real my: at.y - 2
+            property real mw: (on ? on.width : 40) + 4
+            property real mh: (on ? on.height : 40) + 4
+            Behavior on mx { enabled: mark.settled; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } } Behavior on my { enabled: mark.settled; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+            Behavior on mw { enabled: mark.settled; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } } Behavior on mh { enabled: mark.settled; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+            x: Math.round(mx / 2) * 2; y: Math.round(my / 2) * 2; width: Math.round(mw / 2) * 2; height: Math.round(mh / 2) * 2
+            property bool settled: false        // appears in place, glides only after that
+            onVisibleChanged: if (visible) setl.restart(); else settled = false
+            Timer { id: setl; interval: 40; onTriggered: mark.settled = mark.visible }
+            property bool down: false
+            function bump() { down = true; upT.restart(); }
+            Timer { id: upT; interval: 110; onTriggered: mark.down = false }
+            readonly property color ink: Cute.isLight ? Cute.accent : Cute.butter
+            Repeater { model: 4; Item {         // four pixel corners
+                required property int index
+                readonly property bool r_: index % 2 === 1
+                readonly property bool b_: index > 1
+                readonly property int in_: mark.down ? 2 : 0
+                x: r_ ? mark.width - 10 - in_ : in_; y: b_ ? mark.height - 10 - in_ : in_; width: 10; height: 10
+                Rectangle { y: parent.b_ ? 8 : 0; width: 10; height: 2; color: mark.ink } Rectangle { x: parent.r_ ? 8 : 0; width: 2; height: 10; color: mark.ink } } }
+            PixSprite { art: "love"; c: 1; body: mark.ink; accent: mark.ink; x: Math.round(mark.width / 2 - width / 2); y: -4 + (isl.bar.tick % 2 ? 0 : -2) }
         }
     }
     }

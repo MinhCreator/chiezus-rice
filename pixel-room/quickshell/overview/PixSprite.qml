@@ -16,11 +16,12 @@ Canvas {
     property bool shut: false
     property int wave: 0
     property bool lamp: false
-    readonly property var rows: Pix.art[art] || []
+    property int wide: 0                // chubbier: this many extra dots on each side (the ghost after a good meal)
+    readonly property var rows: { let r = Pix.art[art] || []; return wide > 0 ? r.map(t => t.slice(0, 4) + t[4].repeat(wide) + t.slice(4, -4) + t[t.length - 5].repeat(wide) + t.slice(-4)) : r; }
     width: rows.length ? rows[0].length * c : 0
     height: rows.length * c
     renderStrategy: Canvas.Immediate
-    readonly property string key: [art, c, body, accent, Math.round(level * 60), mood, look, shut, wave, lamp, Cute.crust].join()
+    readonly property string key: [art, wide, c, body, accent, Math.round(level * 60), mood, look, shut, wave, lamp, Cute.crust].join()
     onKeyChanged: requestPaint()
     Timer { running: s.alive && s.mood === "awake"; repeat: true; interval: s.shut ? 140 : 2600 + Math.random() * 1800; onTriggered: s.shut = !s.shut; onRunningChanged: s.shut = false }
     Timer { running: s.alive && (s.level >= 0 || s.art === "ufo"); repeat: true; interval: 420; onTriggered: { s.wave = (s.wave + 1) % 4; s.lamp = !s.lamp; } }

@@ -1,5 +1,5 @@
 // Volume (Super+V): turn the dial around the bunny; its ears and the little bars follow whatever is playing.
-// Below: where sound comes out, the microphone, and apps that are playing.  Keys: ← → volume · M mute · Esc
+// Below: where sound comes out, the microphone, and apps that are playing.  Keys: ← → volume · M mute · T next station · Esc
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -12,7 +12,7 @@ CutePanel {
     bodyH: 404 + (mic ? 62 : 0) + Math.min(3, apps.length) * 62
 
     readonly property var nodes: Pipewire.nodes.values
-    readonly property var outs: nodes.filter(n => !n.isStream && n.isSink && n.audio)
+    readonly property var outs: nodes.filter(n => !n.isStream && n.isSink && n.audio && n.name !== "cute_eq")      // the equalizer follows the output by itself
     readonly property var mics: nodes.filter(n => !n.isStream && !n.isSink && n.audio && !String(n.name).endsWith(".monitor") && n.properties["device.class"] !== "monitor")
     readonly property var apps: nodes.filter(n => n.isStream && n.audio && (n.type & PwNodeType.AudioOutStream) === PwNodeType.AudioOutStream
         && !/^(org\.)?(cute-sfx)/.test((n.properties["application.id"] || "") + (n.properties["application.name"] || "")) && !/^cute_eq/.test(n.name))
@@ -87,6 +87,8 @@ CutePanel {
     function face(n) { let t = (nice(n) + " " + (n ? n.name : "")).toLowerCase(); return /pod|head|ear|bud|bluez/.test(t) ? "󰋋" : /hdmi|displayport/.test(t) ? "󰍹" : /equalizer/.test(t) ? "󰺢" : "󰓃"; }
     function set(n, v) { if (!n || !n.audio) return; n.audio.volume = v; if (v > 0) n.audio.muted = false; }
     function mute(n) { if (n && n.audio) n.audio.muted = !n.audio.muted; }
+    readonly property bool loud: Panels.force.loud === "1" || !off && vol >= 0.85          // too loud for a bunny
+    SystemClock { id: clock; precision: SystemClock.Hours }
     property int notch: -1
     function dialTo(v) { v = Math.max(0, Math.min(1, v)); let n = Math.round(v * 10); if (n !== notch) { if (notch >= 0) Cute.sfx("tick"); notch = n; } set(out, v); }
 
@@ -95,6 +97,7 @@ CutePanel {
         if (Vim.key(e, false) === Qt.Key_Right || Vim.key(e, false) === Qt.Key_Up) w.dialTo(w.vol + 0.05);
         else if (Vim.key(e, false) === Qt.Key_Left || Vim.key(e, false) === Qt.Key_Down) w.dialTo(w.vol - 0.05);
         else if (Vim.key(e, false) === Qt.Key_M) { Cute.click(); w.mute(w.out); }
+        else if (Vim.key(e, false) === Qt.Key_T) tuner.tune((w.outs.indexOf(w.out) + 1) % Math.max(1, w.outs.length));
         else e.accepted = false;
     }
 
@@ -141,9 +144,22 @@ CutePanel {
             readonly property int hop: Math.round(w.beat * 2) * 6
             Repeater {
                 model: [18, 72]
-                PixSprite { required property int modelData; art: "ear"; c: 6; body: Cute.pink; x: modelData; y: w.off ? -18 : -48 - Math.round(w.beat * 2) * 6 }
+                PixSprite { required property int modelData; art: "ear"; c: 6; body: Cute.pink; x: modelData; y: w.off || w.loud ? -18 : -48 - Math.round(w.beat * 2) * 6 }
             }
-            PixSprite { art: "bunny"; c: 6; body: Cute.pink; alive: w.shown; look: w.look; mood: w.off ? "sleepy" : w.beat > 0.06 ? "happy" : "awake" }
+            PixSprite { art: "bunny"; c: 6; body: Cute.pink; alive: w.shown; look: w.look; mood: w.off || w.loud ? "sleepy" : w.beat > 0.06 ? "happy" : "awake"
+                CatHat { visible: Panels.party(clock.date); kind: "party"; c: 6; ox: 0; oy: -2 } }
+            Repeater {                      // paws over its ears when it's too loud
+                model: w.loud ? 2 : 0
+                Item {
+                    required property int index
+                    x: index ? 84 : 6; y: -6; width: 30; height: 36
+                    Rectangle { x: 6; width: 18; height: 36; color: ink } Rectangle { y: 6; width: 30; height: 24; color: ink }
+                    readonly property color ink: Qt.tint(Qt.darker(Cute.pink, 2.1), Qt.alpha(Cute.crust, 0.35))
+                    Rectangle { x: 6; y: 6; width: 18; height: 24; color: Cute.pink }
+                    Repeater { model: 2; Rectangle { required property int index; x: 6 + index * 12; y: 6; width: 6; height: 6; color: Cute.accent } }
+                    Rectangle { x: 12; y: 18; width: 6; height: 6; color: Cute.accent }
+                }
+            }
         }
         Text { anchors.horizontalCenter: parent.horizontalCenter; y: 206; text: w.off ? "muted" : Math.round(w.vol * 100) + "%"; color: Cute.text; font { family: Cute.font; pixelSize: 41 } }
         Row {                           // little bars that jump with the music
@@ -151,22 +167,57 @@ CutePanel {
             Repeater { model: 13; Rectangle { required property int index; width: 6; height: 4 + Math.round((w.off ? 0 : (w.eq[index] ?? 0)) * 4) * 4; y: 20 - height; color: index % 3 ? w.tint : Cute.mauve } }
         }
     }
-    Text { id: dev; property string over: ""; anchors.horizontalCenter: parent.horizontalCenter; y: 288; text: over || w.nice(w.out); color: Cute.subtext; font { family: Cute.font; pixelSize: 17 } textFormat: Text.PlainText }
-    Row {
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: 320; spacing: 14
+    Text { id: dev; anchors.horizontalCenter: parent.horizontalCenter; y: 288; text: tuner.fuzz > 0.3 ? "kssshhh..." : w.nice(tuner.held ? w.outs[tuner.near] : w.out); color: Cute.subtext; font { family: Cute.font; pixelSize: 17 } textFormat: Text.PlainText }
+    Item {                                  // the tuning band: every place sound can come out is a station. Drag the needle or press a station; between two there's only static
+        id: tuner
+        x: 8; y: 318; width: 384; height: 64
+        readonly property int count: w.outs.length
+        readonly property int here: Math.max(0, w.outs.indexOf(w.out))
+        function at(i) { return Math.round((40 + (count > 1 ? i * 304 / (count - 1) : 152)) / 4) * 4; }
+        property real needle: at(here)
+        property bool held: false
+        onHereChanged: if (!held) needle = at(here)
+        onCountChanged: if (!held) needle = at(here)
+        Behavior on needle { enabled: !tuner.held; NumberAnimation { duration: 380; easing.type: Easing.InOutCubic } }
+        readonly property int near: { let b = 0; for (let i = 1; i < count; i++) if (Math.abs(at(i) - needle) < Math.abs(at(b) - needle)) b = i; return b; }
+        readonly property real fuzz: count ? Math.min(1, Math.max(0, (Math.abs(at(near) - needle) - 10) / 40)) : 0       // 0 = clear, 1 = only static
+        function tune(i) { if (!w.outs[i]) return; held = false; needle = at(i); if (w.outs[i] !== w.out) { Cute.sfx("static"); Pipewire.preferredDefaultAudioSink = w.outs[i]; settled.restart(); } }
+        Connections { target: Panels; function onForceChanged() { tuner.held = Panels.force.needle !== undefined; tuner.needle = tuner.held ? Number(Panels.force.needle) : tuner.at(tuner.here); } }
+        Timer { id: settled; interval: 420; onTriggered: Cute.sfx("on") }
+        Timer { running: w.shown && tuner.fuzz > 0; repeat: true; interval: 70; property int n: 0; onTriggered: { snow.requestPaint(); if (tuner.held && n++ % 3 === 0) Cute.sfx("static", 0.7); } }
+        PixBox { anchors.fill: parent; radius: 14; u: 4; color: Cute.isLight ? Cute.k("#fff0f5") : Cute.crust; line: Cute.isLight ? Cute.k("#ff9dbf") : Cute.surface1 }
+        Repeater { model: 45; Rectangle { required property int index; x: 16 + index * 8; y: index % 5 ? 52 : 48; width: 2; height: index % 5 ? 6 : 10; color: Qt.alpha(Cute.text, index % 5 ? 0.25 : 0.5) } }
+        Canvas {                            // static
+            id: snow
+            x: 8; y: 8; width: 92; height: 9; scale: 4; transformOrigin: Item.TopLeft; smooth: false; renderStrategy: Canvas.Immediate
+            visible: tuner.fuzz > 0
+            onPaint: { let g = getContext("2d"), c = [Cute.text, Cute.mauve, Cute.accent].map(String); g.clearRect(0, 0, 92, 9); for (let i = 0; i < 190 * tuner.fuzz; i++) { g.globalAlpha = 0.25 + Math.random() * 0.5; g.fillStyle = c[i % 7 ? 0 : 1 + i % 2]; g.fillRect(Math.floor(Math.random() * 92), Math.floor(Math.random() * 9), 1 + i % 2, 1); } g.globalAlpha = 1; }
+        }
         Repeater {
             model: w.outs
             Item {
                 id: o
                 required property var modelData
-                readonly property bool on: modelData === w.out
-                width: 60; height: 60
-                transform: Hop { press: om.pressed }
-                PixBox { anchors.fill: parent; radius: 18; color: o.on ? w.tint : Cute.isLight ? (om.containsMouse ? "#ffffff" : Cute.k("#fff0f5")) : Qt.alpha(Cute.wash, om.containsMouse ? 0.16 : 0.08) }
-                PixIcon { anchors.centerIn: parent; anchors.verticalCenterOffset: om.pressed ? 2 : 0; icon: w.face(o.modelData); size: 39; color: o.on ? Cute.crust : Cute.text }
-                MouseArea { id: om; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onContainsMouseChanged: dev.over = containsMouse ? w.nice(o.modelData) : ""; onClicked: { Cute.sfx("on"); Pipewire.preferredDefaultAudioSink = o.modelData; } }
+                required property int index
+                readonly property bool on: index === tuner.near && tuner.fuzz < 0.3
+                x: tuner.at(index) - 20; y: 6; width: 40; height: 40
+                PixBox { anchors.fill: parent; radius: 12; color: o.on ? w.tint : "transparent" }
+                PixIcon { anchors.centerIn: parent; icon: w.face(o.modelData); size: 26; color: o.on ? Cute.crust : Cute.subtext; opacity: 1 - tuner.fuzz * 0.6 }
             }
+        }
+        Item {                              // the needle
+            x: Math.round(tuner.needle / 2) * 2 - 4; y: -4; width: 8; height: 72
+            Rectangle { x: 2; y: 6; width: 4; height: 6; color: Cute.accent } Rectangle { x: 2; y: 50; width: 4; height: 18; color: Cute.accent }
+            Rectangle { width: 8; height: 8; color: Cute.accent } Rectangle { x: 2; y: 2; width: 2; height: 2; color: "#ffffff" }
+        }
+        MouseArea {
+            anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; preventStealing: true
+            property real from: 0
+            onPressed: e => from = e.x
+            onPositionChanged: e => { if (!pressed || !tuner.held && Math.abs(e.x - from) < 6) return; tuner.held = true; tuner.needle = Math.max(20, Math.min(364, e.x - 4)); }
+            onReleased: e => { let i = 0; for (let k = 1; k < tuner.count; k++) if (Math.abs(tuner.at(k) - e.x + 4) < Math.abs(tuner.at(i) - e.x + 4)) i = k; tuner.tune(i); }
+            onCanceled: { tuner.held = false; tuner.needle = tuner.at(tuner.here); }
+            onWheel: e => { let i = tuner.here + (e.angleDelta.y > 0 ? -1 : 1); if (i >= 0 && i < tuner.count) tuner.tune(i); }
         }
     }
     Column {
