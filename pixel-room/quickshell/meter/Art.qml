@@ -6,7 +6,7 @@ import Quickshell
 //   glow(g)  screens and lamps, shown as they are
 // g.box(x, y, w, h, colour)  g.text(x, y, "ABC", colour)  g.map(x, y, rows, colour, size)
 // g.wall(x0): from here on things hang on the wall, which runs away to the right. Its lines meet at row 124 of the
-// wallpaper (measured on the old poster and the window sill); letters stay whole and only follow the line.
+// wallpaper (measured on the old poster and the window sill), and so do the letters.
 Item {
     id: a
     property int aw: 10
@@ -53,11 +53,14 @@ Item {
         return { W, H, buf,
             put(x, y, col) { if (x >= 0 && y >= 0 && x < W && y < H) buf[y * W + x] = col; },
             box(x, y, w, h, col) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put(x + i, y + j, col); },
-            text(x, y, t, col) { for (let ch of t) { let f = a.font[ch] || a.font[" "]; for (let j = 0; j < f.length; j++) for (let i = 0; i < f[j].length; i++) if (f[j][i] === "#") this.put(x + i, y + j, col); x += f[0].length + 1; } } };
+            map(x, y, rows, col) { for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) if (rows[j][i] === "#") this.put(x + i, y + j, col); },
+            text(x, y, t, col) { for (let ch of t) { let f = a.font[ch] || a.font[" "]; this.map(x, y, f, col); x += f[0].length + 1; } } };
     }
     function lay(g, m, s, n) {          // every art pixel of the screen looks up its spot on the sheet (n: cut finer, 1/n art pixel, so letters can tilt)
         n = n || 1;
-        for (let y = 0; y < ah * n; y++) for (let x = 0; x < aw * n; x++) {
+        let k = m.g + m.h + 1, X = [m.c, (m.a + m.c) / (m.g + 1), (m.b + m.c) / (m.h + 1), (m.a + m.b + m.c) / k], Y = [m.f, (m.d + m.f) / (m.g + 1), (m.e + m.f) / (m.h + 1), (m.d + m.e + m.f) / k];
+        let from = l => Math.max(0, Math.floor(Math.min(...l) * n)), to = (l, end) => Math.min(end * n, Math.ceil(Math.max(...l) * n)), x1 = to(X, aw), y1 = to(Y, ah);
+        for (let y = from(Y); y < y1; y++) for (let x = from(X); x < x1; x++) {
             let px = (x + 0.5) / n, py = (y + 0.5) / n, w = m.G * px + m.H * py + m.I;
             let u = (m.A * px + m.B * py + m.C) / w * s.W, v = (m.D * px + m.E * py + m.F) / w * s.H;
             if (u < 0 || v < 0 || u >= s.W || v >= s.H) continue;
@@ -65,14 +68,9 @@ Item {
             if (col) g.dot(x / n, y / n, 1 / n, 1 / n, col);
         }
     }
-    function onSheet(m, s, u, v) {      // where a sheet spot lands on screen (for letters, kept whole)
-        let a_ = u / s.W, b_ = v / s.H, w = m.g * a_ + m.h * b_ + 1;
-        return [Math.round((m.a * a_ + m.b * b_ + m.c) / w), Math.round((m.d * a_ + m.e * b_ + m.f) / w)];
-    }
-    function write(g, m, s, x, y, t, col, c0, c1) {        // letters follow the screen but stay whole
-        for (let ch of t) { let f = font[ch] || font[" "], o = onSheet(m, s, x, y);
-            for (let j = 0; j < f.length; j++) for (let i = 0; i < f[j].length; i++) if (f[j][i] === "#" && (c0 === undefined || (x + i >= c0 && x + i < c1))) g.dot(o[0] + i, o[1] + j, 1, 1, col);
-            x += f[0].length + 1; }
+    function part(m, s, x, y, w, h) {   // the four corners of a piece of the sheet, to lay something finer there (the letters)
+        let at = (u, v) => { let p = u / s.W, q = v / s.H, k = m.g * p + m.h * q + 1; return [(m.a * p + m.b * q + m.c) / k, (m.d * p + m.e * q + m.f) / k]; };
+        return quad(at(x, y), at(x + w, y), at(x + w, y + h), at(x, y + h));
     }
     function mix(c1, c2, t) { return String(Qt.tint(c1, Qt.alpha(c2, t))); }
     // the room's tone: the skins' paints are mixed for the pink room; in the blue room they turn into its night-blue light
@@ -120,8 +118,11 @@ Item {
             dot(x, y, w, h, col) { ctx.fillStyle = tn(col); ctx.fillRect(x * a.c, y * a.c, w * a.c, h * a.c); },     // never slanted
             map(x, y, rows, col, k) {
                 k = k || 1; ctx.fillStyle = tn(col);
-                let m = y + rows.length * k / 2; y += Math.round(this.at(x + rows[0].length * k / 2, m) - m);
-                for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) if (rows[j][i] === "#") ctx.fillRect((x + i * k) * a.c, (y + j * k) * a.c, k * a.c, k * a.c);
+                for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) if (rows[j][i] === "#") {
+                    if (this.x0 < 0) { ctx.fillRect((x + i * k) * a.c, (y + j * k) * a.c, k * a.c, k * a.c); continue; }
+                    for (let p = (x + i * k) * a.c, e = p + k * a.c; p < e; p++) {         // on the wall: cut into thin columns that follow its lines
+                        let t = Math.round(this.at((p + 0.5) / a.c, y + j * k) * a.c); ctx.fillRect(p, t, 1, Math.round(this.at((p + 0.5) / a.c, y + (j + 1) * k) * a.c) - t); }
+                }
             },
             text(x, y, s, col) { for (let ch of s) { let f = a.font[ch] || a.font[" "]; this.map(x, y, f, col); x += f[0].length + 1; } }
         };

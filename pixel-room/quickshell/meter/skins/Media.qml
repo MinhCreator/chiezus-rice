@@ -58,15 +58,6 @@ Art {
     readonly property var tr: spot.tr
     readonly property var br: spot.br
     readonly property var bl: spot.bl
-    // the sheet (0..1, 0..1) laid onto that four-cornered shape: a true perspective map and its way back
-    readonly property var warp: {
-        let [x0, y0] = tl, [x1, y1] = tr, [x2, y2] = br, [x3, y3] = bl;
-        let dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
-        let den = dx1 * dy2 - dx2 * dy1, g = (dx3 * dy2 - dx2 * dy3) / den, h = (dx1 * dy3 - dx3 * dy1) / den;
-        let a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, c = x0, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3, f = y0;
-        return { a, b, c, d, e, f, g, h,
-            A: e - f * h, B: c * h - b, C: b * f - c * e, D: f * g - d, E: a - c * g, F: c * d - a * f, G: d * h - e * g, H: b * g - a * h, I: a * e - b * d };
-    }
     readonly property int sheetW: spot.w          // the player is drawn flat on a W x H sheet, then laid onto the screen's shape
     readonly property int sheetH: spot.h
     property var cover: []               // 12 x 12 colours sampled from the album cover
@@ -90,9 +81,7 @@ Art {
             return;
         }
         let S = spot, bg = S.bg, title = S.title, ink = S.ink, dim = S.dim, pink = S.pink, well = S.well;
-        let buf = new Array(sheetW * sheetH).fill(null);        // null: the wallpaper shows through
-        let put = (x, y, col) => { if (x >= 0 && y >= 0 && x < sheetW && y < sheetH) buf[y * sheetW + x] = col; };
-        let box = (x, y, w, h, col) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) put(x + i, y + j, col); };
+        let sh = sheet(sheetW, sheetH), put = (x, y, col) => sh.put(x, y, col), box = (x, y, w, h, col) => sh.box(x, y, w, h, col);
         box(0, 0, sheetW, S.fill, bg);
         box(0, 0, sheetW, S.top, title);
         for (let i = 0; i < 3; i++) put(sheetW - 3 - i * 2, 0, S.dots[i]);
@@ -110,26 +99,16 @@ Art {
         // how far along
         let len = !test && player.length > 0 ? player.length : 0, p = test ? 0.4 : len ? Math.min(1, player.position / len) : 0;
         box(3, S.barY, sheetW - 6, 1, dim); box(3, S.barY, Math.max(1, Math.round((sheetW - 6) * p)), 1, pink);
-        // lay the sheet onto the screen: every art pixel of the screen looks up its spot on the sheet
-        let m = warp;
-        for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
-            let px_ = x + 0.5, py_ = y + 0.5, w = m.G * px_ + m.H * py_ + m.I;
-            let u = (m.A * px_ + m.B * py_ + m.C) / w * sheetW, v = (m.D * px_ + m.E * py_ + m.F) / w * sheetH;
-            if (u < 0 || v < 0 || u >= sheetW || v >= sheetH) continue;
-            let col = buf[Math.floor(v) * sheetW + Math.floor(u)];
-            if (col) g.dot(x, y, 1, 1, col);
-        }
-        // the title slides along, each letter kept whole (bending the tiny letters breaks them); it only follows the screen
-        let at = (u, v) => { let s_ = u / sheetW, t_ = v / sheetH, w = m.g * s_ + m.h * t_ + 1; return [Math.round((m.a * s_ + m.b * t_ + m.c) / w), Math.round((m.d * s_ + m.e * t_ + m.f) / w)]; };
-        let c0 = 3, c1 = sheetW - c0, ty = S.titleY;
-        let write = x => { for (let ch of words) { let f = font[ch] || font[" "], o = at(x, ty);
-            for (let j = 0; j < f.length; j++) for (let i = 0; i < f[j].length; i++) if (f[j][i] === "#" && x + i >= c0 && x + i < c1) g.dot(o[0] + i, o[1] + j, 1, 1, ink);
-            x += f[0].length + 1; } };
-        // play / pause, kept whole like the letters
-        let ink2 = ink, icon = playing ? ["#.#", "#.#", "#.#", "#.#"] : ["#..", "##.", "###", "##.", "#.."], io = at(px, py);
-        for (let j = 0; j < icon.length; j++) for (let i = 0; i < 3; i++) if (icon[j][i] === "#") g.dot(io[0] + i, io[1] + j, 1, 1, ink);
-        write(c0 - slide);
-        if (wide(words) > c1 - c0) write(c0 - slide + wide(words) + 4);
+        let m = quad(tl, tr, br, bl);
+        lay(g, m, sh);
+        // the title slides along on its own strip, cut finer so the letters lean with the screen; play / pause the same way
+        let w = sheetW - 6, line = sheet(w, 5), all = wide(words);
+        line.text(-slide, 0, words, ink);
+        if (all > w) line.text(all + 4 - slide, 0, words, ink);
+        lay(g, part(m, sh, 3, S.titleY, w, 5), line, 4);
+        let icon = sheet(3, 5);
+        icon.map(0, 0, playing ? ["#.#", "#.#", "#.#", "#.#"] : ["#..", "##.", "###", "##.", "#.."], ink);
+        lay(g, part(m, sh, px, py, 3, 5), icon, 4);
         if (test) Qt.callLater(() => r.grabToImage(res => res.saveToFile(Quickshell.env("XDG_RUNTIME_DIR") + "/meter-media-test.png")));
     }
     // the cover, shrunk to 12 x 12, a few shades per colour and a touch of the screen's blue, read back as colours

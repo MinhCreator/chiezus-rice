@@ -51,8 +51,7 @@ Art {
         let first = (new Date(d.getFullYear(), d.getMonth(), 1).getDay() + 6) % 7, days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
         for (let i = 1; i <= days; i++) {                           // the month, one dash per day
             let c = (first + i - 1) % 7, row = Math.floor((first + i - 1) / 7);
-            let dy = Math.round(g.at(X + 3 + c * 4, Y + 42) - Y - 42);          // whole columns move together
-            g.dot(X + 2 + c * 4, Y + 37 + row * 2 + dy, 2, 1, i === d.getDate() ? today : planned(new Date(d.getFullYear(), d.getMonth(), i)) ? (i < d.getDate() ? past : plan) : i < d.getDate() ? faint : ink);
+            g.map(X + 2 + c * 4, Y + 37 + row * 2, ["##"], i === d.getDate() ? today : planned(new Date(d.getFullYear(), d.getMonth(), i)) ? (i < d.getDate() ? past : plan) : i < d.getDate() ? faint : ink);
         }
         g.x0 = -1;
         g.map(0, 2 + dy, ["..###", ".###.", "##..."], tape); g.map(31, 6 + dy, ["...##", "..###", "###.."], tape);          // tape, like the others
