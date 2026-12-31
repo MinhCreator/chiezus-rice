@@ -218,6 +218,7 @@ these aren't mine so i didn't upload them. it still works without them, it just 
   top of `hypr/config/env.lua`
 
 included and free to share: maple mono nf (sil open font license, see `fonts/MapleMono-NF/LICENSE.txt`),
+fredoka by milena brandão and ben nathan (same license, see `fonts/Fredoka/OFL.txt`),
 plus all the sounds, pixel art and shaders, i made those for this rice
 
 ---
