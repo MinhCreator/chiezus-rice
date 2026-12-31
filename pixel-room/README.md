@@ -21,6 +21,8 @@ this is the longer page about pinxie: every part, how to make it urs, and what t
 | ![draw](shots/draw.png) | ![workshop](shots/workshop.png) |
 | ![notes](shots/notes.png) | ![mood check-in](shots/mood.png) |
 
+![obsidian](shots/obsidian.png)
+
 ## what's in it
 
 super is the windows key
@@ -82,6 +84,12 @@ it's all in settings (**super ,**). press **/** in there to search for anything
 | save my whole setup | me → help & backup |
 
 changed something and don't like it? click **undo changes**. spotify, zapzap and zen show new colours after u restart them
+
+## obsidian
+
+there's a matching theme for ur notes, dark and light. the installer puts it in ur vaults, then pick **pinxie** in obsidian's settings → appearance → themes
+
+no pinxie desktop? copy the `obsidian/Pinxie` folder into `.obsidian/themes/` in ur vault. a note called `Home` goes on top, and notes that start with `00` turn into little doors
 
 ## make ur own room
 
@@ -146,6 +154,7 @@ wanna look inside or change things? here's where everything lives
 | `hypr` | hyprland's settings, in lua | `~/.config/hypr/` |
 | `cute` | colours, sounds and the day/night light | `~/.config/cute/` |
 | `kitty` | the terminal | `~/.config/kitty/` |
+| `obsidian` | the theme for ur notes | `.obsidian/themes/` in ur vaults |
 | `bin` | the scripts everything calls | `~/.local/bin/` |
 | `fonts`, `share` | fonts, and the screenshot + drawing helpers | `~/.local/share/` |
 | `systemd` | keyboard lights and lyrics romaji | `~/.config/systemd/user/` |

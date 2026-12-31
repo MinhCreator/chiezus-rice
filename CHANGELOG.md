@@ -3,6 +3,7 @@
 everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh`, or the **update ♡** button in super + , → me
 
 ## dec 31
+- **a theme for obsidian!!** pixel boxes, candy folders and a kitty in the corner, dark and light. pick **pinxie** in obsidian's settings → appearance
 - **trackpad gestures!!** three fingers left / right switches workspaces, down pulls the island open, up closes things or shows all ur workspaces, and a three finger tap opens the launcher. four fingers do songs and volume. change any of them in super + , → mouse & keys → gestures
 - **the island works with the keyboard**: super i, then arrows and enter, or the same letters as ur shortcuts (s = calendar, m = music). it opens over fullscreen stuff too
 - **the equalizer got a glow up**: little hills with an animal for every preset, cassettes and sounds. it works on whatever u listen on now, headphones too

@@ -109,6 +109,14 @@ put "$SRC/kitty"      "$HOME/.config/kitty"
 put "$SRC/fonts"      "$HOME/.local/share/fonts"
 put "$SRC/share"      "$HOME/.local/share"
 put "$SRC/wallpapers" "$HOME/Pictures/Wallpapers"   # the two pixel rooms + the kirby room (credits in the README)
+# obsidian: the theme goes into every vault obsidian knows (it only shows once it's picked in obsidian's settings)
+if [ -f "$HOME/.config/obsidian/obsidian.json" ] && command -v jq >/dev/null; then
+    while IFS= read -r v; do
+        [ -d "$v/.obsidian" ] && [[ $v == "$HOME"/* ]] || continue
+        grep -qs 'pinxie: keep mine' "$v/.obsidian/themes/Pinxie/theme.css" && continue      # someone's own edited copy
+        put "$SRC/obsidian/Pinxie" "$v/.obsidian/themes/Pinxie"
+    done < <(jq -r '.vaults[]?.path // empty' "$HOME/.config/obsidian/obsidian.json" 2>/dev/null)
+fi
 # rooms made with cute-room-kit stay in the list, and the colours start from the new originals
 if (( ! DRY )); then
     S=.config/cute/daynight/scenes/scenes.json
