@@ -1,0 +1,122 @@
+#!/usr/bin/python3
+"""ZapZap (WhatsApp) in my theme's colours, frame and chats, changing live with the wallpaper and light/dark mode.
+Its own frame colours sit in a root file (theme_manager.py), so they're swapped here at start instead; app updates don't undo it.
+Reads ~/.config/cute/colors.json (cute-colors writes it). Opened by ~/.local/share/applications/com.rtosta.zapzap.desktop"""
+import json, os, sys, weakref
+
+sys.path.insert(0, "/usr/lib/zapzap")
+COLORS = os.path.expanduser("~/.config/cute/colors.json")
+CSS = os.path.expanduser("~/.local/share/ZapZap/customizations/global/css")
+
+
+def palette():
+    """(is it dark, ZapZap's colour names filled from my palette), or None when the file can't be used"""
+    try:
+        c = json.load(open(COLORS))
+        c = c.get("colors", c)
+        r, g, b = (int(c["base"][i:i + 2], 16) for i in (1, 3, 5))
+        dark = r * .3 + g * .59 + b * .11 < 128
+        me = "red"
+        if c.get("home"):                              # in a room (blue wallpaper) the accent is the room's colour, unless I picked my own
+            try:
+                st = json.load(open(os.path.expanduser("~/.config/cute/modes/custom.json")))
+                picked = st.get(("dark@" if dark else "light@") + st.get("room", ""), {}).get("keys", {})
+            except (OSError, ValueError, AttributeError):
+                picked = {}
+            me = "red" if "red" in picked else "blue"
+        ink = c["crust"] if dark else "#ffffff"        # words on a filled button
+        p = {"window": c["base"], "text": c["text"], "base": c["mantle"], "alternate_base": c["surface0"], "button": c["base"],
+             "button_text": c["text"], "mid": c["surface1"], "placeholder_text": c["subtext0"], "bright_text": c[me],
+             "highlight": c[me], "highlighted_text": ink, "activity": c["teal"]}
+        for name, tint, hover in (("accent", me, "maroon" if me == "red" else "sapphire"), ("success", me, "maroon" if me == "red" else "sapphire"), ("warning", "peach", "yellow"), ("danger", "maroon", "red")):
+            p.update({name: c[tint], name + "_text": ink, name + "_hover": c[hover], name + "_border": c["surface2"]})
+        return dark, p
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def stamp():
+    try:
+        return tuple((f, os.stat(f).st_mtime_ns) for f in [COLORS] + sorted(e.path for e in os.scandir(CSS) if e.name.endswith(".css")))
+    except OSError:
+        return None
+
+
+def setup():
+    from PyQt6.QtCore import Qt, QTimer
+    from PyQt6.QtGui import QPalette
+    from zapzap.core.theme.theme_manager import ThemeManager as T
+    from zapzap.features.browser.web.page_controller import PageController as Page
+
+    def fill():
+        got = palette()
+        if got:
+            (T._DARK_PALETTE_COLORS if got[0] else T._LIGHT_PALETTE_COLORS).update(got[1])
+        return got
+
+    fill()
+    make = T._create_palette
+
+    def create(colors):                                  # the thin lines too (Qt draws them with Light + Dark)
+        p = make(colors)
+        for role in (QPalette.ColorRole.Light, QPalette.ColorRole.Dark):
+            p.setColor(role, p.color(QPalette.ColorRole.Mid))
+        return p
+    T._create_palette = staticmethod(create)
+
+    pages, css = weakref.WeakSet(), Page.apply_custom_css
+
+    def remember(self):
+        pages.add(self)
+        css(self)
+    Page.apply_custom_css = remember
+
+    begin = T.start.__func__
+
+    def start(cls):
+        me = begin(cls)
+        if hasattr(me, "_cute"):
+            return me
+        me._cute = t = QTimer(me)
+        seen = {"done": stamp(), "last": None}
+
+        def look():
+            now = stamp()
+            if now is None or now == seen["done"]:
+                return
+            if now != seen["last"]:                      # still being written: wait one more tick
+                seen["last"] = now
+                return
+            seen["done"] = now
+            got = fill()
+            if got:
+                want = Qt.ColorScheme.Dark if got[0] else Qt.ColorScheme.Light
+                me._last_emitted_theme_state = None      # same mode, new colours: tell everyone anyway
+                if me._current_color_scheme != want:
+                    T.set_theme(T.Type.Dark if got[0] else T.Type.Light)
+                else:
+                    me._apply_color_scheme()
+            for page in list(pages):
+                try:
+                    css(page)
+                except RuntimeError:                     # that page is gone
+                    pass
+        t.timeout.connect(look)
+        t.start(1000)
+        return me
+    T.start = classmethod(start)
+
+
+try:
+    setup()
+except Exception as e:                                   # an update moved things: WhatsApp still opens, in its own colours
+    print("zapzap: couldn't put my colours on:", e, file=sys.stderr)
+
+if __name__ == "__main__":
+    try:
+        from zapzap.__main__ import main
+    except ImportError:                                  # it lives somewhere else here: open the usual one
+        if not os.access("/usr/bin/zapzap", os.X_OK):
+            sys.exit("zapzap isn't installed")
+        os.execv("/usr/bin/zapzap", ["zapzap"] + sys.argv[1:])
+    sys.exit(main())

@@ -11,6 +11,8 @@ everything new in pinxie, newest on top ♡ to get it: `git pull && ./install.sh
 - a speed race in super n: ur ufo flies as fast as ur internet does (it uses ookla's speedtest, get `ookla-speedtest-bin` from the aur)
 - the music panel is alive: the record turns, the cat moves to the tempo, the disco ball spins, and there's a poster of what u played most this week
 - her phone in the pink room flashes to the song
+- whatsapp (zapzap), discord and spotify go blue with the blue room too
+- a new screenshot pops out of the island as a tiny picture
 - notes can ring, hold pictures and add up numbers. drawings hang on the fridge by themselves
 - the fox can do stamps, shapes, cutting, drawing over a photo, and little gifs
 - more than one timer at once, a piggy bank in the calculator (type "15000 lunch"), and fish that show what eats ur battery

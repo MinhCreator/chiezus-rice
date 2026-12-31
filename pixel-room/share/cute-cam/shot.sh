@@ -103,5 +103,6 @@ else
     cp "$tmp" "$file"
 fi
 wl-copy --type image/png < "$file"
+qs -c overview ipc call bar islandShot "$file" >/dev/null 2>&1 &        # its tiny picture pops out of the island (island mode)
 "$HOME/.local/bin/snip" found "$file" &
 [ "$(ask "Screenshot" "Screenshot saved ♡" "$file" "$(basename "$file") · copied too" "Open folder")" = default ] && openfolder "$PICS"

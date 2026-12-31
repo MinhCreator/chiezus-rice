@@ -119,6 +119,12 @@ if (( ! DRY )); then
 fi
 for f in "$SRC"/bin/*; do run chmod +x "$HOME/.local/bin/$(basename "$f")"; done
 run chmod +x "$HOME/.local/share/cute-cam/shot.sh" "$HOME/.local/share/cute-paint/satty"
+# whatsapp (zapzap): the app menu opens it through bin/zapzap, so it wears pinxie's colours
+ZZ=com.rtosta.zapzap.desktop
+if [ -d /usr/lib/zapzap ] && [ -f "/usr/share/applications/$ZZ" ] && [ ! -e "$HOME/.local/share/applications/$ZZ" ]; then
+    if (( DRY )); then say "[dry run] open zapzap in pinxie's colours"
+    else mkdir -p "$HOME/.local/share/applications"; sed "s|^Exec=zapzap|Exec=$HOME/.local/bin/zapzap|" "/usr/share/applications/$ZZ" > "$HOME/.local/share/applications/$ZZ"; fi
+fi
 
 # the files were written for the user "chiezu": point them at this user instead
 if [ "$HOME" != /home/chiezu ] || [ "$USER" != chiezu ]; then

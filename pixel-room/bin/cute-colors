@@ -141,6 +141,7 @@ def recolor(text, new, ini=False):
     def rgbf(m):                        # rgb(r, g, b) / rgba(r, g, b, a)
         r = new(tuple(min(255, int(m.group(i))) for i in (2, 4, 6)))
         return "%s%d%s%d%s%d" % (m.group(1), r[0], m.group(3), r[1], m.group(5), r[2])
+    text = re.sub(r"(--[\w-]*rgb:\s*)(\d{1,3})(\s*,\s*)(\d{1,3})(\s*,\s*)(\d{1,3})", rgbf, text, flags=re.I)     # css: --name-rgb: r, g, b
     return re.sub(r"(rgba?\(\s*)(\d{1,3})(\s*,\s*)(\d{1,3})(\s*,\s*)(\d{1,3})", rgbf, text)
 
 
@@ -166,11 +167,26 @@ def build(m, room, st):
     base = palette(m, room)
     first, then = roomer(room, m), maker(base["colors"], me.get("hue", 0), me.get("keys", {}), room)
     both = lambda rgb: then(tuple(first(rgb)))
+    pal = turned(base, then)
+    num = lambda k: tuple(int(pal["colors"][k][i:i + 2], 16) for i in (1, 3, 5))
+
+    def chat(rgb):                      # WhatsApp, Discord + Spotify in a room: their accent is the room's colour too, not the rose (a picked accent stays)
+        out = both(rgb)
+        if not room or "red" in me.get("keys", {}):
+            return out
+        h, l, sat = colorsys.rgb_to_hls(*(x / 255 for x in out))
+        return num("blue") if tuple(out) == num("red") else turn(out, 216 - h * 360) if h * 360 > 300 and sat > .12 else out
     for name in os.listdir(o):
         src = f"{o}/{name}"
         if os.path.isfile(src) and name != "colors.json":
-            write(f"{MODES}/{m}/{name}", recolor(open(src).read(), both, ini=name.endswith(".ini")))
-    pal = turned(base, then)
+            app = name in ("zapzap.css", "vesktop.css", "spicetify-color.ini", "spicetify-user.css")
+            text = recolor(open(src).read(), chat if app else both, ini=name.endswith(".ini"))
+            if app and room and "red" not in me.get("keys", {}):
+                text = re.sub(r"(-hsl:\s*)3[0-5]\d(?=\s+\d+%)", r"\g<1>216", text)      # css: --name-hsl: 336 70% 86%
+            if name == "spicetify-color.ini":           # an error still looks like one
+                err = re.search(r"(?m)^notification-error.*$", recolor(open(src).read(), both, ini=True))
+                text = re.sub(r"(?m)^notification-error.*$", err.group(0), text) if err else text
+            write(f"{MODES}/{m}/{name}", text)
     if room:                            # the lock screen keeps its own picture, so it keeps the original colours too
         mine = st.get(m, {})
         h = palette(m, "")
