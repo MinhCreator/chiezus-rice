@@ -1,5 +1,6 @@
 import QtQuick
 import "Pix.js" as Pix
+import "Scenes.js" as Scenes
 
 // A drawing from pixel/make.py. `body` colours it, `level` fills it with liquid, `mood` awake | happy | sleepy,
 // `look` = -1 0 1 (eyes left, middle, right), `alive` lets it blink.
@@ -16,7 +17,7 @@ Canvas {
     property bool shut: false
     property int wave: 0
     property bool lamp: false
-    readonly property var rows: Pix.art[art] || []
+    readonly property var rows: Pix.art[art] || Scenes.art[art] || []
     width: rows.length ? rows[0].length * c : 0
     height: rows.length * c
     renderStrategy: Canvas.Immediate

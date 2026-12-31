@@ -20,6 +20,6 @@ Item {
         Keys.onReturnPressed: f.accepted()
         Keys.onEnterPressed: f.accepted()
         Keys.onEscapePressed: f.escaped()
-        Text { visible: !inp.text; text: f.hint; color: Qt.alpha(Cute.shade, 0.45); font: inp.font; anchors.verticalCenter: parent.verticalCenter }
+        Text { visible: !inp.text; text: f.hint; color: Qt.alpha(Cute.crust, 0.5); font: inp.font; anchors.verticalCenter: parent.verticalCenter }
     }
 }

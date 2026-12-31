@@ -45,7 +45,7 @@ super is the windows key
 |---|---|
 | **super /** | see all the shortcuts, start here!! |
 | **super ,** | open settings |
-| **super d** | open an app |
+| **super d** | find and open apps and files |
 | **super enter** | open the terminal |
 | **super q** | close a window |
 | **super tab** | see all ur workspaces |

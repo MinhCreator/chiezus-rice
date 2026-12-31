@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Qt.labs.folderlistmodel
 import "Talk.js" as Talk
+import "Sniff.js" as Sniff
 
 // Burrow, my file manager: a mole's underground archive. Grass and the mole up top, the path as wooden signposts,
 // your places as roots on the left, files and folders in the soil chamber. F1 lists every shortcut.
@@ -14,6 +15,33 @@ FocusScope {
     readonly property bool hidden: Store.settings.hidden
     readonly property bool compact: width < 1000            // a small (tiled) window
     readonly property bool tiny: width < 780
+
+    // ---------- two burrows side by side (F3): the second one is this same file again, on the right, without the sky and the roots.
+    // `host` is the big one it lives in; `act` is the one used last, which the sky's buttons, the roots and the bottom strip follow.
+    property var host: null
+    readonly property var boss: host || bw
+    property bool split: false
+    property var front: null
+    readonly property var p2: paneL.item
+    readonly property var act: split && front && p2 && front === p2 ? p2 : bw
+    readonly property var other: !boss.p2 || !boss.split ? null : bw === boss ? boss.p2 : boss
+    readonly property bool mine: boss.act === bw && boss.activeFocus
+    readonly property bool upDialog: boss.dialogUp || (!!boss.p2 && boss.p2.dialogUp)
+    property alias sniffBox: search
+    property alias topLayer: over
+    function toggleSplit() {
+        if (host) { host.toggleSplit(); return; }
+        if (picking) return;
+        if (!split && width < 660) { say("this window is too small for two burrows", "awake"); return; }
+        if (split) { let keep = act === p2 ? p2.here : ""; split = false; front = bw; if (keep) go(keep); grabKeys(); say("just one burrow again", "happy"); }
+        else { split = true; say("two burrows, side by side!", "happy"); hop.restart(); }
+        Store.sfx("dig");
+    }
+    function toOther(move) {
+        let l = selList(), o = other; if (!l.length || !o) return;
+        if (!o.canMake) { say("I can only carry things into a folder", "awake"); return; }
+        if (move) Store.move(o.here, l); else Store.copy(o.here, l);
+    }
 
     // ---------- where we are (one set per tab)
     property string here: home
@@ -51,7 +79,7 @@ FocusScope {
     property string free: ""
     property real rootUse: -1
     readonly property int count: items.count
-    readonly property bool dialogUp: ask.open || confirm.open || props.open || withDlg.open || lookDlg.open || batch.open || setDlg.open || keysDlg.open || netDlg.open || spaceDlg.open || menu.open
+    readonly property bool dialogUp: ask.open || confirm.open || props.open || withDlg.open || lookDlg.open || batch.open || setDlg.open || keysDlg.open || netDlg.open || spaceDlg.open || jumpDlg.open || clashDlg.open || siftDlg.open || menu.open
     readonly property var me: bw             // what the parts below call "bw"
     signal closeMe()
     signal newWindow(string path)
@@ -60,7 +88,7 @@ FocusScope {
     // The list's own place for the keyboard. Focusing bw itself isn't enough: it's a FocusScope, so focus would go back to the
     // text box that had it last (search, rename, path...) and Delete would edit that text instead of the picked file.
     Item { id: hands; focus: true }
-    function grabKeys() { hands.forceActiveFocus(); }
+    function grabKeys() { boss.front = bw; Store.front = boss; hands.forceActiveFocus(); }
 
     // ---------- the list on screen (one model for folders, search, recent, tags and Trash)
     ListModel { id: items }
@@ -96,9 +124,9 @@ FocusScope {
         Store.call(["ls", here, hidden ? "1" : "0"], r => {
             if (t !== bw.hashTicket || bw.here !== at0 || !bw.hashy || (bw.deep && bw.query)) return;
             if (!r.ok) { bw.fill([], true); return; }
-            let q = bw.query.toLowerCase(), S = Store.settings, list = [];
+            let q = Sniff.parse(bw.query), S = Store.settings, list = [];
             for (let e of r.items) {
-                if (q && e.n.toLowerCase().indexOf(q) < 0) continue;
+                if (q && !Sniff.fits(q, e.n, e.d, e.m)) continue;
                 if (bw.picking && !bw.allowed(e.n, e.d)) continue;
                 list.push({ name: e.n, path: (at0 === "/" ? "" : at0) + "/" + e.n, dir: e.d, size: e.s, mod: e.m, note: "" });
             }
@@ -120,13 +148,13 @@ FocusScope {
     function sync() {
         if (virt || (deep && query)) return;
         if (hashy) { loadHashy(); return; }
-        let stale = false, q = query.toLowerCase(), list = [], inside = here === "/" ? "/" : here + "/";
+        let stale = false, q = Sniff.parse(query), list = [], inside = here === "/" ? "/" : here + "/";
         for (let i = 0; i < dir.count; i++) {
             let n = dir.get(i, "fileName"), fp = String(dir.get(i, "filePath"));
             if (fp !== inside + n) { stale = true; continue; }          // a row from the folder we just left: never show it here (in Trash it could be deleted for good)
-            if (q && n.toLowerCase().indexOf(q) < 0) continue;
-            if (picking && !allowed(n, dir.get(i, "fileIsDir"))) continue;
             let m = dir.get(i, "fileModified");
+            if (q && !Sniff.fits(q, n, dir.get(i, "fileIsDir"), m ? m.getTime() : 0)) continue;
+            if (picking && !allowed(n, dir.get(i, "fileIsDir"))) continue;
             list.push({ name: n, path: dir.get(i, "filePath"), dir: dir.get(i, "fileIsDir"), size: dir.get(i, "fileSize"), mod: m ? m.getTime() : 0,
                         note: inTrash && trashFrom[n] ? "from " + Store.dir(trashFrom[n]) : "" });
         }
@@ -140,7 +168,15 @@ FocusScope {
         fill(list, true);
         if (firstFill) { firstFill = false; chatter(); }
     }
+    // how full the folders here are, and what's new (after the list has been quiet for a moment)
+    Timer { id: livedSoon; interval: 450; onTriggered: bw.lookLived() }
+    function lookLived() {
+        if (!Store.settings.lived || !Store.loaded || virt || inTrash || here.indexOf("/.") >= 0 || here.startsWith("/proc") || here.startsWith("/sys")) return;
+        let d = here;
+        Store.call(["lived", d, hidden ? "1" : "0", String(Math.max(Store.freshFrom, Date.now() - 3 * 86400000) / 1000)], r => { if (r.ok) Store.setLived(d, r); });
+    }
     function fill(list, keepScroll) {
+        livedSoon.restart();
         let same = items.count === list.length;
         for (let i = 0; same && i < list.length; i++) if (items.get(i).path !== list[i].path) same = false;
         if (same) { for (let i = 0; i < list.length; i++) items.set(i, list[i]); }
@@ -168,10 +204,10 @@ FocusScope {
         if (p === at && !query) { refresh(); return; }
         if (!keep) { past = past.concat([at]).slice(-50); ahead = []; }
         if (!v && at && p !== at) Store.sfx(p.startsWith(at + "/") ? "dig" : "up");
-        stopSearch(); query = ""; search.text = ""; deep = false;
+        stopSearch(); query = ""; deep = false;
         sel = {}; cur = -1; anchorI = -1; firstFill = true;
         virt = v;
-        if (!v) { here = p; Store.remember(p); }
+        if (!v) { here = p; Store.remember(p); if (Store.fresh[p]) Store.markOpened(p); }
         items.clear(); files.contentY = 0;
         hop.restart(); dfProc.running = false; dfProc.running = true;
         if (v) loadVirt();
@@ -199,7 +235,7 @@ FocusScope {
             Store.call(["stat", ...ps], r => { if (r.ok && bw.virt === v) { bw.fill(r.items.map(bw.fromEntry)); bw.chatter(); } });
         }
     }
-    function fromEntry(e) { return { name: Store.base(e.p), path: e.p, dir: e.d, size: e.s, mod: e.m, note: "in " + Store.dir(e.p).replace(bw.home, "~") }; }
+    function fromEntry(e) { return { name: Store.base(e.p), path: e.p, dir: e.d, size: e.s, mod: e.m, note: "in " + Store.dir(e.p).replace(bw.home, "~") + (e.bit ? "  ·  " + e.bit : "") }; }
     function loadTrash() { Store.call(["trashlist"], r => { if (r.ok) { let m = {}; for (let x of r.items) m[x.name] = x.orig; bw.trashFrom = m; bw.sync(); } }); }
 
     // search: this folder right away; every folder below (and inside files) when "deep" is on
@@ -227,7 +263,7 @@ FocusScope {
         t[tab] = { here: here, virt: virt, past: past, ahead: ahead, cache: c }; tabs = t; }
     function loadTab(i) {
         let t = tabs[i]; tab = i;
-        stopSearch(); query = ""; search.text = ""; deep = false; sel = {}; cur = -1; firstFill = true;
+        stopSearch(); query = ""; deep = false; sel = {}; cur = -1; firstFill = true;
         past = t.past; ahead = t.ahead; virt = t.virt; here = t.here; items.clear(); staleTries = 0;
         if (t.cache && t.cache.length) items.append(t.cache);          // last known files, so the tab is never blank while it reloads
         if (virt) loadVirt(); else if (here === Store.trash) loadTrash(); else resync.restart();
@@ -296,6 +332,7 @@ FocusScope {
         if (isDir) { go(p); return; }
         if (picking) { pickOpen({ path: p, name: Store.base(p), dir: false }); return; }
         if (inTrash) { say("things in the Trash can't open. put it back first!", "awake"); return; }
+        Store.markOpened(p);
         let app = Store.fileApps[p];
         if (!app && /\.(zip|7z|rar|tar|tgz|tar\.(gz|xz|zst|bz2))$/i.test(p)) {          // a packed file: unpack it into a new folder next to it
             if (Store.jobs.some(j => j.args[0] === "extract" && j.args[1] === p && (j.state === "run" || j.state === "wait"))) return;
@@ -518,7 +555,8 @@ FocusScope {
     }
 
     // ---------- the mole talks
-    function say(t, m) { said = t; mood = m || "awake"; moodBack.restart(); lastTalk = Date.now(); }
+    function say(t, m) { if (host) { host.say(t, m); host.jumpUp(); return; } said = t; mood = m || "awake"; moodBack.restart(); lastTalk = Date.now(); }
+    function jumpUp() { hop.restart(); }
     Timer { id: moodBack; interval: 3200; onTriggered: bw.mood = items.count === 0 && !bw.query ? "sleepy" : "awake" }
     function chatter() {
         let n = items.count, dirs = 0;
@@ -528,7 +566,7 @@ FocusScope {
         if (virt) { say(n ? Store.things(n) + " tagged “" + virt.slice(6) + "”" : "nothing has the “" + virt.slice(6) + "” tag yet. drop files on it!", n ? "happy" : "sleepy"); return; }
         if (query) { say(n ? "sniff sniff... " + Store.things(n) + " here. Enter digs deeper" : "nothing here smells like “" + query + "”. Enter digs deeper", n ? "happy" : "awake"); return; }
         if (inTrash) { say(n ? Store.things(n) + " in the Trash" : "the Trash is empty and clean", n ? "awake" : "happy"); return; }
-        if (!greeted && !picking) {                       // the first words when the window opens: hello, then the folder
+        if (!greeted && !picking && !host) {                       // the first words when the window opens: hello, then the folder
             greeted = true; say(Talk.hello(new Date()), "happy"); hop.restart();
             helloNext.restart(); return;
         }
@@ -552,15 +590,17 @@ FocusScope {
     readonly property bool onScreen: Window.window !== null && Window.window.visible
     onOnScreenChanged: if (!onScreen) greeted = false
     Timer {
-        running: bw.onScreen && !bw.working && !bw.dialogUp; repeat: true; interval: 20000
+        running: !bw.host && bw.onScreen && !bw.working && !bw.upDialog; repeat: true; interval: 20000
         onTriggered: if (Date.now() - bw.lastTalk > 75000 + Math.random() * 60000) { let r = Talk.idle(new Date()); bw.say(r[0], r[1]); }
     }
     function poke() { napping = false; Store.sfx("pop"); if (Math.random() < 0.3 && dueNag()) return; let r = Talk.poke(); say(r[0], r[1]); hop.restart(); }
     Connections {
         target: Store
-        function onNews(t, m, canUndo) { bw.say(t + (canUndo ? "  (Ctrl+Z undoes it)" : ""), m); hop.restart(); }
+        function onNews(t, m, canUndo) { if (bw.host) return; bw.say(t + (canUndo ? "  (Ctrl+Z undoes it)" : ""), m); hop.restart(); }
+        function onAskClash(req) { if (!bw.host && Store.front === bw) bw.act.askClash(req); }
         function onChanged(paths) { bw.pendingSel = paths.filter(p => Store.dir(p) === bw.here); if (bw.inTrash) bw.loadTrash(); else if (bw.virt) bw.loadVirt(); }
     }
+    function askClash(req) { clashDlg.show(req); }
     readonly property bool working: Store.jobs.some(j => j.state === "run")
 
     // ---------- deadlines: a due date on a folder or file shows a little calendar, and the mole reminds you
@@ -645,11 +685,11 @@ FocusScope {
                 onOk: () => {
                     bw.sweeping = true; sweepStop.restart(); Store.sfx("sweep");
                     let pairs = r.plan.map(x => [x[0], x[1]]);
-                    Store.job(["pairs", JSON.stringify(pairs)], { title: "tidying",
+                    Store.job(Store.flat(pairs), { title: "tidying",
                         say: x => "swept " + Store.things(x.done.length) + " into place! *dusts paws*",
                         done: x => { if (x.done) Store.follow(x.done); },
-                        undo: x => ({ label: "tidy", undo: [["pairs", JSON.stringify(x.done.map(y => [y[1], y[0]]))], ["rmempty", ...Array.from(new Set(x.done.map(y => Store.dir(y[1]))))]],
-                                      redo: [["pairs", JSON.stringify(x.done)]] }) });
+                        undo: x => ({ label: "tidy", undo: [Store.flat(x.done.map(y => [y[1], y[0]])), ["rmempty", ...Array.from(new Set(x.done.map(y => Store.dir(y[1]))))]],
+                                      redo: [Store.flat(x.done)] }) });
                 } });
         });
     }
@@ -677,18 +717,18 @@ FocusScope {
         if (lat > -91) elev = sunElev(t);
         else { let h = t.getHours() + t.getMinutes() / 60; elev = h >= 6 && h < 18 ? 40 - Math.abs(12 - h) * 6 : h >= 5 && h < 19 ? 2 : -30; }
     }
-    Timer { running: bw.onScreen; repeat: true; interval: 60000; triggeredOnStart: true; onTriggered: bw.sunTick() }
+    Timer { running: bw.onScreen && !bw.host; repeat: true; interval: 60000; triggeredOnStart: true; onTriggered: bw.sunTick() }
     readonly property string skyPhase: !Store.settings.sunSky ? "" : elev > 12 ? "day" : elev > 2 ? "golden" : elev > -6 ? "sunset" : "night"
     readonly property bool bedtime: Store.settings.sunSky && (hourNow >= 23 || hourNow < 5)
     property bool napping: false
-    Timer { running: bw.bedtime && bw.onScreen; repeat: true; interval: 4000; onTriggered: bw.napping = !bw.working && Date.now() - bw.lastTalk > 12000 }
+    Timer { running: bw.bedtime && bw.onScreen && !bw.host; repeat: true; interval: 4000; onTriggered: bw.napping = !bw.working && Date.now() - bw.lastTalk > 12000 }
     onBedtimeChanged: if (!bedtime) napping = false
 
     // ---------- folder friends: now and then a folder's character pops up next to the molehill to say hi
     property string visitorArt: ""
     property color visitorBody: Cute.pink
     Timer {
-        running: bw.onScreen && Store.settings.visitors && !bw.working && !bw.dialogUp && !bw.picking; repeat: true
+        running: !bw.host && bw.onScreen && Store.settings.visitors && !bw.working && !bw.upDialog && !bw.picking; repeat: true
         interval: 30000
         onTriggered: {
             if (bw.visitorArt || Date.now() - bw.lastTalk < 40000 || Math.random() > 0.35) return;
@@ -704,7 +744,7 @@ FocusScope {
     Timer { id: visitBye; interval: 7500; onTriggered: bw.visitorArt = "" }
 
     // ---------- copies finished: a ding
-    onWorkingChanged: if (!working) Store.sfx("ding")
+    onWorkingChanged: if (!working) { if (!host) Store.sfx("ding"); livedSoon.restart(); }
 
     // ---------- small helpers
     function kindOf(name, isDir) {
@@ -771,6 +811,8 @@ FocusScope {
             { t: "paste into it", g: 0xF0192, on: one && it.dir, act: () => bw.paste(it.path) },
             { t: "copy path", g: 0xF0339, act: () => { bw.copyText(l.join("\n")); bw.say(one ? "path copied" : Store.things(l.length) + " paths copied"); } },
             { t: "send to phone", g: 0xF011C, on: fl.length > 0, act: () => { Quickshell.execDetached(["localsend"].concat(fl.map(x => x.path))); bw.say("opening LocalSend: pick your phone!", "happy"); } },   // LocalSend opens on Send with these picked
+            { t: "copy to the other side", g: 0xF018F, on: !!bw.other, act: () => bw.toOther(false) },
+            { t: "move to the other side", g: 0xF04E1, on: !!bw.other && bw.virt !== "recent://", act: () => bw.toOther(true) },
             { t: "duplicate", g: 0xF0191, k: "Ctrl+D", act: () => Store.dup(l) },
             { t: "make a link", g: 0xF0339, act: () => Store.link(Store.dir(l[0]), l) },
             { t: one ? "rename..." : "rename " + l.length + " things...", g: 0xF03EB, k: "F2", on: bw.virt !== "recent://", act: () => bw.renameAsk() },
@@ -778,6 +820,7 @@ FocusScope {
             { t: "pack into", g: 0xF05C4, sub: () => [".zip", ".tar.gz", ".tar.xz", ".7z"].map(e => ({ t: e, act: () => bw.compressAsk(e) })) },
             { t: "unpack here", g: 0xF06EB, on: fl.length > 0 && fl.length === its.length && fl.every(x => bw.isArchive(x.name)), act: () => { for (let x of fl) bw.unpack(x.path, "-"); } },
             { t: "unpack to...", g: 0xF06EB, on: one && !it.dir && bw.isArchive(it.name), act: () => bw.extractTo(it.path) },
+            { t: "photo and PDF tools", g: 0xF03D8, on: fl.length === its.length && fl.every(x => bw.isPhoto(x.name) || bw.isPdf(x.name)) && (fl.length > 1 || bw.isPhoto(it.name)), sub: () => bw.photoRows(fl) },
             { t: "tags", g: 0xF04F9, sub: () => bw.tagRows(l) },
             { t: "dress up the folder...", g: 0xF0E09, on: dirs.length === its.length, act: () => lookDlg.show(dirs.map(x => x.path)) },
             { t: l.some(p => Store.due[p]) ? "change the due date..." : "due date...", g: 0xF00F0, act: () => bw.dueAsk(l) },
@@ -791,7 +834,29 @@ FocusScope {
             { t: "delete for good", g: 0xF0A7A, k: "Shift+Del", danger: true, on: bw.virt !== "recent://", act: () => bw.trashPicked(true) },
             { sep: true },
             { t: "properties", g: 0xF02FC, k: "Alt+Enter", act: () => props.show(l) } ];
-        menu.show(rows, pos.x, pos.y);
+        { let q = over.mapFromItem(bw, pos.x, pos.y); menu.show(rows, q.x, q.y); }
+    }
+    function isPhoto(n) { return /\.(png|jpe?g|webp|gif|bmp|tiff?|heic|avif|svg)$/i.test(n); }
+    function isPdf(n) { return /\.pdf$/i.test(n); }
+    function photoRows(fl) {
+        let l = fl.map(x => x.path), ph = fl.every(x => isPhoto(x.name)), is = re => fl.every(x => re.test(x.name)), can = !is(/\.(svg|heic|avif)$/i) && !fl.some(x => /\.(svg|heic|avif)$/i.test(x.name));
+        return [
+            { t: "make it smaller", g: 0xF019E, on: ph, act: () => Store.pic("small", l) },
+            { t: "half the size", g: 0xF019E, on: ph, act: () => Store.pic("half", l) },
+            { sep: ph && can },
+            { t: "turn left", g: 0xF0465, on: ph && can, act: () => Store.pic("left", l) },
+            { t: "turn right", g: 0xF0467, on: ph && can, act: () => Store.pic("right", l) },
+            { sep: ph },
+            { t: "as a JPG", g: 0xF02E9, on: ph && !is(/\.jpe?g$/i), act: () => Store.pic("jpg", l) },
+            { t: "as a PNG", g: 0xF02E9, on: ph && !is(/\.png$/i), act: () => Store.pic("png", l) },
+            { t: "as a WebP", g: 0xF02E9, on: ph && !is(/\.webp$/i), act: () => Store.pic("webp", l) },
+            { sep: ph },
+            { t: l.length === 1 ? "make it a PDF..." : "join into one PDF...", g: 0xF0226, act: () => bw.joinAsk(l) } ].filter(x => !("sep" in x) || x.sep);
+    }
+    function joinAsk(l) {
+        let d = virt || searching ? Store.dir(l[0]) : here;
+        ask.show({ title: l.length === 1 ? "make it a PDF" : "join " + l.length + " into one PDF", art: "owl", text: l.length === 1 ? Store.base(l[0]).replace(/\.[^.]+$/, "") + ".pdf" : "joined.pdf", select: "base", ok: l.length === 1 ? "make it" : "join",
+                   onOk: t => Store.join(d + "/" + (/\.pdf$/i.test(t) ? t : t + ".pdf"), l) });
     }
     function wallpaper(p) {
         Quickshell.execDetached(["sh", "-c", 'if command -v cute-wall >/dev/null; then cute-wall set "$1"; else awww img "$1"; fi', "sh", p]);
@@ -799,6 +864,7 @@ FocusScope {
     }
     function bgMenu(pos) {
         let rows = [
+            { t: "jump to a folder", g: 0xF0463, k: "Ctrl+J", act: () => jumpDlg.show() },
             { t: "new folder", g: 0xF024B, k: "Ctrl+Shift+N", on: bw.canMake, act: () => bw.newFolderAsk() },
             { t: "new file", g: 0xF0224, on: bw.canMake, sub: () => [{ t: "empty file", k: "Ctrl+Alt+N", act: () => bw.newFileAsk() }]
                 .concat(bw.templates().map(x => ({ t: x.n, act: () => Store.fromTemplate(x.p, bw.here) })))
@@ -814,6 +880,8 @@ FocusScope {
                 { sep: true }, { t: "hidden things", check: bw.hidden, k: "Ctrl+H", act: () => Store.set("hidden", !bw.hidden) },
                 { t: "little pictures", check: Store.settings.thumbnails, act: () => Store.set("thumbnails", !Store.settings.thumbnails) },
                 { t: "undo", k: "Ctrl+Z", on: bw.compact && Store.undos.length > 0, act: () => Store.undo() },
+                { t: "a peek on the side", k: "Ctrl+P", check: Store.settings.sidePeek, act: () => Store.set("sidePeek", !Store.settings.sidePeek) },
+                { t: "two side by side", k: "F3", check: bw.boss.split, on: !bw.picking, act: () => bw.toggleSplit() },
                 { t: "the roots", check: Store.settings.sidebar, act: () => Store.set("sidebar", !Store.settings.sidebar) } ] },
             { sep: true },
             { t: "terminal here", g: 0xF018D, k: "F4", on: !bw.virt, act: () => bw.terminal(bw.here) },
@@ -821,8 +889,11 @@ FocusScope {
               act: () => Store.pins.indexOf(bw.here) >= 0 ? Store.unpin(bw.here) : Store.pin(bw.here) },
             { t: "dress up this folder...", g: 0xF0E09, on: !bw.virt && !bw.inTrash, act: () => lookDlg.show([bw.here]) },
             { t: Store.due[bw.here] ? "change this folder's due date..." : "due date for this folder...", g: 0xF00F0, on: !bw.virt && !bw.inTrash, act: () => bw.dueAsk([bw.here]) },
-            { t: "tidy up this folder", g: 0xF00E2, on: bw.canMake, act: () => bw.tidyAsk() },
-            { t: "what's taking up space?", g: 0xF02D1, on: !bw.virt && !bw.inTrash, act: () => spaceDlg.show(bw.here) },
+            { t: "clean up", g: 0xF00E2, on: !bw.virt && !bw.inTrash, sub: () => [
+                { t: "tidy up this folder", g: 0xF00E2, on: bw.canMake, act: () => bw.tidyAsk() },
+                { t: "find twins", g: 0xF018F, act: () => siftDlg.show("twins", bw.here) },
+                { t: "spring cleaning", g: 0xF09F1, act: () => siftDlg.show("spring", bw.here) },
+                { t: "what's taking up space?", g: 0xF0128, act: () => spaceDlg.show(bw.here) } ] },
             { t: "empty the Trash", g: 0xF0A7A, danger: true, on: bw.inTrash && items.count > 0, act: () => bw.emptyAsk() },
             { t: "undo", g: 0xF054C, k: "Ctrl+Z", on: Store.undos.length > 0, act: () => Store.undo() },
             { t: "redo", g: 0xF044E, k: "Ctrl+Y", on: Store.redos.length > 0, act: () => Store.redo() },
@@ -830,7 +901,7 @@ FocusScope {
             { t: "properties", g: 0xF02FC, on: !bw.virt, act: () => props.show([bw.here]) },
             { t: "settings", g: 0xF0493, k: "Ctrl+,", act: () => setDlg.show() },
             { t: "shortcuts", g: 0xF030C, k: "F1", act: () => keysDlg.show() } ];
-        menu.show(rows, pos.x, pos.y);
+        { let q = over.mapFromItem(bw, pos.x, pos.y); menu.show(rows, q.x, q.y); }
     }
     function rootMenu(r, pos) {
         let isPath = !!r.p && r.p.startsWith("/");
@@ -853,7 +924,7 @@ FocusScope {
             { t: "forget the server", g: 0xF0156, danger: true, on: !!r.server && !!r.server.host, act: () => { if (r.on2) bw.netOff(r.p); Store.forgetServer(r.server.name); } },
             { t: "terminal here", g: 0xF018D, on: isPath && !r.trash, act: () => bw.terminal(r.p) },
             { t: "properties", g: 0xF02FC, on: isPath, act: () => props.show([r.p]) } ];
-        menu.show(rows, pos.x, pos.y);
+        { let q = over.mapFromItem(bw, pos.x, pos.y); menu.show(rows, q.x, q.y); }
     }
     function showProps(l) { props.show(l); }
     function emptyAsk() { confirm.show({ title: "empty the Trash?", art: "ghost", danger: true, ok: "empty it", body: "Everything in the Trash will be gone forever.", onOk: () => Store.emptyTrash() }); }
@@ -890,8 +961,12 @@ FocusScope {
         if (one) { one(); return true; }
         return false;
     }
-    Keys.onPressed: e => {
-        if (dialogUp) return;
+    Keys.onPressed: e => (host ? bw : act).press(e)      // keys typed in the sky's search box go to the burrow in use
+    function press(e) {
+        if (upDialog) {          // cards without a text box leave Esc to us
+            if (e.key === Qt.Key_Escape) for (let d of [props, withDlg, lookDlg, setDlg, keysDlg, spaceDlg]) if (d.open) { d.close(); e.accepted = true; }
+            return;
+        }
         let ctrl = e.modifiers & Qt.ControlModifier, alt = e.modifiers & Qt.AltModifier, shift = e.modifiers & Qt.ShiftModifier, k = e.key;
         if (Store.settings.vim && !alt && !peek.open && (e.text.length === 1 && e.text > " " || (ctrl && k === Qt.Key_R)) && e.text !== "/" && e.text !== "?"
             && vimKey(ctrl && k === Qt.Key_R ? "r" : e.text, !!ctrl)) { e.accepted = true; return; }
@@ -923,7 +998,11 @@ FocusScope {
         else if (ctrl && k === Qt.Key_D) { let l = selList(); if (l.length) Store.dup(l); }
         else if (ctrl && k === Qt.Key_B) { let l = selItems().filter(x => x.dir); let p = l.length ? l[0].path : here; if (Store.pins.indexOf(p) >= 0) Store.unpin(p); else Store.pin(p); }
         else if (ctrl && k === Qt.Key_H) { Store.set("hidden", !hidden); say(hidden ? "peeking at the hidden things too" : "hidden things tucked away again"); }
-        else if ((ctrl && k === Qt.Key_F) || (!ctrl && k === Qt.Key_Slash)) { search.forceActiveFocus(); search.selectAll(); }
+        else if ((ctrl && k === Qt.Key_F) || (!ctrl && k === Qt.Key_Slash)) { boss.sniffBox.forceActiveFocus(); boss.sniffBox.selectAll(); }
+        else if (ctrl && k === Qt.Key_J) jumpDlg.show();
+        else if (ctrl && k === Qt.Key_P) { Store.set("sidePeek", !Store.settings.sidePeek); if (!boss.sideW && Store.settings.sidePeek) say("this window is too small for a peek on the side", "awake"); }
+        else if (k === Qt.Key_F3) toggleSplit();
+        else if (!ctrl && !alt && k === Qt.Key_Tab && other) other.grabKeys();
         else if (ctrl && k === Qt.Key_L) { pathBox.editing = true; pathEdit.text = here; pathEdit.forceActiveFocus(); pathEdit.selectAll(); }
         else if (ctrl && k === Qt.Key_T) newTab(here, false);
         else if (ctrl && k === Qt.Key_W) closeTab(tab);
@@ -942,7 +1021,7 @@ FocusScope {
         else if (k === Qt.Key_Space) { let it = item(cur); if (it) peek.show(it.path, it.dir); }
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && picking && (Object.keys(sel).length > 1 || pick.mode !== "open" && !(item(cur) && item(cur).dir))) pickAccept();
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) open(cur);
-        else if (k === Qt.Key_Escape) { if (query) { search.text = ""; deep = false; } else if (Object.keys(sel).length) sel = {}; else closeMe(); }
+        else if (k === Qt.Key_Escape) { if (query) { query = ""; deep = false; } else if (Object.keys(sel).length) sel = {}; else closeMe(); }
         else if (k === Qt.Key_Right) moveCur(cur < 0 ? 0 : cur + (grid ? 1 : 0), shift);
         else if (k === Qt.Key_Left) moveCur(cur < 0 ? 0 : cur - (grid ? 1 : 0), shift);
         else if (k === Qt.Key_Down) moveCur(cur < 0 ? 0 : cur + perRow, shift);
@@ -951,7 +1030,7 @@ FocusScope {
         else if (k === Qt.Key_End) moveCur(items.count - 1, shift);
         else if (k === Qt.Key_PageDown) moveCur(cur + perRow * Math.max(1, Math.floor(files.height / cellH)), shift);
         else if (k === Qt.Key_PageUp) moveCur(cur - perRow * Math.max(1, Math.floor(files.height / cellH)), shift);
-        else if (!ctrl && !alt && e.text.length === 1 && e.text > " ") { if (Store.settings.typeAhead) typeAhead(e.text); else { search.forceActiveFocus(); search.text += e.text; } }
+        else if (!ctrl && !alt && e.text.length === 1 && e.text > " ") { if (Store.settings.typeAhead) typeAhead(e.text); else { boss.sniffBox.forceActiveFocus(); boss.sniffBox.text += e.text; } }
         else return;
         e.accepted = true;
     }
@@ -960,7 +1039,11 @@ FocusScope {
     readonly property int cellBase: grid ? Math.max(104, 16 * zoom + 52) : Math.max(1, files.width)
     readonly property real cellW: grid ? files.width / Math.max(1, Math.floor(files.width / cellBase)) : files.width
     readonly property int cellH: grid ? 16 * zoom + 66 : 44
-    readonly property int colsW: 300
+    readonly property int colsW: files.width < 520 ? 118 : 300           // a narrow list leaves the date out
+    // what sits to the right of the files: the second burrow and the peek
+    readonly property int rootsW: roots.width
+    readonly property int sideW: !host && Store.settings.sidePeek && width - rootsW - 236 >= (split ? 800 : 420) ? 236 : 0
+    readonly property int paneW: split && !host ? Math.floor((width - rootsW - sideW) / 2) : 0
 
     // ================= the scene =================
     Item {                                      // what a drag looks like (drawn here, hidden under the scene, grabbed as a picture)
@@ -990,7 +1073,8 @@ FocusScope {
     // ---- up on the surface: sky, grass, the mole's hill
     Item {
         id: surface
-        width: parent.width; height: 112
+        visible: !bw.host
+        width: parent.width; height: bw.host ? 0 : 112
         Rectangle {
             anchors.fill: parent
             color: Cute.isLight ? (({ day: Qt.tint("#ffffff", Qt.alpha("#7fc4ff", 0.42)), golden: Qt.tint("#ffffff", Qt.alpha("#f0b93a", 0.3)),
@@ -1073,7 +1157,9 @@ FocusScope {
                 id: mole
                 art: "mole"; c: bw.tiny ? 3 : 4; body: Qt.tint("#8f6a82", Qt.alpha(Cute.mauve, 0.15)); accent: Cute.accent
                 alive: true; mood: bw.working ? "happy" : bw.napping ? "sleepy" : bw.mood; look: bw.look
-                x: (hill.width - width) / 2; y: (bw.tiny ? 32 : 18) - Math.round(jump.v * 14)
+                x: (hill.width - width) / 2; y: (bw.tiny ? 32 : 18) - Math.round(jump.v * 14) + Math.round(dive.v * 60)
+                z: dive.v > 0 ? -1 : 0; opacity: dive.v > 0.9 ? 0 : 1       // off to work in the tunnel below
+                QtObject { id: dive; property real v: tunnel.open ? 1 : 0; Behavior on v { NumberAnimation { duration: 240; easing.type: Easing.InOutQuad } } }
                 QtObject { id: jump; property real v: 0 }
                 SequentialAnimation {
                     id: hop
@@ -1140,22 +1226,23 @@ FocusScope {
             spacing: bw.tiny ? 5 : 8
             Repeater {
                 model: [
-                    { g: 0xF004D, on: bw.past.length > 0, act: () => bw.back() },
-                    { g: 0xF0054, on: bw.ahead.length > 0, act: () => bw.forward() },
-                    { g: 0xF005D, on: bw.here !== "/" || bw.virt !== "", act: () => bw.up() },
+                    { g: 0xF004D, on: bw.act.past.length > 0, act: () => bw.act.back() },
+                    { g: 0xF0054, on: bw.act.ahead.length > 0, act: () => bw.act.forward() },
+                    { g: 0xF005D, on: bw.act.here !== "/" || bw.act.virt !== "", act: () => bw.act.up() },
                     { g: 0xF054C, on: Store.undos.length > 0, act: () => Store.undo(), extra: true },
                     { g: bw.hidden ? 0xF0208 : 0xF0209, on: true, act: () => { Store.set("hidden", !bw.hidden); bw.say(bw.hidden ? "peeking at the hidden things too" : "hidden things tucked away again"); }, extra: true },
                     { g: bw.grid ? 0xF0279 : 0xF0570, on: true, act: () => Store.set("grid", !bw.grid), extra: true },
-                    { g: 0xF035C, on: true, act: () => bw.bgMenu(Qt.point(bw.width - 300, 70)) }
+                    { g: 0xF0BCC, on: true, lit: bw.split, act: () => bw.toggleSplit(), extra: true, solo: true },
+                    { g: 0xF035C, on: true, act: () => bw.act.bgMenu(bw.act.mapFromItem(bw, bw.width - 300, 70)) }
                 ]
                 delegate: Item {
                     required property var modelData
-                    visible: !(modelData.extra && bw.compact)
+                    visible: !(modelData.extra && bw.compact) && !(modelData.solo && bw.picking)
                     width: bw.tiny ? 38 : 44; height: width; y: (44 - height) / 2
                     opacity: modelData.on ? 1 : 0.4
-                    PixBox { anchors.fill: parent; radius: 8; color: ma.containsMouse && modelData.on ? Cute.peach : Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.35)); line: Qt.darker(Cute.crust, 1.2) }
+                    PixBox { anchors.fill: parent; radius: 8; color: modelData.lit ? Cute.pink : ma.containsMouse && modelData.on ? Cute.peach : Qt.tint(Cute.oak, Qt.alpha(Cute.shade, 0.35)); line: Qt.darker(Cute.crust, 1.2) }
                     Text { anchors.centerIn: parent; text: bw.g(modelData.g); color: Cute.crust; font { family: Cute.icons; pixelSize: 22 } }
-                    MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; enabled: modelData.on; cursorShape: Qt.PointingHandCursor; onClicked: { modelData.act(); bw.grabKeys(); } }
+                    MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true; enabled: modelData.on; cursorShape: Qt.PointingHandCursor; onClicked: { modelData.act(); bw.act.grabKeys(); } }
                 }
             }
             Item {
@@ -1167,31 +1254,35 @@ FocusScope {
                     anchors { left: parent.left; leftMargin: 40; right: deepB.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     color: Cute.crust; font { family: Cute.ui; pixelSize: 17 }
                     clip: true; selectByMouse: true; selectionColor: Cute.pink
-                    onTextChanged: bw.query = text
+                    onTextChanged: bw.act.query = text
+                    Connections { target: bw.act; function onQueryChanged() { search.sync(); } }
+                    Connections { target: bw; function onActChanged() { search.sync(); } }
+                    function sync() { if (text !== bw.act.query) text = bw.act.query; }
                     Keys.onPressed: e => {
-                        if (e.key === Qt.Key_Escape) { text = ""; bw.deep = false; bw.grabKeys(); e.accepted = true; }
-                        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!bw.deep && text) bw.deep = true; else { bw.grabKeys(); bw.moveCur(0); } e.accepted = true; }
-                        else if (e.key === Qt.Key_Down) { bw.grabKeys(); bw.moveCur(0); e.accepted = true; }
+                        if (e.key === Qt.Key_Escape) { text = ""; bw.act.deep = false; bw.act.grabKeys(); e.accepted = true; }
+                        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!bw.act.deep && text) bw.act.deep = true; else { bw.act.grabKeys(); bw.act.moveCur(0); } e.accepted = true; }
+                        else if (e.key === Qt.Key_Down) { bw.act.grabKeys(); bw.act.moveCur(0); e.accepted = true; }
                     }
-                    Text { visible: !search.text; text: "sniff for..."; color: Qt.alpha(Cute.shade, 0.45); font: search.font }
+                    Text { visible: !search.text; text: "sniff for..."; color: Qt.alpha(Cute.crust, 0.5); font: search.font }
                 }
                 Item {
                     id: deepB
                     anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter } width: 32; height: 32
-                    PixBox { anchors.fill: parent; radius: 6; color: bw.deep ? Cute.pink : dm.containsMouse ? Qt.alpha(Cute.pink, 0.5) : "transparent" }
-                    Text { anchors.centerIn: parent; text: bw.g(0xF024B); color: Cute.crust; opacity: bw.deep ? 1 : 0.5; font { family: Cute.icons; pixelSize: 18 } }
-                    MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { bw.deep = !bw.deep; search.forceActiveFocus(); } }
+                    PixBox { anchors.fill: parent; radius: 6; color: bw.act.deep ? Cute.pink : dm.containsMouse ? Qt.alpha(Cute.pink, 0.5) : "transparent" }
+                    Text { anchors.centerIn: parent; text: bw.g(0xF024B); color: Cute.crust; opacity: bw.act.deep ? 1 : 0.5; font { family: Cute.icons; pixelSize: 18 } }
+                    MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { bw.act.deep = !bw.act.deep; search.forceActiveFocus(); } }
                 }
             }
         }
     }
 
     // ---- the path, as wooden signposts (drop things on one to move them there)
+    Rectangle { y: pathBox.y; width: parent.width; height: pathBox.height; color: ground0.color }
     Item {
         id: pathBox
         property bool editing: false
-        y: surface.height; width: parent.width; height: 52
-        Rectangle { anchors.fill: parent; color: Cute.isLight ? Qt.tint(Cute.k("#fdebf3"), Qt.alpha(Cute.pink, 0.3)) : Qt.tint(Cute.mantle, Qt.alpha(Cute.peach, 0.12)) }
+        y: surface.height; width: parent.width - (bw.paneW ? bw.paneW + bw.sideW : 0); height: 52
+        Rectangle { id: ground0; anchors.fill: parent; color: Cute.isLight ? Qt.tint(Cute.k("#fdebf3"), Qt.alpha(Cute.pink, 0.3)) : Qt.tint(Cute.mantle, Qt.alpha(Cute.peach, 0.12)) }
         Flickable {
             visible: !pathBox.editing
             anchors { fill: parent; leftMargin: 16; rightMargin: 16 + (chips.visible ? chips.width + 10 : 0) }
@@ -1239,6 +1330,10 @@ FocusScope {
                 }
             }
         }
+        Rectangle {                                    // two burrows: a strip of grass under the path of the one in use
+            visible: bw.boss.split; y: parent.height - 4; x: bw.host ? 0 : bw.rootsW; width: parent.width - x; height: 4
+            color: bw.boss.act === bw ? Cute.accent : Qt.alpha(Cute.peach, 0.2)
+        }
         Row {
             id: chips
             anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
@@ -1285,7 +1380,7 @@ FocusScope {
     // ---- underground: roots on the left, the chamber on the right
     Item {
         id: under
-        y: pathBox.y + pathBox.height; width: parent.width; height: parent.height - y - (bw.picking ? 68 : Store.settings.statusBar ? 30 : 0)
+        y: pathBox.y + pathBox.height; width: parent.width; height: parent.height - y - (bw.host ? 0 : bw.picking ? 68 : Store.settings.statusBar ? 30 : 0)
 
         Canvas {
             anchors.fill: parent
@@ -1304,11 +1399,11 @@ FocusScope {
             }
         }
 
-        Roots { id: roots; bw: me; slim: bw.tiny; visible: Store.settings.sidebar; width: visible ? (bw.tiny ? 58 : bw.compact ? 200 : 240) : 0; height: parent.height }
+        Roots { id: roots; bw: me.act; slim: bw.tiny; visible: Store.settings.sidebar && !bw.host; width: visible ? (bw.tiny ? 58 : bw.compact ? 200 : 240) : 0; height: parent.height }
 
         Item {
             id: chamber
-            anchors { fill: parent; leftMargin: roots.width }
+            anchors { fill: parent; leftMargin: roots.width; rightMargin: bw.paneW + bw.sideW; bottomMargin: tunnel.height }
 
             Row {                                    // tabs, when there's more than one
                 id: tabRow
@@ -1425,13 +1520,13 @@ FocusScope {
                     }
                 }
                 Item {                              // empty tunnel: a little worm keeps the mole company
-                    visible: items.count === 0 && !bw.searchProc
-                    anchors.centerIn: parent; width: 300; height: 120
+                    visible: items.count === 0 && !bw.searchProc && width > 0
+                    anchors.centerIn: parent; width: Math.min(300, parent.width); height: 120
                     Repeater {
                         model: 6
                         Rectangle {
                             required property int index
-                            x: 108 + index * 12; y: 40 + Math.round(Math.sin((wig.t + index) * 0.9) * 5)
+                            x: parent.width / 2 - 42 + index * 12; y: 40 + Math.round(Math.sin((wig.t + index) * 0.9) * 5)
                             width: 12; height: 12; color: index === 5 ? Qt.lighter(Cute.pink, 1.05) : Cute.pink
                         }
                     }
@@ -1445,17 +1540,35 @@ FocusScope {
         }
     }
 
+    SidePeek {
+        visible: bw.sideW > 0; live: visible && bw.onScreen
+        bw: me.act
+        x: parent.width - width; y: under.y; width: Math.max(1, bw.sideW); height: under.height - tunnel.height
+    }
+    Loader {                                       // the second burrow
+        id: paneL
+        active: bw.split && !bw.host; focus: false
+        x: bw.width - bw.paneW - bw.sideW; y: pathBox.y; width: bw.paneW; height: pathBox.height + under.height - tunnel.height
+        onActiveChanged: if (active) setSource("Burrow.qml", { host: me, here: me.here, virt: me.virt, greeted: true, tabs: [{ here: me.here, virt: me.virt, past: [], ahead: [] }] }); else source = ""
+        onLoaded: { if (item.virt) item.loadVirt(); item.grabKeys(); }
+        Connections { target: paneL.item; ignoreUnknownSignals: true
+            function onCloseMe() { bw.front = bw; bw.split = false; bw.grabKeys(); }
+            function onNewWindow(path) { bw.newWindow(path); } }
+    }
+    Rectangle { visible: bw.paneW > 0; x: paneL.x - 2; y: pathBox.y; width: 4; height: paneL.height; color: Qt.darker(Cute.peach, 1.9) }
+    Tunnel { id: tunnel; visible: height > 0 && !bw.host; live: bw.onScreen; x: bw.rootsW; y: under.y + under.height - height; width: parent.width - x }
+
     // ---- bottom strip: what's here, what's picked, jobs, room left
     Item {
-        visible: Store.settings.statusBar && !bw.picking
+        visible: Store.settings.statusBar && !bw.picking && !bw.host
         y: parent.height - 30; width: parent.width; height: 30
         Rectangle { anchors.fill: parent; color: Cute.isLight ? Cute.surface1 : Qt.darker(Cute.shade, 1.1) }
         Text {
             x: 16; anchors.verticalCenter: parent.verticalCenter
             text: {
-                let n = Object.keys(bw.sel).length, s = Store.things(items.count);
+                let n = Object.keys(bw.act.sel).length, s = Store.things(bw.act.count);
                 if (n > 1) s += "   ·   " + n + " picked";
-                else { let it = bw.item(bw.cur); if (it) s += "   ·   " + it.name + (it.dir ? "" : "  (" + bw.sizeOf(it.size) + ")"); }
+                else { let it = bw.act.item(bw.act.cur); if (it) s += "   ·   " + it.name + (it.dir ? "" : "  (" + bw.sizeOf(it.size) + ")"); }
                 return s;
             }
             width: parent.width / 2 - 30; elide: Text.ElideRight
@@ -1464,7 +1577,7 @@ FocusScope {
         Row {
             anchors { right: roomT.left; rightMargin: 24; verticalCenter: parent.verticalCenter } spacing: 14
             Repeater {
-                model: Store.jobs.filter(j => j.state !== "done").slice(0, 3)
+                model: Store.jobs.filter(j => j.state !== "done" && !(tunnel.open && (j === tunnel.shown || j.state === "wait"))).slice(0, 3)
                 Row {
                     required property var modelData
                     spacing: 8
@@ -1478,7 +1591,7 @@ FocusScope {
                 }
             }
         }
-        Text { id: roomT; anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } text: bw.free ? bw.free + " of room left" : ""; color: Cute.subtext; font { family: Cute.font; pixelSize: 14 } }
+        Text { id: roomT; anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } text: bw.act.free ? bw.act.free + " of room left" : ""; color: Cute.subtext; font { family: Cute.font; pixelSize: 14 } }
     }
 
     // ---- the pick bar (only in "choose a file" windows)
@@ -1533,7 +1646,7 @@ FocusScope {
             if (l.length > 1 && l[1][1]) bw.rootUse = 1 - l[1][0] / l[1][1];
         } }
     }
-    Component.onCompleted: dfProc.running = true
+    Component.onCompleted: { dfProc.running = true; if (!front) front = bw; }
 
     // bookmarks you made in other file managers (GTK list)
     FileView {
@@ -1545,12 +1658,13 @@ FocusScope {
         }).filter(m => Store.pins.indexOf(m.p) < 0)
     }
 
-    // ---- on top
+    // ---- on top (the second burrow's cards cover the whole window too)
+    Item { id: over; parent: bw.host ? bw.host.topLayer : bw; anchors.fill: parent; z: 60
     Menu { id: menu; onOpenChanged: if (!open) bw.grabKeys() }
     QtObject {                                 // quick look loads only while it's in use (it holds a video player)
         id: peek
         property bool open: peekL.item ? peekL.item.open : false
-        function show(p, d) { peekL.active = true; peekL.item.show(p, d); }
+        function show(p, d) { Store.markOpened(p); peekL.active = true; peekL.item.show(p, d); }
         function close() { if (peekL.item) peekL.item.close(); peekL.active = false; }
     }
     Loader { id: peekL; anchors.fill: parent; active: false; z: 45; sourceComponent: Peek { bw: me } }
@@ -1564,6 +1678,10 @@ FocusScope {
     KeysDlg { id: keysDlg; onClosed: bw.grabKeys() }
     NetDlg { id: netDlg; bw: me; onClosed: bw.grabKeys() }
     SpaceDlg { id: spaceDlg; bw: me; onClosed: bw.grabKeys() }
+    JumpDlg { id: jumpDlg; bw: me; onClosed: bw.grabKeys() }
+    ClashDlg { id: clashDlg; bw: me; onClosed: bw.grabKeys() }
+    SiftDlg { id: siftDlg; bw: me; onClosed: bw.grabKeys() }
+    }
 
     // for testing (ipc)
     function test(k) {
@@ -1599,6 +1717,9 @@ FocusScope {
         else if (k.startsWith("go ")) go(k.slice(3));
         else if (k === "up") up();
         else if (k === "list") console.log("BURROW-LIST", tab, here, inTrash, "DIR=" + dir.folder + "#" + dir.count + "#" + dir.status + "#behind=" + loaderBehind, JSON.stringify(Array.from({ length: items.count }, (_, i) => items.get(i).path)));
-        else if (k === "close") { menu.close(); peek.close(); for (let d of [ask, confirm, props, withDlg, lookDlg, batch, setDlg, keysDlg, netDlg, spaceDlg]) d.open = false; }
+        else if (k === "close") { menu.close(); peek.close(); for (let d of [ask, confirm, props, withDlg, lookDlg, batch, setDlg, keysDlg, netDlg, spaceDlg, jumpDlg, clashDlg, siftDlg]) d.open = false; }
+        else if (k === "split") toggleSplit();
+        else if (k === "jump") jumpDlg.show();
+        else if (k === "twins" || k === "spring") siftDlg.show(k, here);
     }
 }

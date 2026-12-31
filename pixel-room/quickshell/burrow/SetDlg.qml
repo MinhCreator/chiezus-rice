@@ -23,6 +23,9 @@ Dialog {
         ["statusBar", "show the bottom strip", ""],
         ["vim", "vim keys", "h j k l, gg, G, yy, dd, p... (F1 lists them)"],
         ["sounds", "little sounds", "digging, the Trash, a ding when copies finish"],
+        ["sidePeek", "a peek on the side", "what's picked, on the right"],
+        ["scenes", "the mole does the work", "he digs a tunnel while things are carried"],
+        ["lived", "lived-in folders", "naps in empty ones, new things twinkle"],
         ["visitors", "folder friends visit", "now and then a folder's character pops up to say hi"],
         ["sunSky", "sky follows the real sun", "morning, sunset and night, like the wallpaper"],
         ["automount", "open USB drives by themselves", "sticks and SD cards open when plugged in"] ]

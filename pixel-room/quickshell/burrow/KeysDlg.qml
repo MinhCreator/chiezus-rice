@@ -13,8 +13,8 @@ Dialog {
         ["Ctrl+C / X / V", "copy / cut / paste"], ["Ctrl+Z / Ctrl+Y", "undo / redo"], ["Delete", "move to Trash"], ["Shift+Delete", "delete for good"],
         ["F2", "rename"], ["Ctrl+Shift+N", "new folder"], ["Ctrl+Alt+N", "new file"], ["Ctrl+D", "duplicate"],
         ["Ctrl+A", "pick everything"], ["Ctrl+Shift+I", "flip what's picked"], ["Alt+Enter", "properties"], ["Ctrl+Shift+O", "open with..."],
-        ["Ctrl+T / Ctrl+W", "new tab / close tab"], ["Ctrl+Shift+T", "bring back a tab"], ["Ctrl+Tab", "next tab"], ["Ctrl+N", "new window"],
-        ["Ctrl+L", "type a place"], ["/ or Ctrl+F", "search"], ["Ctrl+H", "hidden things"], ["Ctrl+1 / Ctrl+2", "grid / list"],
+        ["Ctrl+T / Ctrl+W", "new tab / close tab"], ["Ctrl+Shift+T", "bring back a tab"], ["Ctrl+Tab", "next tab"], ["Ctrl+N", "new window"], ["F3", "two burrows side by side"], ["Tab", "hop to the other one"], ["Ctrl+P", "a peek on the side"],
+        ["Ctrl+J", "jump to a folder"], ["Ctrl+L", "type a place"], ["/ or Ctrl+F", "search"], ["Ctrl+H", "hidden things"], ["Ctrl+1 / Ctrl+2", "grid / list"],
         ["Ctrl+= / Ctrl+-", "bigger / smaller"], ["F4", "terminal here"], ["Ctrl+B", "pin to the roots"], ["F5", "refresh"],
         ["Ctrl+,", "settings"], ["Esc", "unpick / close"], ["Shift+F10 / Menu", "right-click menu"], ["F1 or ?", "this list"] ]
     Grid {

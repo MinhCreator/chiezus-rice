@@ -19,7 +19,7 @@ Item {
         rows = list.filter(r => r && r.on !== false);
         while (rows.length && rows[rows.length - 1].sep) rows = rows.slice(0, -1);
         stack = []; cur = -1; open = true;
-        Qt.callLater(() => { card.x = Math.max(6, Math.min(x, m.width - card.width - 6)); card.y = Math.max(6, Math.min(y, m.height - card.height - 6)); });
+        Qt.callLater(() => { card.x = Math.max(6, Math.min(x, m.width - card.width - 6)); card.y = Math.max(6, Math.min(y, m.height - card.height * card.scale - 6)); });
         card.forceActiveFocus();
     }
     function close() { open = false; stack = []; }
@@ -28,7 +28,7 @@ Item {
         if (r.sub) {
             let l = typeof r.sub === "function" ? r.sub() : r.sub;
             stack = stack.concat([{ title: r.t, rows: l.filter(x => x && x.on !== false) }]); cur = -1;
-            Qt.callLater(() => { card.y = Math.max(6, Math.min(card.y, m.height - card.height - 6)); });
+            Qt.callLater(() => { card.y = Math.max(6, Math.min(card.y, m.height - card.height * card.scale - 6)); });
             return;
         }
         if (!r.stay) close();
@@ -45,6 +45,8 @@ Item {
     FocusScope {
         id: card
         width: Math.max(230, list.wantW + 16); height: col.implicitHeight + 16
+        transformOrigin: Item.TopLeft; scale: Math.min(1, (m.height - 12) / Math.max(1, height))      // a short window shrinks a tall menu to fit
+        onHeightChanged: if (m.open) y = Math.max(6, Math.min(y, m.height - height * scale - 6))         // the rows are only there a moment later
         Keys.onPressed: e => {
             if (e.key === Qt.Key_Escape || (e.key === Qt.Key_Left && !m.stack.length)) m.close();
             else if (e.key === Qt.Key_Left || e.key === Qt.Key_Backspace) { m.stack = m.stack.slice(0, -1); m.cur = -1; }

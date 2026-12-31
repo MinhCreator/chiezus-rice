@@ -17,7 +17,7 @@ Singleton {
     property var settings: ({
         hidden: false, foldersFirst: true, singleClick: false, confirmDelete: true, automount: true, confirmTrash: false, relativeDates: true,
         thumbnails: true, extensions: true, grid: true, zoom: 3, sortField: "name", sortReversed: false, typeAhead: true,
-        queueCopies: true, terminal: "kitty --directory", sidebar: true, statusBar: true, animations: true, vim: false, sounds: false, visitors: true, sunSky: true
+        queueCopies: true, terminal: "kitty --directory", sidebar: true, statusBar: true, animations: true, vim: false, sounds: false, visitors: true, sunSky: true, sidePeek: true, scenes: true, lived: true
     })
     property var pins: []                  // folder paths
     // showcase mode (cute-showcase, Super+R): the roots show make-believe pins (~/.config/cute/showcase.json); mine stay saved
@@ -44,6 +44,7 @@ Singleton {
     property var due: ({})                 // path -> "YYYY-MM-DD": deadline flags on folders and files            // app -> the folder it picked from last time               // { name, type, host, user, port, path } (passwords are never kept)
 
     // ---------- what lives only while running
+    property var front: null               // the burrow used last: questions about its files show up there
     property var clip: ({ paths: [], cut: false })
     onClipChanged: if (clipFile.loaded) clipFile.setText(JSON.stringify(clip))
     FileView {                             // Burrow quits when its last window closes: this keeps "cut" files cut across that
@@ -89,7 +90,36 @@ Singleton {
     }
     function addTag(n, c) { if (!n || tagNames.find(x => x.n === n)) return; tagNames = tagNames.concat([{ n: n, c: c }]); save(); }
     function dropTag(n) { tagNames = tagNames.filter(x => x.n !== n); let t = {}; for (let p in tagged) { let l = tagged[p].filter(x => x !== n); if (l.length) t[p] = l; } tagged = t; save(); }
-    function remember(p) { lastDirs = [p].concat(lastDirs.filter(x => x !== p)).slice(0, 30); saveSoon.restart(); }
+    function remember(p) {
+        lastDirs = [p].concat(lastDirs.filter(x => x !== p)).slice(0, 30);
+        let v = Object.assign({}, visits), day = Date.now() / 86400000; v[p] = [Math.round(((v[p] ? visitScore(p) : 0) + 1) * 100) / 100, Math.round(day * 100) / 100];
+        let ks = Object.keys(v); if (ks.length > 220) { ks.sort((a, b) => visitScore(b) - visitScore(a)); let w = {}; for (let k of ks.slice(0, 180).concat([p])) w[k] = v[k]; v = w; }
+        visits = v; saveSoon.restart();
+    }
+    // ---- where I go most (for the jump box): each visit counts one, and fades by half in two weeks
+    property var visits: ({})              // path -> [score, day]
+    function visitScore(p) { let v = visits[p]; return v ? v[0] * Math.pow(0.5, (Date.now() / 86400000 - v[1]) / 14) : 0; }
+    // ---- lived-in folders: how much is in each, and what's new and not opened yet
+    property var full: ({})                // folder path -> how many things (up to 200)
+    property var fresh: ({})               // path -> true
+    property var opened: ({})              // path -> when I opened it (ms), so it stops sparkling
+    property real freshFrom: 0             // nothing older than this sparkles (the day this started)
+    function setLived(d, r) {
+        let pre = (d === "/" ? "" : d) + "/", f = Object.assign({}, full), n = {}, all = r.fresh.length;
+        for (let k in r.full) f[pre + k] = r.full[k];
+        full = f;
+        for (let k in fresh) if (dir(k) !== d) n[k] = true;
+        let l = r.fresh.filter(x => !(opened[pre + x[0]] >= x[1] * 1000));
+        if (l.length <= 24) for (let x of l) n[pre + x[0]] = true;        // a whole folder of new things (just unpacked): the folder says it already
+        fresh = n;
+    }
+    function markOpened(p) {
+        let lim = Date.now() - 5 * 86400000, o = {};
+        for (let k in opened) if (opened[k] > lim) o[k] = opened[k];
+        o[p] = Date.now(); opened = o;
+        if (fresh[p]) { let n = Object.assign({}, fresh); delete n[p]; fresh = n; }
+        save();
+    }
 
     // moved / renamed / trashed things keep their pins, looks and tags
     function follow(pairs) {
@@ -121,22 +151,24 @@ Singleton {
     function save() { if (loaded) saveSoon.restart(); }
     Timer {
         id: saveSoon; interval: 300
-        onTriggered: store.setText(JSON.stringify({ settings: st.settings, pins: st.pins, looks: st.looks, tagNames: st.tagNames, tagged: st.tagged, fileApps: st.fileApps, lastDirs: st.lastDirs, servers: st.servers, pickDirs: st.pickDirs, due: st.due }, null, 1))
+        onTriggered: store.setText(JSON.stringify({ settings: st.settings, pins: st.pins, looks: st.looks, tagNames: st.tagNames, tagged: st.tagged, fileApps: st.fileApps, lastDirs: st.lastDirs, servers: st.servers, pickDirs: st.pickDirs, due: st.due, visits: st.visits, opened: st.opened, freshFrom: st.freshFrom }, null, 1))
     }
     FileView {
         id: store
         path: st.file; printErrors: false; atomicWrites: true
         onLoaded: {
-            if (!text().trim()) { st.loaded = true; st.importSki = true; return; }
+            if (!text().trim()) { st.freshFrom = Date.now() - 86400000; st.loaded = true; st.importSki = true; return; }
             try {
                 let j = JSON.parse(text());
                 st.settings = Object.assign({}, st.settings, j.settings || {});
                 st.pins = j.pins || []; st.looks = j.looks || {}; st.tagged = j.tagged || {}; st.fileApps = j.fileApps || {}; st.lastDirs = j.lastDirs || []; st.servers = j.servers || []; st.pickDirs = j.pickDirs || {}; st.due = j.due || {};
+                st.visits = j.visits || {}; st.opened = j.opened || {}; st.freshFrom = j.freshFrom || 0;
                 if (j.tagNames && j.tagNames.length) st.tagNames = j.tagNames;
             } catch (e) {}
+            if (!st.freshFrom) st.freshFrom = Date.now() - 86400000;
             st.loaded = true;
         }
-        onLoadFailed: { st.loaded = true; st.importSki = true; }      // first run: bring over ski's pins
+        onLoadFailed: { st.freshFrom = Date.now() - 86400000; st.loaded = true; st.importSki = true; }      // first run: bring over ski's pins
     }
     property bool importSki: false
     FileView { id: skiPins; path: st.importSki ? st.home + "/.config/ski/pins.json" : ""; printErrors: false
@@ -181,7 +213,7 @@ Singleton {
     // o: { title, undo: res => entry | null, done: res => void, say: res => "text" }
     function job(args, o) {
         o = o || {};
-        let j = { id: ++jobSeq, title: o.title || "working", p: 0, f: "", state: "wait", err: "", args: args, o: o, proc: null };
+        let j = { id: ++jobSeq, title: o.title || "working", p: 0, f: "", state: "wait", err: "", args: args, o: o, proc: null, n: o.n || 1 };
         jobs = jobs.concat([j]);
         pump();
         return j.id;
@@ -228,35 +260,56 @@ Singleton {
 
     // ---------- the jobs, with their undo
     function pairsOf(r) { return r.made.map((m, i) => [r.frm[i], m]); }
-    function copy(dest, paths) {
+    function flat(pairs) { return ["pairs"].concat(...pairs); }
+    function copy(dest, paths, then) { place("copy", dest, paths, then); }
+    function move(dest, paths, then) { place("move", dest, paths.filter(p => dir(p) !== dest), then); }
+    signal askClash(var req)               // names that are taken: the burrow in front asks what to do with each
+    // look for taken names first. then() runs once the job is really on its way (not when the question is waved away)
+    function place(mode, dest, paths, then) {
         if (!paths.length) return;
-        job(["copy", dest, ...paths], { title: "copying " + things(paths.length),
-            say: r => "copied " + things(r.made.length) + "!",
-            undo: r => ({ label: "copy", undo: [["trash", ...r.made]], redo: [["copy", dest, ...r.frm]] }) });
+        call(["clash", dest, ...paths], r => {
+            if (r.ok && r.clash.length && front) askClash({ mode: mode, dest: dest, list: r.clash, done: how => { putDown(mode, dest, paths, paths.map(p => how[p] || ".").join("")); if (then) then(); } });
+            else { putDown(mode, dest, paths, ""); if (then) then(); }
+        });
     }
-    function move(dest, paths) {
-        paths = paths.filter(p => dir(p) !== dest);
-        if (!paths.length) return;
-        job(["move", dest, ...paths], { title: "moving " + things(paths.length),
-            say: r => "moved " + things(r.made.length) + "!",
-            done: r => follow(pairsOf(r)),
-            undo: r => r.made.length ? ({ label: "move", undo: [["pairs", JSON.stringify(r.made.map((m, i) => [m, r.frm[i]]))]], redo: [["pairs", JSON.stringify(pairsOf(r))]] }) : null });
+    function putDown(mode, dest, paths, hows) {
+        let move = mode === "move", left = paths.filter((p, i) => hows[i] !== "s").length;
+        if (!left) { news("skipped " + (paths.length === 1 ? "it" : "them all") + ", nothing changed", "happy", false); return; }
+        let args = ["place", mode, dest, hows || ".", ...paths];
+        let entry = r => {
+            if (!r.made.length) return null;
+            let back = r.gone.length ? [["restore", ...r.gone]] : [];          // the replaced ones come back out of the Trash
+            return { label: mode, undo: [move ? flat(r.made.map((m, i) => [m, r.frm[i]])) : ["trash", ...r.made]].concat(back), redo: [args], again: entry };
+        };
+        job(args, { title: (move ? "moving " : "copying ") + things(left), n: left,
+            say: r => (move ? "moved " : "copied ") + things(r.made.length) + "!" + (r.gone.length ? " " + (r.gone.length === 1 ? "the old one is" : "the old ones are") + " in the Trash" : ""),
+            done: r => { if (move) follow(pairsOf(r)); }, undo: entry });
+    }
+    // photo jobs: always new files (turning one keeps the old one in the Trash)
+    function pic(op, paths) {
+        let entry = r => ({ label: op === "left" || op === "right" ? "turn" : "photo job", undo: [["trash", ...r.made]].concat(r.gone.length ? [["restore", ...r.gone]] : []), redo: [["pic", op, ...paths]], again: entry });
+        job(["pic", op, ...paths], { title: op === "left" || op === "right" ? "turning " + things(paths.length) : op === "small" || op === "half" ? "shrinking " + things(paths.length) : "making " + (paths.length === 1 ? "a " : "") + op.toUpperCase() + (paths.length === 1 ? "" : "s"),
+            say: r => op === "left" || op === "right" ? "turned " + things(r.made.length) + "!" : r.made.length === 1 ? "made “" + base(r.made[0]) + "”" : "made " + r.made.length + " new pictures!", undo: entry });
+    }
+    function join(out, paths) {
+        let entry = r => ({ label: "PDF", undo: [["trash", ...r.made]], redo: [["join", out, ...paths]], again: entry });
+        job(["join", out, ...paths], { title: "making “" + base(out) + "”", say: r => "made “" + base(r.made[0]) + "”", undo: entry });
     }
     function link(dest, paths) {
         job(["link", dest, ...paths], { title: "making links", say: r => "made " + (r.made.length === 1 ? "a link" : r.made.length + " links"),
             undo: r => ({ label: "link", undo: [["trash", ...r.made]], redo: [["link", dest, ...paths]] }) });
     }
     function dup(paths) {
-        job(["dup", ...paths], { title: "duplicating", say: r => "made " + (r.made.length === 1 ? "a twin" : r.made.length + " twins") + "!",
+        job(["dup", ...paths], { title: "duplicating", n: paths.length, say: r => "made " + (r.made.length === 1 ? "a twin" : r.made.length + " twins") + "!",
             undo: r => ({ label: "duplicate", undo: [["trash", ...r.made]], redo: [["dup", ...paths]] }) });
     }
     function rename(pairs) {
         pairs = pairs.filter(x => x[0] !== x[1]);
         if (!pairs.length) return;
-        job(["pairs", JSON.stringify(pairs)], { title: "renaming",
+        job(flat(pairs), { title: "renaming",
             say: r => pairs.length === 1 ? "renamed to “" + base(pairs[0][1]) + "”" : "renamed " + things(r.done.length),
             done: r => { follow(r.done); changed(r.done.map(x => x[1])); },
-            undo: r => ({ label: "rename", undo: [["pairs", JSON.stringify(r.done.map(x => [x[1], x[0]]))]], redo: [["pairs", JSON.stringify(r.done)]] }) });
+            undo: r => ({ label: "rename", undo: [flat(r.done.map(x => [x[1], x[0]]))], redo: [flat(r.done)] }) });
     }
     function toTrash(paths) {
         if (!paths.length) return;
@@ -301,8 +354,9 @@ Singleton {
         let e = redos[redos.length - 1]; redos = redos.slice(0, -1);
         runAll(e.redo, r => {
             // a redo makes fresh files: undo must remove those
-            if (r && r.made) e = Object.assign({}, e, { undo: [["trash", ...r.made]] });
-            if (r && r.got) e = Object.assign({}, e, { undo: [["untrash", ...r.got.map(x => x[0])]] });
+            if (e.again && r) e = e.again(r) || e;
+            else if (r && r.made) e = Object.assign({}, e, { undo: [["trash", ...r.made]] });
+            else if (r && r.got) e = Object.assign({}, e, { undo: [["untrash", ...r.got.map(x => x[0])]] });
             undos = undos.concat([e]); news("did the " + e.label + " again", "happy", false);
         });
     }
@@ -311,7 +365,7 @@ Singleton {
         let next = () => {
             if (i >= cmds.length) { end(lastR); return; }
             let c = cmds[i++];
-            job(c, { title: "tidying up", done: r => { lastR = r; if (r.done) follow(r.done); next(); } });
+            job(c, { title: "putting things back", n: c.length, done: r => { lastR = r; if (r.done) follow(r.done); next(); } });
         };
         next();
     }
@@ -333,7 +387,7 @@ Singleton {
             let same = theirs.length === ours.length && theirs.every((x, i) => x === ours[i]);
             let list = theirs.length && !same ? theirs : ours;
             if (!list.length) { news("nothing to paste yet", "awake", false); return; }
-            if (clip.cut && (same || !theirs.length)) { move(dest, list); clip = { paths: [], cut: false }; }
+            if (clip.cut && (same || !theirs.length)) move(dest, list, () => { clip = { paths: [], cut: false }; });
             else copy(dest, list);
         };
         p.running = true;

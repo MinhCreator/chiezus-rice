@@ -7,6 +7,7 @@ Canvas {
     property int c: 3                    // one art pixel
     property bool dim: false
     property color tint: Cute.pink                 // a folder's own colour
+    property int stuffed: 0                        // 0..3 papers sticking out of a full folder
     width: 16 * c; height: 16 * c
     renderStrategy: Canvas.Immediate
     opacity: dim ? 0.55 : 1
@@ -55,7 +56,7 @@ Canvas {
     })
     readonly property var tints: ({ image: Cute.mint, audio: Cute.mauve, video: Cute.peach, text: Cute.surface2, code: Cute.butter,
                                     archive: Cute.peach, pdf: Cute.accent, app: Cute.mint, file: Cute.overlay0 })
-    readonly property string key: [kind, c, tint, Cute.crust, Cute.mint].join()
+    readonly property string key: [kind, c, tint, stuffed, Cute.crust, Cute.mint].join()
     onKeyChanged: requestPaint()
     onPaint: {
         let g = getContext("2d"); g.clearRect(0, 0, width, height);
@@ -63,7 +64,11 @@ Canvas {
         let px = (x, y, col) => { g.fillStyle = String(col); g.fillRect(x * c, y * c, c, c); };
         if (kind === "folder") {
             let pal = { o: ink, b: tint, d: Qt.darker(tint, 1.22), l: Qt.lighter(tint, 1.12) };
-            for (let y = 0; y < folder.length; y++) for (let x = 0; x < 16; x++) { let k = folder[y][x]; if (k !== ".") px(x, y + 2, pal[k]); }
+            for (let i = stuffed - 1; i >= 0; i--) {                  // papers first, so the folder's front covers their feet
+                let x0 = [8, 11, 2][i], top = [1, 0, 0][i], w = 5;
+                for (let y = top; y < 7; y++) for (let x = 0; x < w; x++) px(x0 + x, y, y === top || x === 0 || x === w - 1 ? ink : [String("#fff6fa"), Cute.mint, Cute.butter][i]);
+            }
+            for (let y = 0; y < folder.length; y++) for (let x = 0; x < 16; x++) { let k = folder[y][x]; if (k !== ".") px(x, y + (stuffed ? 3 : 2), pal[k]); }
             return;
         }
         let pal = { o: ink, w: "#fff6fa", l: "#e8cdd8" };

@@ -29,14 +29,17 @@ Item {
     onNeedThumbChanged: Qt.callLater(askThumb)
     Component.onCompleted: Qt.callLater(askThumb)
     readonly property string shownName: Store.settings.extensions || dir || name.startsWith(".") || name.indexOf(".") < 0 ? name : name.slice(0, name.lastIndexOf("."))
+    readonly property bool plain: dir && !bw.inTrash && Store.settings.lived
+    readonly property int inside1: plain && Store.full[path] !== undefined ? Store.full[path] : -1       // how many things live in this folder
+    readonly property bool fresh: Store.settings.lived && Store.fresh[path] === true && !bw.inTrash
     width: bw.cellW; height: bw.cellH
     opacity: cut ? 0.5 : 1
 
     PixBox {
         anchors { fill: parent; margins: 3 } radius: 10
-        visible: cell.picked || hov.containsMouse || drop.containsDrag || (cell.current && bw.activeFocus)
+        visible: cell.picked || hov.containsMouse || drop.containsDrag || (cell.current && bw.mine)
         color: drop.containsDrag ? Qt.alpha(Cute.mint, 0.4) : cell.picked ? Qt.alpha(Cute.pink, 0.30) : Qt.alpha(Cute.pink, 0.12)
-        line: drop.containsDrag ? Cute.mint : cell.picked ? Cute.pink : cell.current && bw.activeFocus ? Qt.alpha(Cute.pink, 0.6) : "transparent"
+        line: drop.containsDrag ? Cute.mint : cell.picked ? Cute.pink : cell.current && bw.mine ? Qt.alpha(Cute.pink, 0.6) : "transparent"
     }
 
     // ---- the picture
@@ -50,6 +53,30 @@ Item {
             visible: !thumbImg.visible
             kind: cell.kind; c: cell.grid ? cell.c : 2; dim: cell.name.startsWith(".")
             tint: cell.look && cell.look.color ? cell.look.color : Cute.pink
+            stuffed: cell.inside1 >= 100 ? 3 : cell.inside1 >= 50 ? 2 : cell.inside1 >= 25 ? 1 : 0
+        }
+        Item {                                                 // nobody home: a ladybug naps on an empty folder
+            id: nap
+            visible: cell.inside1 === 0; z: 1
+            readonly property int u: cell.grid ? Math.max(1, Math.round(cell.c * 0.6)) : 1
+            x: Math.round(pic.s * 0.1); y: Math.round(pic.s * 0.60)
+            PixSprite { art: "ladybug"; c: nap.u; body: Cute.accent; accent: Cute.accent }
+            Text {
+                id: zz; visible: cell.grid; x: 11 * nap.u; text: "z"; color: Cute.crust; font { family: Cute.font; pixelSize: 8 + cell.c * 2 }
+                SequentialAnimation on y { loops: Animation.Infinite; running: nap.visible && cell.grid && cell.bw.onScreen; NumberAnimation { from: -4; to: -pic.s * 0.3; duration: 2200 } PauseAnimation { duration: 500 } }
+                SequentialAnimation on opacity { loops: Animation.Infinite; running: nap.visible && cell.grid && cell.bw.onScreen; NumberAnimation { from: 1; to: 0; duration: 2200 } PauseAnimation { duration: 500 } }
+            }
+        }
+        Repeater {                                             // new here and not opened yet: it twinkles
+            model: cell.fresh ? 3 : 0
+            PixSprite {
+                id: tw
+                required property int index
+                z: 4; art: "twinkle"; c: cell.grid && index === 0 ? 2 : 1; body: Cute.isLight ? Cute.butter : "#ffffff"; accent: Cute.isLight ? Cute.accent : "#fff6fa"
+                x: Math.round(pic.s * [0.94, 0.72, 1.06][index] - (cell.grid ? 4 : 6)); y: Math.round(pic.s * [-0.10, -0.16, 0.22][index])
+                SequentialAnimation on opacity { loops: Animation.Infinite; running: cell.fresh && cell.bw.onScreen
+                    PauseAnimation { duration: tw.index * 420 } NumberAnimation { from: 1; to: 0.15; duration: 500 } NumberAnimation { to: 1; duration: 500 } PauseAnimation { duration: 900 - tw.index * 420 + 420 } }
+            }
         }
         // the folder's character, sitting in front of it
         PixSprite {
@@ -116,7 +143,7 @@ Item {
     Text {
         visible: cell.grid
         x: 6; y: pic.y + pic.height + 6; width: parent.width - 12; height: parent.height - y - 4
-        text: cell.shownName; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WrapAnywhere; maximumLineCount: 2; elide: Text.ElideRight
+        text: cell.shownName; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
         color: cell.picked ? Cute.text : Cute.subtext; font { family: Cute.ui; pixelSize: 15 }
     }
     // ---- words (list)

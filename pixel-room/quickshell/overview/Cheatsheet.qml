@@ -76,7 +76,7 @@ Scope {
     readonly property var groups: bookGroups.map(g => Object.assign({}, g, { rows: g.rows.map(r => [KeyNames.shown(r[0], cs.remap)].concat(r.slice(1))) }))
     readonly property var bookGroups: [
         { icon: "love", name: "apps", hint: "open stuff", tint: "#ffb38f", rows: [
-            ["Super D", "find and open an app", 1],
+            ["Super D", "find and open apps and files", 1],
             ["3_finger_tap", Gestures.name(Gestures.now(cs.gest, "3tap"), true) + " (trackpad)"],
             ["Super Enter", "terminal", 3],
             ["Super X", "drop-down terminal"],
